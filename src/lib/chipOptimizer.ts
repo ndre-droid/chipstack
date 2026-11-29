@@ -7,22 +7,47 @@
  * stack that fits the constraints, then scores them.
  *
  * Search space: up to MAX_SORTS chip values, the smallest of which is the small
- * blind, every consecutive pair at most ×MAX_FACTOR apart, at least MIN_SMALLEST of
+ * blind (or the only blind, in 'bb' mode), every consecutive pair at most ×MAX_FACTOR apart, at least MIN_SMALLEST of
  * the SB chip, at most `maxPerPlayer` chips in total, and never more of a value than
  * the inventory holds for `players` identical stacks.
  */
 
-export const W1 = 0.5; // closeness to the target depth
-export const W2 = 0.4; // share of 2..20 BB bets payable exactly
-export const W3 = 0.1; // share of the per-player chip allowance used
+/**
+ * What a stack is judged on. Each part is 0..1; the score is the weighted sum.
+ *  depth   closeness to the target depth in BB
+ *  bigChip the largest chip is worth at most BIG_CHIP_MAX_BB (more = needs change for every bet)
+ *  small   enough of the smallest chip to post blinds and make change (SMALL_TARGET per player)
+ *  change  share of 2..20 BB bets the stack can pay exactly
+ *  usage   share of the per-player chip allowance used
+ */
+export interface Weights {
+  depth: number;
+  bigChip: number;
+  small: number;
+  change: number;
+  usage: number;
+}
+/** Default: playability first — no oversized chips, enough small ones, then depth. */
+export const PLAYABLE: Weights = { depth: 0.35, bigChip: 0.25, small: 0.2, change: 0.15, usage: 0.05 };
+/** The original spec (w1/w2/w3 = 0.5/0.4/0.1), kept for comparison and its test. */
+export const CLASSIC: Weights = { depth: 0.5, bigChip: 0, small: 0, change: 0.4, usage: 0.1 };
+export const BIG_CHIP_MAX_BB = 20;
+export const SMALL_TARGET = 8;
+
+/** 'sbbb' = small + big blind (BB = 2 × smallest chip); 'bb' = one blind only, worth the smallest chip. */
+export type BlindMode = 'sbbb' | 'bb';
+export const bbOf = (unit: number, mode: BlindMode = 'sbbb') => (mode === 'bb' ? unit : 2 * unit);
+/** blinds paid per orbit, in smallest-chip units */
+const orbitUnits = (mode: BlindMode) => (mode === 'bb' ? 1 : 3);
+/** bets checked for exact change: 2..20 BB in steps of the smallest chip, as multiples of it */
+const ladderRange = (mode: BlindMode) => {
+  const perBB = mode === 'bb' ? 1 : 2;
+  return { lo: 2 * perBB, hi: 20 * perBB };
+};
 
 export const MAX_SORTS = 4;
 export const MAX_FACTOR = 5;
 export const MIN_SMALLEST = 4;
-/** bets checked for exact change: 2 BB .. 20 BB in steps of one SB */
-export const BET_MIN_SB = 4;
-export const BET_MAX_SB = 40;
-const BET_COUNT = BET_MAX_SB - BET_MIN_SB + 1;
 
 export interface OptChip {
   id: string;
@@ -35,8 +60,11 @@ export interface OptInput {
   chips: OptChip[];
   players: number;
   maxPerPlayer: number;
+  /** the smallest chip = the small blind (or THE blind in 'bb' mode) */
   sb: number;
   targetBB: number;
+  blindMode?: BlindMode;
+  weights?: Weights;
   /** fixed count per player for a chip id (0 = never use it) */
   locks?: Record<string, number>;
   topN?: number;
@@ -54,7 +82,10 @@ export interface OptDistribution {
   chips: number;
   stackBB: number;
   score: number;
-  parts: { depth: number; change: number; usage: number };
+  /** each criterion 0..1, before weighting */
+  parts: Weights;
+  /** value of the largest chip in BB */
+  bigChipBB: number;
   /** bets (in chip value) between 2 and 20 BB that this stack cannot pay exactly */
   unpayable: number[];
 }
@@ -88,9 +119,9 @@ export function feelLabel(stackBB: number): 'Push/Fold' | 'Mittel' | 'Solide' | 
   return 'Tief';
 }
 
-/** hands a player survives by folding every hand: stack / ((SB+BB) / players) */
-export function handsUntilBroke(stack: number, sb: number, players: number): number {
-  return stack / ((sb + 2 * sb) / players);
+/** hands a player survives by folding every hand: stack / (blinds per orbit / players) */
+export function handsUntilBroke(stack: number, sb: number, players: number, mode: BlindMode = 'sbbb'): number {
+  return stack / ((orbitUnits(mode) * sb) / players);
 }
 
 export interface TourneyLevel {
@@ -101,10 +132,11 @@ export interface TourneyLevel {
 }
 
 /** n blind levels, each ×2 of the one before, with the starting stack's depth. */
-export function tourneyLevels(stack: number, sb: number, n = 5): TourneyLevel[] {
+export function tourneyLevels(stack: number, sb: number, n = 5, mode: BlindMode = 'sbbb'): TourneyLevel[] {
   return Array.from({ length: n }, (_, i) => {
     const s = sb * 2 ** i;
-    return { level: i + 1, sb: s, bb: 2 * s, stackBB: stack / (2 * s) };
+    const b = bbOf(s, mode);
+    return { level: i + 1, sb: mode === 'bb' ? 0 : s, bb: b, stackBB: stack / b };
   });
 }
 
@@ -118,10 +150,11 @@ export function minutesUntilShort(stackBB: number, levelMinutes: number): number
   return levels * levelMinutes;
 }
 
-/** Every bet from 2 to 20 BB (step SB) that `lines` cannot pay exactly. */
-export function unpayableBets(lines: OptLine[], sb: number): number[] {
+/** Every bet from 2 to 20 BB (step = smallest chip) that `lines` cannot pay exactly. */
+export function unpayableBets(lines: OptLine[], sb: number, mode: BlindMode = 'sbbb'): number[] {
+  const { lo, hi } = ladderRange(mode);
   const g = lines.reduce((acc, l) => gcd(acc, toInt(l.value)), toInt(sb));
-  const M = (BET_MAX_SB * toInt(sb)) / g;
+  const M = (hi * toInt(sb)) / g;
   let reach = new Uint8Array(M + 1);
   reach[0] = 1;
   for (const l of lines) {
@@ -133,7 +166,7 @@ export function unpayableBets(lines: OptLine[], sb: number): number[] {
     reach = next;
   }
   const out: number[] = [];
-  for (let k = BET_MIN_SB; k <= BET_MAX_SB; k++) if (!reach[(k * toInt(sb)) / g]) out.push(k * sb);
+  for (let k = lo; k <= hi; k++) if (!reach[(k * toInt(sb)) / g]) out.push(k * sb);
   return out;
 }
 
@@ -141,9 +174,14 @@ const fmt = (v: number) => String(v);
 
 export function optimize(input: OptInput): OptResult {
   const { players, maxPerPlayer, sb, targetBB } = input;
+  const mode = input.blindMode ?? 'sbbb';
+  const W = input.weights ?? PLAYABLE;
+  const blindName = mode === 'bb' ? 'Blind' : 'Small Blind';
   const locks = input.locks ?? {};
   const topN = input.topN ?? 3;
-  const bb = 2 * sb;
+  const bb = bbOf(sb, mode);
+  const { lo: betLo, hi: betHi } = ladderRange(mode);
+  const betCount = betHi - betLo + 1;
   const reasons: string[] = [];
   const warnings: string[] = [];
   const res = (top: OptDistribution[], evaluated = 0): OptResult => ({ sb, bb, top, reasons, warnings, evaluated });
@@ -159,13 +197,13 @@ export function optimize(input: OptInput): OptResult {
 
   for (const c of input.chips) {
     if (locks[c.id] !== undefined && c.value < sb && locks[c.id] > 0)
-      warnings.push(`Lock auf ${fmt(c.value)} ignoriert: kleiner als der Small Blind (${fmt(sb)}).`);
+      warnings.push(`Lock auf ${fmt(c.value)} ignoriert: kleiner als der ${blindName} (${fmt(sb)}).`);
   }
 
   const cands = all.filter((c) => c.value >= sb);
   const sbChip = cands.find((c) => c.value === sb);
   if (!sbChip) {
-    reasons.push(`Kein ${fmt(sb)}er-Chip im Inventar — der kleinste Chip muss dem Small Blind entsprechen.`);
+    reasons.push(`Kein ${fmt(sb)}er-Chip im Inventar — der kleinste Chip muss dem ${blindName} entsprechen.`);
     return res([]);
   }
 
@@ -205,16 +243,22 @@ export function optimize(input: OptInput): OptResult {
   const sbI = toInt(sb);
   const isTargetFor = (g: number, M: number) => {
     const t = new Uint8Array(M + 1);
-    for (let k = BET_MIN_SB; k <= BET_MAX_SB; k++) t[(k * sbI) / g] = 1;
+    for (let k = betLo; k <= betHi; k++) t[(k * sbI) / g] = 1;
     return t;
   };
 
   const push = (subset: OptChip[], counts: number[], total: number, chips: number, payable: number) => {
     const stackBB = total / bb;
-    const depth = Math.max(0, 1 - Math.abs(stackBB - targetBB) / targetBB);
-    const change = payable / BET_COUNT;
-    const usage = chips / maxPerPlayer;
-    const score = W1 * depth + W2 * change + W3 * usage;
+    const bigChipBB = subset[subset.length - 1].value / bb;
+    const parts: Weights = {
+      depth: Math.max(0, 1 - Math.abs(stackBB - targetBB) / targetBB),
+      bigChip: bigChipBB <= BIG_CHIP_MAX_BB ? 1 : BIG_CHIP_MAX_BB / bigChipBB,
+      small: Math.min(1, counts[0] / SMALL_TARGET),
+      change: payable / betCount,
+      usage: chips / maxPerPlayer,
+    };
+    const score =
+      W.depth * parts.depth + W.bigChip * parts.bigChip + W.small * parts.small + W.change * parts.change + W.usage * parts.usage;
     if (top.length >= topN && score <= top[top.length - 1].score) return;
     const lines = subset.map((c, i) => ({ id: c.id, value: c.value, count: counts[i] }));
     const d: OptDistribution = {
@@ -223,7 +267,8 @@ export function optimize(input: OptInput): OptResult {
       chips,
       stackBB,
       score,
-      parts: { depth: W1 * depth, change: W2 * change, usage: W3 * usage },
+      parts,
+      bigChipBB,
       unpayable: [],
     };
     top.push(d);
@@ -235,7 +280,7 @@ export function optimize(input: OptInput): OptResult {
     subsetsTried++;
     const k = subset.length;
     const g = subset.reduce((acc, c) => gcd(acc, toInt(c.value)), sbI);
-    const M = (BET_MAX_SB * sbI) / g;
+    const M = (betHi * sbI) / g;
     const isT = isTargetFor(g, M);
     const v = subset.map((c) => toInt(c.value) / g);
     const lo = subset.map((c, i) => lockOf(c) ?? (i === 0 ? MIN_SMALLEST : 1));
@@ -308,7 +353,7 @@ export function optimize(input: OptInput): OptResult {
       reasons.push('Keine Verteilung erfüllt alle Constraints gleichzeitig (Inventar, Locks, Max. pro Person).');
     }
   }
-  for (const d of top) d.unpayable = unpayableBets(d.lines, sb);
+  for (const d of top) d.unpayable = unpayableBets(d.lines, sb, mode);
   return res(top, evaluated);
 }
 
@@ -350,7 +395,8 @@ export function colorUps(lines: OptLine[], sb: number, levels = 5): ColorUp[] {
   return out;
 }
 
-/** The bets the change check looks at, in SB steps: 2 BB, 2.5 BB, … 20 BB. */
-export function betLadder(sb: number): number[] {
-  return Array.from({ length: BET_COUNT }, (_, i) => (BET_MIN_SB + i) * sb);
+/** The bets the change check looks at, in smallest-chip steps from 2 BB to 20 BB. */
+export function betLadder(sb: number, mode: BlindMode = 'sbbb'): number[] {
+  const { lo, hi } = ladderRange(mode);
+  return Array.from({ length: hi - lo + 1 }, (_, i) => (lo + i) * sb);
 }

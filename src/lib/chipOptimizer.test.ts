@@ -1,4 +1,4 @@
-import { optimize, optimizeAllSb, unpayableBets, colorUps, betLadder, feelLabel, handsUntilBroke, tourneyLevels, minutesUntilShort } from './chipOptimizer.ts';
+import { optimize, optimizeAllSb, unpayableBets, colorUps, betLadder, CLASSIC, BIG_CHIP_MAX_BB, feelLabel, handsUntilBroke, tourneyLevels, minutesUntilShort } from './chipOptimizer.ts';
 import type { OptChip } from './chipOptimizer.ts';
 
 let failures = 0;
@@ -9,14 +9,38 @@ const check = (label: string, ok: boolean, detail = '') => {
 const chip = (value: number, count: number): OptChip => ({ id: String(value), value, count });
 const show = (lines: { value: number; count: number }[]) => lines.map((l) => `${l.count}×${l.value}`).join(' ');
 
-// --- the required case: SB 5, 14 chips per person, 5/25/100/500, target 150 BB ---
+// --- the original spec case, scored with the original weights (CLASSIC) ---
 {
   const chips = [chip(5, 100), chip(25, 100), chip(100, 100), chip(500, 50)];
-  const r = optimize({ chips, players: 2, maxPerPlayer: 14, sb: 5, targetBB: 150 });
+  const r = optimize({ chips, players: 2, maxPerPlayer: 14, sb: 5, targetBB: 150, weights: CLASSIC });
   r.top.forEach((d, i) => console.log(`   #${i + 1} ${show(d.lines)} = ${d.total} (${d.stackBB} BB) score ${d.score.toFixed(4)}`));
   const hit = r.top.some((d) => show(d.lines) === '4×5 4×25 4×100 2×500' && d.total === 1520 && d.stackBB === 152);
   check('4×5 4×25 4×100 2×500 (1520, 152 BB) in top 3', hit);
   check('top 3 returned', r.top.length === 3);
+}
+
+// --- playable default: no chip above 20 BB, small chips favoured ---
+{
+  const nash = [chip(1, 100), chip(5, 100), chip(10, 80), chip(25, 100), chip(50, 60), chip(100, 100), chip(500, 50), chip(1000, 40), chip(5000, 25)];
+  for (const [players, target] of [[2, 40], [3, 40], [2, 100]]) {
+    const r = optimize({ chips: nash, players, maxPerPlayer: Math.floor(30 / players), sb: 5, targetBB: target });
+    const d = r.top[0];
+    console.log(`   playable p=${players} target=${target}: ${show(d.lines)} = ${d.stackBB} BB, big chip ${d.bigChipBB} BB`);
+    check(`playable p=${players}: biggest chip ≤ ${BIG_CHIP_MAX_BB} BB`, d.bigChipBB <= BIG_CHIP_MAX_BB);
+    check(`playable p=${players}: ≥ 4 small chips`, d.lines[0].count >= 4);
+  }
+}
+
+// --- BB-only mode ---
+{
+  const chips = [chip(5, 100), chip(25, 100), chip(100, 100)];
+  const r = optimize({ chips, players: 2, maxPerPlayer: 15, sb: 5, targetBB: 40, blindMode: 'bb' });
+  const d = r.top[0];
+  console.log(`   bb-only: ${show(d.lines)} = ${d.stackBB} BB`);
+  check('bb-only: BB = smallest chip', r.bb === 5 && d.stackBB === d.total / 5);
+  check('bb-only: ladder 2..20 BB in BB steps', betLadder(5, 'bb').length === 19 && betLadder(5, 'bb')[0] === 10);
+  check('bb-only: hands until broke = stack / (BB / players)', Math.abs(handsUntilBroke(200, 5, 2, 'bb') - 80) < 1e-9);
+  check('bb-only: levels double the BB', tourneyLevels(200, 5, 3, 'bb').map((l) => l.bb).join() === '5,10,20');
 }
 
 // --- hard constraints hold for every result ---

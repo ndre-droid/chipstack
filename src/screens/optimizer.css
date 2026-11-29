@@ -143,3 +143,15 @@
 }
 .opt-bets .ok { background: color-mix(in srgb, var(--good, #2e9e52) 18%, transparent); color: var(--text-dim); }
 .opt-bets .bad { background: color-mix(in srgb, var(--bad) 28%, transparent); color: var(--text); font-weight: 600; }
+
+/* ---- saved presets ---- */
+.opt-saved { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 14px; align-items: center; }
+.opt-saved-chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.opt-saved-chip.active { border-color: var(--acc); background: var(--acc-wash); }
+.opt-saved-chip button { padding: 7px 4px 7px 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.opt-saved-chip .x { padding: 7px 10px 7px 4px; color: var(--text-faint); font-size: 15px; }
+.opt-saved-add { padding: 7px 10px; font-size: 12.5px; font-weight: 600; color: var(--acc); }
+.opt-saved-form { display: flex; gap: 6px; width: 100%; }
+.opt-saved-form input { flex: 1; min-width: 0; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; font-size: 14px; }
+.opt-meter-bar i.low { background: var(--bad); }
+.card .opt-note { margin: 8px 0 0; }

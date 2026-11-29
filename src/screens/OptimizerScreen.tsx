@@ -9,6 +9,10 @@ import {
   minutesUntilShort,
   colorUps,
   betLadder,
+  bbOf,
+  BIG_CHIP_MAX_BB,
+  SMALL_TARGET,
+  type BlindMode,
   type OptChip,
   type OptDistribution,
   type OptResult,
@@ -40,7 +44,20 @@ interface OptSettings {
   levelMin: number;
   locks: Record<string, number>;
   colors: Record<string, string>;
+  blindMode: BlindMode;
+  /** the user's own saved setups */
+  saved: SavedPreset[];
 }
+/** what a saved preset restores — everything except colours and the saved list itself */
+type PresetValues = Omit<OptSettings, 'colors' | 'saved'>;
+interface SavedPreset {
+  id: string;
+  name: string;
+  values: PresetValues;
+}
+const PRESET_KEYS: (keyof PresetValues)[] = ['players', 'limit', 'sb', 'autoSb', 'targetBB', 'mode', 'levelMin', 'locks', 'blindMode'];
+const pickValues = (s: PresetValues): PresetValues => Object.fromEntries(PRESET_KEYS.map((k) => [k, s[k]])) as unknown as PresetValues;
+const sameValues = (a: PresetValues, b: PresetValues) => JSON.stringify(pickValues(a)) === JSON.stringify(pickValues(b));
 
 const KEY = 'chipstack.optimizer.v1';
 const LIMIT_MAX = 100; // beyond this the live brute force stops being live (~1 s per change)
@@ -54,6 +71,8 @@ const DEFAULTS: OptSettings = {
   levelMin: 20,
   locks: {},
   colors: {},
+  blindMode: 'sbbb',
+  saved: [],
 };
 
 const PRESETS: { id: string; label: string; sub: string; apply: Partial<OptSettings> }[] = [
@@ -80,8 +99,17 @@ interface Calc {
   rows: { sb: number; result: OptResult }[] | null;
 }
 
-function run(chips: OptChip[], players: number, limit: number, targetBB: number, locks: Record<string, number>, autoSb: boolean, sb: number): Calc {
-  const base = { chips, players, maxPerPlayer: Math.floor(limit / players), targetBB, locks };
+function run(
+  chips: OptChip[],
+  players: number,
+  limit: number,
+  targetBB: number,
+  locks: Record<string, number>,
+  autoSb: boolean,
+  sb: number,
+  blindMode: BlindMode,
+): Calc {
+  const base = { chips, players, maxPerPlayer: Math.floor(limit / players), targetBB, locks, blindMode };
   if (autoSb) {
     const rows = optimizeAllSb(base);
     return { result: rows[0]?.result ?? null, rows };
@@ -121,19 +149,23 @@ export default function OptimizerScreen() {
   // the heavy part runs on the deferred copy, so the controls never wait on it
   const calcInput = useDeferredValue(
     useMemo(
-      () => ({ chips, players: s.players, limit, targetBB: s.targetBB, locks: s.locks, autoSb: s.autoSb, sb: manualSb }),
-      [chips, s.players, limit, s.targetBB, s.locks, s.autoSb, manualSb],
+      () => ({ chips, players: s.players, limit, targetBB: s.targetBB, locks: s.locks, autoSb: s.autoSb, sb: manualSb, blindMode: s.blindMode }),
+      [chips, s.players, limit, s.targetBB, s.locks, s.autoSb, manualSb, s.blindMode],
     ),
   );
   const calc = useMemo(
-    () => run(calcInput.chips, calcInput.players, calcInput.limit, calcInput.targetBB, calcInput.locks, calcInput.autoSb, calcInput.sb),
+    () =>
+      run(calcInput.chips, calcInput.players, calcInput.limit, calcInput.targetBB, calcInput.locks, calcInput.autoSb, calcInput.sb, calcInput.blindMode),
     [calcInput],
   );
   const stale = calcInput.players !== s.players || calcInput.limit !== limit || calcInput.targetBB !== s.targetBB;
+  const bbOnly = s.blindMode === 'bb';
+  const blindWord = bbOnly ? 'Blind' : 'Small Blind';
 
   const result = calc.result;
   const sb = result?.sb ?? manualSb;
-  const bb = 2 * sb;
+  const bb = bbOf(sb, s.blindMode);
+  const blindsText = (unit: number) => (bbOnly ? `nur BB ${unit}` : `${unit}/${2 * unit}`);
 
   useEffect(() => setPick(0), [calcInput]);
   const pickIdx = Math.min(pick, Math.max(0, (result?.top.length ?? 1) - 1));
@@ -158,14 +190,14 @@ export default function OptimizerScreen() {
     const tryIt = (label: string, patch: Partial<OptSettings>) => {
       if (out.length >= 3) return false;
       const n = { ...s, ...patch };
-      const r = run(chips, n.players, Math.min(n.limit, limitMax), n.targetBB, n.locks, n.autoSb, values.includes(n.sb) ? n.sb : values[0]);
+      const r = run(chips, n.players, Math.min(n.limit, limitMax), n.targetBB, n.locks, n.autoSb, values.includes(n.sb) ? n.sb : values[0], n.blindMode);
       if (!r.result?.top.length) return false;
       out.push({ label, patch });
       return true;
     };
     if (Object.keys(s.locks).length) tryIt('Alle Locks lösen', { locks: {} });
     for (let l = limit + 1; l <= limitMax; l++) if (tryIt(`Chips gesamt ${l}`, { limit: l })) break;
-    if (!s.autoSb) tryIt('Auto-SB', { autoSb: true });
+    if (!s.autoSb) tryIt(`${blindWord} automatisch`, { autoSb: true });
     for (let p = s.players - 1; p >= 2; p--) if (tryIt(`${p} Spieler`, { players: p })) break;
     return out;
     // only recomputed when the (deferred) result changes
@@ -185,6 +217,15 @@ export default function OptimizerScreen() {
   }, [hasHero]);
 
   const activePreset = PRESETS.find((p) => Object.entries(p.apply).every(([k, v]) => s[k as keyof OptSettings] === v))?.id;
+  const activeSaved = s.saved.find((p) => sameValues(p.values, s))?.id;
+  const [naming, setNaming] = useState<string | null>(null);
+  const savePreset = () => {
+    const name = (naming ?? '').trim();
+    if (!name) return;
+    const preset: SavedPreset = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, values: pickValues(s) };
+    set({ saved: [...s.saved.filter((p) => p.name !== name), preset] });
+    setNaming(null);
+  };
 
   const toggleLock = (id: string, count: number) => {
     const next = { ...s.locks };
@@ -204,7 +245,7 @@ export default function OptimizerScreen() {
   const failReasons =
     s.autoSb && calc.rows ? calc.rows.flatMap((r) => r.result.reasons.map((m) => `SB ${r.sb}: ${m}`)) : (result?.reasons ?? []);
   const lockCount = Object.keys(s.locks).length;
-  const ladder = betLadder(sb);
+  const ladder = betLadder(sb, s.blindMode);
   const unpay = new Set(chosen?.unpayable ?? []);
 
   return (
@@ -242,7 +283,7 @@ export default function OptimizerScreen() {
 
           {!result || !chosen ? (
             <div className="card opt-fail opt-o1">
-              <strong>Keine gültige Verteilung{s.autoSb ? ' für irgendeinen SB' : ` bei SB ${sb}`}</strong>
+                            <strong>Keine gültige Verteilung{s.autoSb ? ` für irgendeinen ${blindWord}` : ` bei ${blindWord} ${sb}`}</strong>
               <ul>
                 {failReasons.map((m) => (
                   <li key={m}>{m}</li>
@@ -266,7 +307,7 @@ export default function OptimizerScreen() {
               {/* hero: what every player gets — same stack picture as the Plan tab */}
               <div className="result-hero opt-hero opt-o1" ref={heroRef}>
                 <div className="hero-eyebrow">
-                  Jeder Spieler bekommt · SB {sb} / BB {bb}
+                                    Jeder Spieler bekommt · {bbOnly ? `nur BB ${bb}` : `SB ${sb} / BB ${bb}`}
                 </div>
                 <div className="hero-head">
                   <div className="big-num">
@@ -281,7 +322,7 @@ export default function OptimizerScreen() {
                   </div>
                 </div>
                 <div className="hero-sub">
-                  Wert {chosen.total} · {Math.floor(handsUntilBroke(chosen.total, sb, s.players))} Hände bis pleite (nur Folden)
+                                    Wert {chosen.total} · {Math.floor(handsUntilBroke(chosen.total, sb, s.players, s.blindMode))} Hände bis pleite (nur Folden)
                 </div>
                 <ChipStackViz denoms={vizDenoms} counts={vizCounts} surface="plan" roomyChipSize={104} />
               </div>
@@ -294,9 +335,11 @@ export default function OptimizerScreen() {
                 <div className="opt-options">
                   {result.top.map((d, i) => (
                     <button key={i} className={`opt-option ${i === pickIdx ? 'is-picked' : ''}`} onClick={() => setPick(i)} aria-pressed={i === pickIdx}>
-                      <div className="opt-option-head">
+                                            <div className="opt-option-head">
                         <b>#{i + 1}</b>
-                        <span>{Math.round(d.score * 100)}%</span>
+                        {(d.unpayable.length > 0 || d.bigChipBB > BIG_CHIP_MAX_BB) && (
+                          <span className="opt-warn-dot" title="großer Chip oder nicht alles wechselbar" />
+                        )}
                       </div>
                       {d.lines.map((l) => (
                         <div key={l.id} className="opt-option-line">
@@ -307,8 +350,7 @@ export default function OptimizerScreen() {
                         </div>
                       ))}
                       <div className="opt-option-foot">
-                        <b>{deStr(d.stackBB)}</b> BB
-                        {d.unpayable.length > 0 && <span className="opt-warn-dot" title="nicht alles wechselbar" />}
+                                                <b>{deStr(d.stackBB)}</b> BB
                       </div>
                     </button>
                   ))}
@@ -370,15 +412,11 @@ export default function OptimizerScreen() {
                   </table>
 
                   <div className="divider" />
-                  <div className="opt-sub">Warum diese Option ({Math.round(chosen.score * 100)}%)</div>
-                  <Meter label="Tiefe" detail={`${deStr(chosen.stackBB)} von ${s.targetBB} BB`} frac={chosen.parts.depth / 0.5} weight="50%" />
-                  <Meter
-                    label="Wechselgeld"
-                    detail={`${ladder.length - chosen.unpayable.length} von ${ladder.length} Einsätzen`}
-                    frac={chosen.parts.change / 0.4}
-                    weight="40%"
-                  />
-                  <Meter label="Chip-Nutzung" detail={`${chosen.chips} von ${maxPP} Chips`} frac={chosen.parts.usage / 0.1} weight="10%" />
+                                    <div className="opt-sub">Spielbarkeit</div>
+                  <Meter label="Größter Chip" detail={`${deStr(chosen.bigChipBB)} BB wert (gut: ≤ ${BIG_CHIP_MAX_BB})`} frac={chosen.parts.bigChip} />
+                  <Meter label="Kleine Chips" detail={`${chosen.lines[0].count}× ${chosen.lines[0].value} (gut: ≥ ${SMALL_TARGET})`} frac={chosen.parts.small} />
+                  <Meter label="Tiefe" detail={`${deStr(chosen.stackBB)} von ${s.targetBB} BB`} frac={chosen.parts.depth} />
+                  <Meter label="Wechselgeld" detail={`${ladder.length - chosen.unpayable.length} von ${ladder.length} Einsätzen`} frac={chosen.parts.change} />
 
                   <div className="divider" />
                   <div className="opt-sub">
@@ -410,12 +448,10 @@ export default function OptimizerScreen() {
                         </tr>
                       </thead>
                       <tbody>
-                        {tourneyLevels(chosen.total, sb).map((l) => (
+                        {tourneyLevels(chosen.total, sb, 5, s.blindMode).map((l) => (
                           <tr key={l.level}>
                             <td>{l.level}</td>
-                            <td>
-                              {l.sb}/{l.bb}
-                            </td>
+                                                        <td>{bbOnly ? `BB ${l.bb}` : `${l.sb}/${l.bb}`}</td>
                             <td>
                               {deStr(l.stackBB)} BB · {feelLabel(l.stackBB)}
                             </td>
@@ -444,13 +480,57 @@ export default function OptimizerScreen() {
           <div className="opt-o3">
             <div className="section-label">Einstellungen</div>
             <div className="card">
-              <div className="opt-presets">
+                            <div className="opt-presets">
                 {PRESETS.map((p) => (
                   <button key={p.id} className={activePreset === p.id ? 'active' : ''} onClick={() => set(p.apply)}>
                     <b>{p.label}</b>
                     <span>{p.sub}</span>
                   </button>
                 ))}
+              </div>
+              <div className="opt-saved">
+                {s.saved.map((p) => (
+                  <span key={p.id} className={`opt-saved-chip ${activeSaved === p.id ? 'active' : ''}`}>
+                    <button onClick={() => set(p.values)}>{p.name}</button>
+                    <button className="x" onClick={() => set({ saved: s.saved.filter((q) => q.id !== p.id) })} aria-label={`${p.name} löschen`}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+                {naming === null ? (
+                  <button className="opt-saved-add" onClick={() => setNaming('')}>
+                    ＋ Aktuelles speichern
+                  </button>
+                ) : (
+                  <form
+                    className="opt-saved-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      savePreset();
+                    }}
+                  >
+                    <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Name, z. B. Zu zweit" maxLength={24} />
+                    <button type="submit" className="btn btn-sm btn-primary" disabled={!naming.trim()}>
+                      OK
+                    </button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setNaming(null)} aria-label="Abbrechen">
+                      ✕
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              <div className="opt-field">
+                <span className="opt-field-label">Blinds</span>
+                <div className="segmented">
+                  <button className={!bbOnly ? 'active' : ''} onClick={() => set({ blindMode: 'sbbb' })}>
+                    Small + Big Blind
+                  </button>
+                  <button className={bbOnly ? 'active' : ''} onClick={() => set({ blindMode: 'bb' })}>
+                    Nur Big Blind
+                  </button>
+                </div>
+                {bbOnly && <div className="opt-hint">Pro Hand zahlt nur einer den Blind = kleinster Chip. Weniger Wechseln, einfacher.</div>}
               </div>
 
               <div className="opt-field">
@@ -465,7 +545,7 @@ export default function OptimizerScreen() {
               </div>
 
               <div className="opt-field">
-                <span className="opt-field-label">Small Blind</span>
+                                <span className="opt-field-label">{bbOnly ? 'Blind (kleinster Chip)' : 'Small Blind (kleinster Chip)'}</span>
                 <div className="opt-pills opt-pills-wrap">
                   <button className={s.autoSb ? 'active' : ''} onClick={() => set({ autoSb: true })}>
                     Auto
@@ -478,7 +558,7 @@ export default function OptimizerScreen() {
                 </div>
                 {s.autoSb && (
                   <div className="opt-hint">
-                    Auto wählt SB {sb}/{bb} — Vergleich aller SB weiter unten.
+                                        Auto wählt {blindsText(sb)} — Vergleich weiter unten.
                   </div>
                 )}
               </div>
@@ -525,16 +605,15 @@ export default function OptimizerScreen() {
           {s.autoSb && calc.rows && (
             <div className="opt-o6">
               <div className="section-label">
-                SB-Vergleich <span className="hint">tippen = übernehmen</span>
+                                {bbOnly ? 'Blind-Vergleich' : 'SB-Vergleich'} <span className="hint">tippen = übernehmen</span>
               </div>
               <div className="card flush">
                 <table className="opt-table opt-cmp">
                   <thead>
                     <tr>
-                      <th>SB/BB</th>
+                                            <th>Blinds</th>
                       <th>Beste Verteilung</th>
                       <th>BB</th>
-                      <th>Score</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -542,12 +621,9 @@ export default function OptimizerScreen() {
                       const b = r.result.top[0];
                       return (
                         <tr key={r.sb} onClick={() => set({ sb: r.sb, autoSb: false })} className={r.sb === sb ? 'is-best' : ''}>
-                          <td>
-                            {r.sb}/{2 * r.sb}
-                          </td>
+                                                    <td>{blindsText(r.sb)}</td>
                           <td>{b ? b.lines.map((l) => `${l.count}×${l.value}`).join(' ') : <span className="faint">keine gültige</span>}</td>
-                          <td>{b ? deStr(b.stackBB) : '–'}</td>
-                          <td>{b ? `${Math.round(b.score * 100)}%` : '–'}</td>
+                                                    <td>{b ? deStr(b.stackBB) : '–'}</td>
                         </tr>
                       );
                     })}
@@ -575,7 +651,7 @@ export default function OptimizerScreen() {
                       aria-label={`Farbe ${d.value}`}
                     />
                     <span className="opt-lock-val">{d.value}</span>
-                    <span className="faint opt-lock-inv">{below ? 'unter SB' : `${d.count} im Koffer`}</span>
+                    <span className="faint opt-lock-inv">{below ? 'unter Blind' : `${d.count} im Koffer`}</span>
                     <select
                       value={lock === undefined ? '' : String(lock)}
                       onChange={(e) => {
@@ -625,18 +701,16 @@ function fmtMin(m: number) {
   return r ? `${h} h ${r} Min.` : `${h} h`;
 }
 
-function Meter({ label, detail, frac, weight }: { label: string; detail: string; frac: number; weight: string }) {
+function Meter({ label, detail, frac }: { label: string; detail: string; frac: number }) {
   const pct = Math.max(0, Math.min(1, frac)) * 100;
   return (
     <div className="opt-meter">
       <div className="opt-meter-head">
-        <span>
-          {label} <span className="faint">({weight})</span>
-        </span>
+                <span>{label}</span>
         <span className="faint">{detail}</span>
       </div>
       <div className="opt-meter-bar">
-        <i style={{ width: `${pct}%` }} />
+                <i style={{ width: `${pct}%` }} className={pct < 60 ? 'low' : ''} />
       </div>
     </div>
   );
