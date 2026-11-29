@@ -15,6 +15,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'nav.chips': 'Chips',
     'nav.table': 'Table',
     'nav.cash': 'Cash',
+    'nav.optimizer': 'Optimizer',
     'nav.settings': 'Settings',
     'app.openInApp': 'Open in the ChipStack app for the full remote?',
     'app.openApp': 'Open app',
@@ -23,6 +24,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'header.chips': 'Inventory',
     'header.table': 'At the table',
     'header.cash': 'Settle up',
+    'header.optimizer': 'Chip optimizer',
     'header.settings': 'Settings',
 
     'plan.shareTitle': '{amount} buy-in',
@@ -1006,6 +1008,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'nav.chips': 'Chips',
     'nav.table': 'Tisch',
     'nav.cash': 'Kasse',
+    'nav.optimizer': 'Optimierer',
     'nav.settings': 'Einstellungen',
     'app.openInApp': 'In der ChipStack-App öffnen für die volle Fernbedienung?',
     'app.openApp': 'App öffnen',
@@ -1014,6 +1017,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'header.chips': 'Bestand',
     'header.table': 'Am Tisch',
     'header.cash': 'Abrechnen',
+    'header.optimizer': 'Chip-Optimierer',
     'header.settings': 'Einstellungen',
 
     'plan.shareTitle': '{amount} Buy-in',

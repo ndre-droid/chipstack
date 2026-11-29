@@ -4,10 +4,11 @@ import PlanScreen from './screens/PlanScreen';
 import ChipsScreen from './screens/ChipsScreen';
 import TableScreen from './screens/TableScreen';
 import CashScreen from './screens/CashScreen';
+import OptimizerScreen from './screens/OptimizerScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import BigScreen from './screens/BigScreen';
 import { firebaseConfigured } from './lib/firebaseConfig';
-import { IconPlan, IconChips, IconTable, IconCash, IconSettings } from './components/Icons';
+import { IconPlan, IconChips, IconTable, IconCash, IconSettings, IconOptimizer } from './components/Icons';
 import { useT } from './lib/i18n';
 import { useLiveHostSync } from './lib/useLiveHostSync';
 import { flushLiveSync, queueData } from './lib/liveSyncQueue';
@@ -21,7 +22,7 @@ import { useWindowLayout } from './lib/windowLayout';
 import GuestView from './screens/GuestView';
 import { SupportSlot } from './components/Support';
 
-type Tab = 'plan' | 'chips' | 'table' | 'cash';
+type Tab = 'plan' | 'chips' | 'table' | 'cash' | 'optimizer';
 type View = Tab | 'settings';
 
 const TABS: { id: Tab; key: string; icon: (p: { size?: number }) => React.ReactNode }[] = [
@@ -29,9 +30,10 @@ const TABS: { id: Tab; key: string; icon: (p: { size?: number }) => React.ReactN
   { id: 'chips', key: 'nav.chips', icon: IconChips },
   { id: 'table', key: 'nav.table', icon: IconTable },
   { id: 'cash', key: 'nav.cash', icon: IconCash },
+  { id: 'optimizer', key: 'nav.optimizer', icon: IconOptimizer },
 ];
 
-const VIEWS: View[] = ['plan', 'chips', 'table', 'cash', 'settings'];
+const VIEWS: View[] = ['plan', 'chips', 'table', 'cash', 'optimizer', 'settings'];
 const VIEW_KEY = 'chipstack.view';
 
 /* Built once, at module scope, and NOT rebuilt per render on purpose: a screen that
@@ -42,6 +44,7 @@ const SCREENS: Record<View, React.ReactNode> = {
   chips: <ChipsScreen />,
   table: <TableScreen />,
   cash: <CashScreen />,
+  optimizer: <OptimizerScreen />,
   settings: <SettingsScreen />,
 };
 
@@ -150,6 +153,7 @@ function AppShell() {
     chips: t('header.chips'),
     table: t('header.table'),
     cash: t('header.cash'),
+    optimizer: t('header.optimizer'),
     settings: t('header.settings'),
   };
 
