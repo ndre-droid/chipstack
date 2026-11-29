@@ -323,3 +323,34 @@ export function optimizeAllSb(input: Omit<OptInput, 'sb'>): AutoSbRow[] {
   const rows = values.map((sb) => ({ sb, result: optimize({ ...input, sb }) }));
   return rows.sort((a, b) => (b.result.top[0]?.score ?? -1) - (a.result.top[0]?.score ?? -1));
 }
+
+export interface ColorUp {
+  value: number;
+  /** 1-based level from which this chip is no longer needed to post the small blind */
+  level: number;
+}
+
+/**
+ * When each chip can leave the table in a doubling blind structure: a chip is no
+ * longer needed once the small blind is a whole multiple of the next-larger chip in
+ * the stack. Only levels within `levels` are reported.
+ */
+export function colorUps(lines: OptLine[], sb: number, levels = 5): ColorUp[] {
+  const vals = [...lines.map((l) => l.value)].sort((a, b) => a - b);
+  const out: ColorUp[] = [];
+  for (let i = 0; i < vals.length - 1; i++) {
+    const next = vals[i + 1];
+    for (let l = 0; l < levels; l++) {
+      if (toInt(sb * 2 ** l) % toInt(next) === 0) {
+        out.push({ value: vals[i], level: l + 1 });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** The bets the change check looks at, in SB steps: 2 BB, 2.5 BB, … 20 BB. */
+export function betLadder(sb: number): number[] {
+  return Array.from({ length: BET_COUNT }, (_, i) => (BET_MIN_SB + i) * sb);
+}

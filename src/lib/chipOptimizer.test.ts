@@ -1,4 +1,4 @@
-import { optimize, optimizeAllSb, unpayableBets, feelLabel, handsUntilBroke, tourneyLevels, minutesUntilShort } from './chipOptimizer.ts';
+import { optimize, optimizeAllSb, unpayableBets, colorUps, betLadder, feelLabel, handsUntilBroke, tourneyLevels, minutesUntilShort } from './chipOptimizer.ts';
 import type { OptChip } from './chipOptimizer.ts';
 
 let failures = 0;
@@ -59,6 +59,18 @@ check('feel labels', feelLabel(19) === 'Push/Fold' && feelLabel(20) === 'Mittel'
 check('hands until broke', Math.abs(handsUntilBroke(1520, 5, 2) - 1520 / (15 / 2)) < 1e-9);
 check('tourney levels double', tourneyLevels(1520, 5).map((l) => l.bb).join() === '10,20,40,80,160');
 check('minutes until <10 BB', minutesUntilShort(152, 20) === 4 * 20);
+
+// --- colour-up + bet ladder ---
+{
+  const lines = [5, 25, 100, 500].map((v) => ({ id: String(v), value: v, count: 1 }));
+  // SB 5,10,20,40,80: 25 never divides those -> 5s stay; 100 never; 500 never
+  check('colour-up: 5/25 stack never sheds 5s within 5 doublings', colorUps(lines, 5).length === 0);
+  const l2 = [25, 100, 500].map((v) => ({ id: String(v), value: v, count: 1 }));
+  // SB 25,50,100 -> 25s go at level 3 (SB 100 % 100 == 0)
+  const cu = colorUps(l2, 25);
+  check('colour-up: 25s leave at level 3', cu[0]?.value === 25 && cu[0]?.level === 3, JSON.stringify(cu));
+  check('bet ladder 2..20 BB', betLadder(5).length === 37 && betLadder(5)[0] === 20 && betLadder(5)[36] === 200);
+}
 
 // --- auto SB + timing ---
 {

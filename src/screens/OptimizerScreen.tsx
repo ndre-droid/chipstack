@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import {
   optimize,
@@ -7,9 +7,8 @@ import {
   handsUntilBroke,
   tourneyLevels,
   minutesUntilShort,
-  W1,
-  W2,
-  W3,
+  colorUps,
+  betLadder,
   type OptChip,
   type OptDistribution,
   type OptResult,
@@ -23,6 +22,11 @@ import './optimizer.css';
  * Everything is relative to the big blind; no money involved. Reads the chip
  * inventory from the store (read-only) and keeps its own settings in localStorage,
  * so nothing else in the app is touched by it.
+ *
+ * Built around one question — "what does each player get?" — so the answer (the
+ * stacks) leads, the three best options sit right under it, and every control below
+ * changes them live. When the stacks scroll away on a folded phone, a slim bar keeps
+ * the answer pinned to the top.
  */
 
 type Mode = 'cash' | 'tourney';
@@ -52,10 +56,10 @@ const DEFAULTS: OptSettings = {
   colors: {},
 };
 
-const PRESETS: { id: string; label: string; apply: Partial<OptSettings> }[] = [
-  { id: 'beginner', label: 'Anfänger', apply: { targetBB: 150, mode: 'cash' } },
-  { id: 'normal', label: 'Normal', apply: { targetBB: 100 } },
-  { id: 'turbo', label: 'Turbo', apply: { targetBB: 40, mode: 'tourney' } },
+const PRESETS: { id: string; label: string; sub: string; apply: Partial<OptSettings> }[] = [
+  { id: 'beginner', label: 'Anfänger', sub: '150 BB · fest', apply: { targetBB: 150, mode: 'cash' } },
+  { id: 'normal', label: 'Normal', sub: '100 BB', apply: { targetBB: 100 } },
+  { id: 'turbo', label: 'Turbo', sub: '40 BB · steigend', apply: { targetBB: 40, mode: 'tourney' } },
 ];
 
 function load(): OptSettings {
@@ -69,6 +73,21 @@ function load(): OptSettings {
 }
 
 const n0 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+const deStr = (v: number) => n0(v).replace('.', ',');
+
+interface Calc {
+  result: OptResult | null;
+  rows: { sb: number; result: OptResult }[] | null;
+}
+
+function run(chips: OptChip[], players: number, limit: number, targetBB: number, locks: Record<string, number>, autoSb: boolean, sb: number): Calc {
+  const base = { chips, players, maxPerPlayer: Math.floor(limit / players), targetBB, locks };
+  if (autoSb) {
+    const rows = optimizeAllSb(base);
+    return { result: rows[0]?.result ?? null, rows };
+  }
+  return { result: optimize({ ...base, sb }), rows: null };
+}
 
 export default function OptimizerScreen() {
   const { state } = useStore();
@@ -95,35 +114,30 @@ export default function OptimizerScreen() {
   const limit = Math.min(s.limit, limitMax);
   const maxPP = Math.floor(limit / s.players);
   const leftover = limit - maxPP * s.players;
-  const sbIdx = Math.max(0, values.indexOf(s.sb));
-  const manualSb = values[sbIdx] ?? s.sb;
+  const manualSb = values.includes(s.sb) ? s.sb : (values[0] ?? s.sb);
 
   const colorOf = (id: string) => s.colors[id] ?? denoms.find((d) => d.id === id)?.color ?? '#888';
 
-  // the heavy part runs on the deferred copy, so the slider thumb never waits on it
+  // the heavy part runs on the deferred copy, so the controls never wait on it
   const calcInput = useDeferredValue(
     useMemo(
-      () => ({ chips, players: s.players, maxPerPlayer: maxPP, targetBB: s.targetBB, locks: s.locks, autoSb: s.autoSb, sb: manualSb }),
-      [chips, s.players, maxPP, s.targetBB, s.locks, s.autoSb, manualSb],
+      () => ({ chips, players: s.players, limit, targetBB: s.targetBB, locks: s.locks, autoSb: s.autoSb, sb: manualSb }),
+      [chips, s.players, limit, s.targetBB, s.locks, s.autoSb, manualSb],
     ),
   );
-  const calc = useMemo(() => {
-    const base = { chips: calcInput.chips, players: calcInput.players, maxPerPlayer: calcInput.maxPerPlayer, targetBB: calcInput.targetBB, locks: calcInput.locks };
-    if (calcInput.autoSb) {
-      const rows = optimizeAllSb(base);
-      return { result: rows[0]?.result ?? null, rows };
-    }
-    return { result: optimize({ ...base, sb: calcInput.sb }), rows: null as null | { sb: number; result: OptResult }[] };
-  }, [calcInput]);
-  const stale = calcInput.players !== s.players || calcInput.maxPerPlayer !== maxPP || calcInput.targetBB !== s.targetBB;
+  const calc = useMemo(
+    () => run(calcInput.chips, calcInput.players, calcInput.limit, calcInput.targetBB, calcInput.locks, calcInput.autoSb, calcInput.sb),
+    [calcInput],
+  );
+  const stale = calcInput.players !== s.players || calcInput.limit !== limit || calcInput.targetBB !== s.targetBB;
 
   const result = calc.result;
   const sb = result?.sb ?? manualSb;
   const bb = 2 * sb;
-  const chosen: OptDistribution | undefined = result?.top[Math.min(pick, (result?.top.length ?? 1) - 1)];
 
   useEffect(() => setPick(0), [calcInput]);
   const pickIdx = Math.min(pick, Math.max(0, (result?.top.length ?? 1) - 1));
+  const chosen: OptDistribution | undefined = result?.top[pickIdx];
 
   /* The stack picture wants real Denomination objects (shape, accent, 3D) — the
      store's own, with this tab's colour overrides laid over them. */
@@ -136,6 +150,49 @@ export default function OptimizerScreen() {
   }, [chosen, denoms, s.colors]);
   const vizCounts = useMemo(() => Object.fromEntries((chosen?.lines ?? []).map((l) => [l.id, l.count])), [chosen]);
 
+  /* One-tap ways out when nothing fits: each is tried for real and offered only if
+     it actually produces a stack. */
+  const fixes = useMemo(() => {
+    if (!result || result.top.length) return [];
+    const out: { label: string; patch: Partial<OptSettings> }[] = [];
+    const tryIt = (label: string, patch: Partial<OptSettings>) => {
+      if (out.length >= 3) return false;
+      const n = { ...s, ...patch };
+      const r = run(chips, n.players, Math.min(n.limit, limitMax), n.targetBB, n.locks, n.autoSb, values.includes(n.sb) ? n.sb : values[0]);
+      if (!r.result?.top.length) return false;
+      out.push({ label, patch });
+      return true;
+    };
+    if (Object.keys(s.locks).length) tryIt('Alle Locks lösen', { locks: {} });
+    for (let l = limit + 1; l <= limitMax; l++) if (tryIt(`Chips gesamt ${l}`, { limit: l })) break;
+    if (!s.autoSb) tryIt('Auto-SB', { autoSb: true });
+    for (let p = s.players - 1; p >= 2; p--) if (tryIt(`${p} Spieler`, { players: p })) break;
+    return out;
+    // only recomputed when the (deferred) result changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
+
+  /* The slim bar: shown only while the stacks are scrolled out of sight. */
+  const heroRef = useRef<HTMLDivElement>(null);
+  const [heroVisible, setHeroVisible] = useState(true);
+  const hasHero = !!chosen;
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setHeroVisible(e.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasHero]);
+
+  const activePreset = PRESETS.find((p) => Object.entries(p.apply).every(([k, v]) => s[k as keyof OptSettings] === v))?.id;
+
+  const toggleLock = (id: string, count: number) => {
+    const next = { ...s.locks };
+    if (next[id] !== undefined) delete next[id];
+    else next[id] = count;
+    set({ locks: next });
+  };
+
   if (!denoms.length) {
     return (
       <div className="opt">
@@ -146,9 +203,34 @@ export default function OptimizerScreen() {
 
   const failReasons =
     s.autoSb && calc.rows ? calc.rows.flatMap((r) => r.result.reasons.map((m) => `SB ${r.sb}: ${m}`)) : (result?.reasons ?? []);
+  const lockCount = Object.keys(s.locks).length;
+  const ladder = betLadder(sb);
+  const unpay = new Set(chosen?.unpayable ?? []);
 
   return (
     <div className="opt">
+      {/* ---- slim sticky answer, only while the stacks are off screen ---- */}
+      {chosen && (
+        <button
+          className={`opt-mini ${heroVisible ? '' : 'is-on'}`}
+          onClick={() => heroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          aria-hidden={heroVisible}
+          tabIndex={heroVisible ? -1 : 0}
+        >
+          <span className="opt-mini-lines">
+            {chosen.lines.map((l) => (
+              <span key={l.id}>
+                <i className="opt-dot" style={{ background: colorOf(l.id) }} />
+                {l.count}×{l.value}
+              </span>
+            ))}
+          </span>
+          <span className="opt-mini-bb">
+            <b>{deStr(chosen.stackBB)}</b> BB
+          </span>
+        </button>
+      )}
+
       <div className={`opt-grid ${stale ? 'is-stale' : ''}`}>
         {/* ================= LEFT / TOP: the answer ================= */}
         <div className="opt-col-main">
@@ -160,19 +242,31 @@ export default function OptimizerScreen() {
 
           {!result || !chosen ? (
             <div className="card opt-fail opt-o1">
-              <strong>Keine gültige Verteilung{s.autoSb ? ' für irgendeinen SB' : ` bei SB ${sb}`}.</strong>
+              <strong>Keine gültige Verteilung{s.autoSb ? ' für irgendeinen SB' : ` bei SB ${sb}`}</strong>
               <ul>
                 {failReasons.map((m) => (
                   <li key={m}>{m}</li>
                 ))}
               </ul>
+              {fixes.length > 0 && (
+                <>
+                  <div className="opt-sub mt12">So würde es passen:</div>
+                  <div className="opt-fixes">
+                    {fixes.map((f) => (
+                      <button key={f.label} className="btn btn-sm btn-primary" onClick={() => set(f.patch)}>
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <>
               {/* hero: what every player gets — same stack picture as the Plan tab */}
-              <div className="result-hero opt-hero opt-o1">
+              <div className="result-hero opt-hero opt-o1" ref={heroRef}>
                 <div className="hero-eyebrow">
-                  Jeder Spieler · Option #{pickIdx + 1} · SB {sb} / BB {bb}
+                  Jeder Spieler bekommt · SB {sb} / BB {bb}
                 </div>
                 <div className="hero-head">
                   <div className="big-num">
@@ -180,34 +274,29 @@ export default function OptimizerScreen() {
                   </div>
                   <div className="hero-depth">
                     <div className="n">
-                      {n0(chosen.stackBB)}
+                      {deStr(chosen.stackBB)}
                       <span> BB</span>
                     </div>
                     <div className="l">{feelLabel(chosen.stackBB)}</div>
                   </div>
                 </div>
                 <div className="hero-sub">
-                  Wert {chosen.total} · {chosen.lines.length} Sorten · × {s.players} Spieler
+                  Wert {chosen.total} · {Math.floor(handsUntilBroke(chosen.total, sb, s.players))} Hände bis pleite (nur Folden)
                 </div>
                 <ChipStackViz denoms={vizDenoms} counts={vizCounts} surface="plan" roomyChipSize={104} />
-                <div className="valbar" aria-hidden>
-                  {chosen.lines.map((l) => (
-                    <i key={l.id} style={{ flexGrow: (l.count * l.value) / chosen.total, background: colorOf(l.id) }} />
-                  ))}
-                </div>
               </div>
 
               {/* the three options, side by side in the space one used to take */}
               <div className="opt-o2">
                 <div className="section-label">
-                  Top 3 <span className="hint">{result.evaluated.toLocaleString('de-DE')} geprüft</span>
+                  Top 3 <span className="hint">antippen zum Vergleichen</span>
                 </div>
                 <div className="opt-options">
                   {result.top.map((d, i) => (
                     <button key={i} className={`opt-option ${i === pickIdx ? 'is-picked' : ''}`} onClick={() => setPick(i)} aria-pressed={i === pickIdx}>
                       <div className="opt-option-head">
                         <b>#{i + 1}</b>
-                        <span>{d.score.toFixed(3)}</span>
+                        <span>{Math.round(d.score * 100)}%</span>
                       </div>
                       {d.lines.map((l) => (
                         <div key={l.id} className="opt-option-line">
@@ -218,7 +307,8 @@ export default function OptimizerScreen() {
                         </div>
                       ))}
                       <div className="opt-option-foot">
-                        <b>{n0(d.stackBB)}</b> BB · {d.total}
+                        <b>{deStr(d.stackBB)}</b> BB
+                        {d.unpayable.length > 0 && <span className="opt-warn-dot" title="nicht alles wechselbar" />}
                       </div>
                     </button>
                   ))}
@@ -227,57 +317,83 @@ export default function OptimizerScreen() {
 
               {/* details of the picked option */}
               <div className="opt-o4">
-                <div className="section-label">Details #{pickIdx + 1}</div>
+                <div className="section-label">
+                  Austeilen · Option #{pickIdx + 1}
+                  <span className="hint">📌 = fixieren</span>
+                </div>
                 <div className="card">
-                  <table className="opt-table opt-table-tight">
+                  <table className="opt-table opt-table-tight opt-deal">
                     <thead>
                       <tr>
                         <th>Chip</th>
-                        <th>Anzahl</th>
-                        <th>Wert</th>
+                        <th>pro Kopf</th>
+                        <th>für {s.players}</th>
+                        <th>Rest</th>
+                        <th aria-label="fixieren" />
                       </tr>
                     </thead>
                     <tbody>
-                      {chosen.lines.map((l) => (
-                        <tr key={l.id}>
-                          <td>
-                            <span className="opt-dot" style={{ background: colorOf(l.id) }} /> {l.value}
-                          </td>
-                          <td>{l.count}×</td>
-                          <td>{l.count * l.value}</td>
-                        </tr>
-                      ))}
+                      {chosen.lines.map((l) => {
+                        const inv = denoms.find((d) => d.id === l.id)?.count ?? 0;
+                        const locked = s.locks[l.id] !== undefined;
+                        return (
+                          <tr key={l.id}>
+                            <td>
+                              <span className="opt-dot" style={{ background: colorOf(l.id) }} /> {l.value}
+                            </td>
+                            <td>{l.count}×</td>
+                            <td>{l.count * s.players}</td>
+                            <td className="faint">{inv - l.count * s.players}</td>
+                            <td>
+                              <button
+                                className={`opt-pin ${locked ? 'on' : ''}`}
+                                onClick={() => toggleLock(l.id, l.count)}
+                                aria-pressed={locked}
+                                aria-label={locked ? `${l.value} lösen` : `${l.count}× ${l.value} fixieren`}
+                              >
+                                📌
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td>Gesamt</td>
+                        <td>Σ {chosen.total}</td>
                         <td>{chosen.chips}</td>
-                        <td>{chosen.total}</td>
+                        <td>{chosen.chips * s.players}</td>
+                        <td />
+                        <td />
                       </tr>
                     </tfoot>
                   </table>
+
                   <div className="divider" />
-                  <div className="opt-kv">
-                    <span>Hände bis pleite bei nur Folden</span>
-                    <b>{Math.floor(handsUntilBroke(chosen.total, sb, s.players))}</b>
-                  </div>
-                  <div className="opt-kv faint">
-                    <span>Score {chosen.score.toFixed(3)} (Tiefe · Wechsel · Nutzung)</span>
-                    <span>
-                      {chosen.parts.depth.toFixed(2)}/{W1} · {chosen.parts.change.toFixed(2)}/{W2} · {chosen.parts.usage.toFixed(2)}/{W3}
+                  <div className="opt-sub">Warum diese Option ({Math.round(chosen.score * 100)}%)</div>
+                  <Meter label="Tiefe" detail={`${deStr(chosen.stackBB)} von ${s.targetBB} BB`} frac={chosen.parts.depth / 0.5} weight="50%" />
+                  <Meter
+                    label="Wechselgeld"
+                    detail={`${ladder.length - chosen.unpayable.length} von ${ladder.length} Einsätzen`}
+                    frac={chosen.parts.change / 0.4}
+                    weight="40%"
+                  />
+                  <Meter label="Chip-Nutzung" detail={`${chosen.chips} von ${maxPP} Chips`} frac={chosen.parts.usage / 0.1} weight="10%" />
+
+                  <div className="divider" />
+                  <div className="opt-sub">
+                    Wechselbarkeit 2–20 BB{' '}
+                    <span className="faint">
+                      {chosen.unpayable.length ? `· ${chosen.unpayable.length} nicht exakt zahlbar` : '· alles exakt zahlbar'}
                     </span>
                   </div>
-                  <div className="divider" />
-                  <div className="opt-sub">Wechselbarkeit (2–20 BB, Schritt SB)</div>
-                  {chosen.unpayable.length === 0 ? (
-                    <div className="opt-good">
-                      Alle Einsätze von {2 * bb} bis {20 * bb} exakt bezahlbar.
-                    </div>
-                  ) : (
-                    <div className="opt-unpay">
-                      Nicht exakt bezahlbar ({chosen.unpayable.length}): {chosen.unpayable.map((a) => `${a} (${n0(a / bb)} BB)`).join(', ')}
-                    </div>
-                  )}
+                  <div className="opt-bets">
+                    {ladder.map((a) => (
+                      <span key={a} className={unpay.has(a) ? 'bad' : 'ok'} title={`${a} = ${deStr(a / bb)} BB`}>
+                        {deStr(a / bb)}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -301,15 +417,20 @@ export default function OptimizerScreen() {
                               {l.sb}/{l.bb}
                             </td>
                             <td>
-                              {n0(l.stackBB)} BB · {feelLabel(l.stackBB)}
+                              {deStr(l.stackBB)} BB · {feelLabel(l.stackBB)}
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
+                    {colorUps(chosen.lines, sb).map((c) => (
+                      <div key={c.value} className="opt-note">
+                        🎨 {c.value}er ab Level {c.level} nicht mehr nötig → einfärben
+                      </div>
+                    ))}
                     <div className="opt-note">
-                      Grobe Schätzung: Durchschnittsstack &lt; 10 BB nach ca. <b>{fmtMin(minutesUntilShort(chosen.stackBB, s.levelMin))}</b> (Blinds ×2 pro
-                      Level, ignoriert Umverteilung und Ausscheiden).
+                      Grobe Schätzung: Durchschnittsstack &lt; 10 BB nach ca. <b>{fmtMin(minutesUntilShort(chosen.stackBB, s.levelMin))}</b> (Blinds ×2
+                      pro Level, ohne Umverteilung und Ausscheiden).
                     </div>
                   </div>
                 </div>
@@ -323,54 +444,80 @@ export default function OptimizerScreen() {
           <div className="opt-o3">
             <div className="section-label">Einstellungen</div>
             <div className="card">
-              <div className="segmented opt-presets">
+              <div className="opt-presets">
                 {PRESETS.map((p) => (
-                  <button key={p.id} onClick={() => set(p.apply)}>
-                    {p.label}
+                  <button key={p.id} className={activePreset === p.id ? 'active' : ''} onClick={() => set(p.apply)}>
+                    <b>{p.label}</b>
+                    <span>{p.sub}</span>
                   </button>
                 ))}
               </div>
-              <Slider label="Spieler" value={s.players} min={2} max={8} onChange={(v) => set({ players: v })} />
+
+              <div className="opt-field">
+                <span className="opt-field-label">Spieler</span>
+                <div className="opt-pills">
+                  {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <button key={n} className={s.players === n ? 'active' : ''} onClick={() => set({ players: n })}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="opt-field">
+                <span className="opt-field-label">Small Blind</span>
+                <div className="opt-pills opt-pills-wrap">
+                  <button className={s.autoSb ? 'active' : ''} onClick={() => set({ autoSb: true })}>
+                    Auto
+                  </button>
+                  {values.map((v) => (
+                    <button key={v} className={!s.autoSb && manualSb === v ? 'active' : ''} onClick={() => set({ sb: v, autoSb: false })}>
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                {s.autoSb && (
+                  <div className="opt-hint">
+                    Auto wählt SB {sb}/{bb} — Vergleich aller SB weiter unten.
+                  </div>
+                )}
+              </div>
+
               <Slider
-                label="Gesamtchip-Limit"
+                label="Chips gesamt"
                 value={limit}
                 min={4}
                 max={limitMax}
                 onChange={(v) => set({ limit: v })}
-                display={`${limit} · max. ${maxPP}/Person`}
+                display={`${limit} → ${maxPP} pro Kopf`}
+                stepper
               />
               {leftover > 0 && (
                 <div className="opt-note">
-                  {leftover === 1 ? '1 übriger Chip' : `${leftover} übrige Chips`} → als Dealer-Button nutzen
+                  {leftover === 1 ? '1 Chip bleibt übrig' : `${leftover} Chips bleiben übrig`} → als Dealer-Button nutzen
                 </div>
               )}
-              <div className="opt-row">
-                <span>Auto-SB (alle Werte testen)</span>
-                <label className="opt-switch">
-                  <input type="checkbox" checked={s.autoSb} onChange={(e) => set({ autoSb: e.target.checked })} />
-                  <span />
-                </label>
-              </div>
               <Slider
-                label="Small Blind"
-                value={sbIdx}
-                min={0}
-                max={Math.max(0, values.length - 1)}
-                onChange={(i) => set({ sb: values[i] })}
-                display={s.autoSb ? `auto → ${sb}/${bb}` : `${manualSb}/${2 * manualSb}`}
-                disabled={s.autoSb}
+                label="Ziel-Stacktiefe"
+                value={s.targetBB}
+                min={30}
+                max={200}
+                step={5}
+                onChange={(v) => set({ targetBB: v })}
+                display={`${s.targetBB} BB · ${feelLabel(s.targetBB)}`}
+                stepper
               />
-              <Slider label="Ziel-Stacktiefe" value={s.targetBB} min={30} max={200} step={5} onChange={(v) => set({ targetBB: v })} display={`${s.targetBB} BB`} />
+
               <div className="segmented">
                 <button className={s.mode === 'cash' ? 'active' : ''} onClick={() => set({ mode: 'cash' })}>
-                  Cash (feste Blinds)
+                  Cash · feste Blinds
                 </button>
                 <button className={s.mode === 'tourney' ? 'active' : ''} onClick={() => set({ mode: 'tourney' })}>
-                  Turnier (steigend)
+                  Turnier · steigend
                 </button>
               </div>
               {s.mode === 'tourney' && (
-                <Slider label="Level-Dauer" value={s.levelMin} min={5} max={60} step={5} onChange={(v) => set({ levelMin: v })} display={`${s.levelMin} Min.`} />
+                <Slider label="Level-Dauer" value={s.levelMin} min={5} max={60} step={5} onChange={(v) => set({ levelMin: v })} display={`${s.levelMin} Min.`} stepper />
               )}
             </div>
           </div>
@@ -399,8 +546,8 @@ export default function OptimizerScreen() {
                             {r.sb}/{2 * r.sb}
                           </td>
                           <td>{b ? b.lines.map((l) => `${l.count}×${l.value}`).join(' ') : <span className="faint">keine gültige</span>}</td>
-                          <td>{b ? n0(b.stackBB) : '–'}</td>
-                          <td>{b ? b.score.toFixed(3) : '–'}</td>
+                          <td>{b ? deStr(b.stackBB) : '–'}</td>
+                          <td>{b ? `${Math.round(b.score * 100)}%` : '–'}</td>
                         </tr>
                       );
                     })}
@@ -412,7 +559,8 @@ export default function OptimizerScreen() {
 
           <div className="opt-o7">
             <div className="section-label">
-              Locks &amp; Farben <span className="hint">Anzahl pro Spieler fixieren</span>
+              Locks &amp; Farben
+              <span className="hint">{lockCount ? `${lockCount} fixiert` : 'Anzahl pro Kopf fixieren'}</span>
             </div>
             <div className="card">
               {denoms.map((d) => {
@@ -427,7 +575,7 @@ export default function OptimizerScreen() {
                       aria-label={`Farbe ${d.value}`}
                     />
                     <span className="opt-lock-val">{d.value}</span>
-                    <span className="faint opt-lock-inv">{d.count} im Inventar</span>
+                    <span className="faint opt-lock-inv">{below ? 'unter SB' : `${d.count} im Koffer`}</span>
                     <select
                       value={lock === undefined ? '' : String(lock)}
                       onChange={(e) => {
@@ -437,6 +585,7 @@ export default function OptimizerScreen() {
                         set({ locks: next });
                       }}
                       aria-label={`Lock ${d.value}`}
+                      className={lock !== undefined ? 'on' : ''}
                     >
                       <option value="">frei</option>
                       {Array.from({ length: Math.max(1, maxPP) + 1 }, (_, i) => (
@@ -448,7 +597,19 @@ export default function OptimizerScreen() {
                   </div>
                 );
               })}
-              <div className="opt-note">Werte unter dem SB werden nicht verwendet. Grundfarben kommen aus dem Chips-Tab.</div>
+              <div className="opt-row-end">
+                {lockCount > 0 && (
+                  <button className="link-btn" onClick={() => set({ locks: {} })}>
+                    Alle Locks lösen
+                  </button>
+                )}
+                {Object.keys(s.colors).length > 0 && (
+                  <button className="link-btn" onClick={() => set({ colors: {} })}>
+                    Farben zurücksetzen
+                  </button>
+                )}
+              </div>
+              <div className="opt-note">Grundfarben und Inventar kommen aus dem Chips-Tab.</div>
             </div>
           </div>
         </div>
@@ -464,6 +625,23 @@ function fmtMin(m: number) {
   return r ? `${h} h ${r} Min.` : `${h} h`;
 }
 
+function Meter({ label, detail, frac, weight }: { label: string; detail: string; frac: number; weight: string }) {
+  const pct = Math.max(0, Math.min(1, frac)) * 100;
+  return (
+    <div className="opt-meter">
+      <div className="opt-meter-head">
+        <span>
+          {label} <span className="faint">({weight})</span>
+        </span>
+        <span className="faint">{detail}</span>
+      </div>
+      <div className="opt-meter-bar">
+        <i style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function Slider(props: {
   label: string;
   value: number;
@@ -472,30 +650,40 @@ function Slider(props: {
   step?: number;
   onChange: (v: number) => void;
   display?: string;
-  hint?: string;
-  disabled?: boolean;
+  stepper?: boolean;
 }) {
-  const { label, value, min, max, step = 1, onChange, display, hint, disabled } = props;
+  const { label, value, min, max, step = 1, onChange, display, stepper } = props;
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  const clamp = (v: number) => Math.max(min, Math.min(max, v));
   return (
-    <div className={`opt-slider ${disabled ? 'is-off' : ''}`}>
+    <div className="opt-slider">
       <div className="flex-between">
-        <span>{label}</span>
+        <span className="opt-field-label">{label}</span>
         <span className="badge-soft">{display ?? value}</span>
       </div>
-      <input
-        type="range"
-        className="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        style={{ ['--pct' as string]: `${pct}%` }}
-        onChange={(e) => onChange(+e.target.value)}
-        aria-label={label}
-      />
-      {hint && <div className="opt-hint">{hint}</div>}
+      <div className="opt-slider-row">
+        {stepper && (
+          <button className="opt-step" onClick={() => onChange(clamp(value - step))} disabled={value <= min} aria-label={`${label} weniger`}>
+            −
+          </button>
+        )}
+        <input
+          type="range"
+          className="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          style={{ ['--pct' as string]: `${pct}%` }}
+          onChange={(e) => onChange(+e.target.value)}
+          aria-label={label}
+        />
+        {stepper && (
+          <button className="opt-step" onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={`${label} mehr`}>
+            +
+          </button>
+        )}
+      </div>
     </div>
   );
 }
