@@ -18,7 +18,15 @@ sound would hijack the user's Sonos).
   push to `main`, updates automatically, runs offline after first load. This is the main way the
   user runs it (and the only way the TV runs it — see TV/Live below).
 - **APK download:** https://github.com/ndre-droid/chipstack/releases/download/android-latest/ChipStack-debug.apk
-  (**CURRENT — rebuilt 2026-09-30 from `main` @ `fdfb6a7`**, 5,190,776 B, run `36681909811`:
+  (**CURRENT — rebuilt 2026-11-29 from `main` @ `cc6517d`**, 5.2 MB, run `46287065273`
+  (built on branch `feature/chip-optimizer`, which `main` was then fast-forwarded to — same
+  commit): the new **Optimierer tab** — see "Recent work 2026-11-29 (the chip optimizer)".
+  Pages run `46287670562` green from the same commit (checks + e2e + build + deploy), so
+  **APK / `main` / Pages are IN SYNC**. Release asset verified via the REST API (published,
+  `application/vnd.android.package-archive`); the direct download could not be fetched from
+  the agent sandbox (proxy 401), which is a sandbox limit, not a release problem.
+  **NOT SEEN ON THE PHYSICAL FOLD 8 YET.**
+  Previous build: 2026-09-30 from `main` @ `fdfb6a7`, 5,190,776 B, run `36681909811`:
   one page + a side column on every unfolded Fold, no more two columns, the Settings index,
   the video background and the four fixes — see "Recent work 2026-09-30 (the Fold 8...)".
   Pages run `36681898168` green from the same commit, so **APK / `main` / Pages are IN SYNC**.
@@ -251,7 +259,7 @@ trigger the workflow manually.
 ```
 src/
   main.tsx           entry (imports Orbitron weights + styles.css)
-  App.tsx            StoreProvider + AppShell (4-tab nav: Plan/Chips/Table/Cash; Settings via
+  App.tsx            StoreProvider + AppShell (5-tab nav: Plan/Chips/Table/Cash/Optimizer; Settings via
                      header gear; applies data-skin/-accent/-theme to <html>; mounts
                      useLiveHostSync; nav/header via i18n t())
   store.tsx          useReducer + Context, localStorage 'chipstack.state.v1', migrate() deep-merge
@@ -319,6 +327,8 @@ src/
     photoStore.ts    the user's own TV photos, in IndexedDB (NOT localStorage)
     backup.ts        the whole device as one JSON file
     chipSetPresets.ts known chip sets (Nash, Dice 300/500, ...)
+    chipOptimizer.ts  Optimierer tab engine: brute-force stacks, playability score, Auto-SB,
+                      BB-only mode (see "Recent work 2026-11-29 (the chip optimizer)")
     levelAlert.ts    level-end notification — NATIVE ONLY, untested locally
     deepLink.ts (parseTvCode + useNativeDeepLink via @capacitor/app: chipstack://tv/NNNN → host)
     money.ts (fmtMoney/fmtNum/localeFor — language-driven grouping; i18n.ts useFmt() binds it —
@@ -391,6 +401,8 @@ src/
                      Takes clock/send as PROPS from TableScreen — it used to open its own
                      subscription, so the tab had two listeners that could disagree.
     CashScreen.tsx   persisted ledger → who-pays-whom
+    OptimizerScreen.tsx  Optimierer tab (+ optimizer.css, all rules under .opt); own
+                     localStorage key chipstack.optimizer.v1, reads the inventory read-only
     SettingsScreen.tsx Language, Style (4 skins), Appearance (minimal only), Accent (per-skin, 8),
                      TV broadcast style (+ Match phone), TV extras (quips toggle + background photo
                      upload w/ canvas downscale), Show on TV (URL + copy + QR), Live Session
@@ -477,6 +489,69 @@ RemoteControl (host, Table tab) still covers: clock, level length (±1/±10 + Tu
 break length + auto-break every N, blinds (edit/add/remove), players & pool (rename, buy-in, Rebuy,
 **Bust/Back-in**, add/remove), TV design (skin incl. Match + accent), toggles for players/payouts/
 bust-order/quips + custom-quips editor. TV displays: payout split, knocked-out order, break cue.
+
+### Recent work 2026-11-29 (the chip optimizer) — `555025b`..`cc6517d`, SHIPPED
+
+A fifth tab, **Optimierer**, for small home games (2–3 players, ~30 chips in total, mostly
+turbo-ish): move a control, see live which starting stack plays best. Only ratios to the big
+blind matter — no money, no buy-in. **Purely additive by the user's explicit wish ("nur die
+neuen Funktionen hinzufügen, ohne andere bereits erstellte Sachen zu ändern")**: the existing
+code was touched only to mount the tab (`App.tsx`), add one icon (`Icons.tsx`) and two labels
+per language (`i18n.ts`). The store, its migration and every other screen are unchanged.
+
+#### Files
+- `src/lib/chipOptimizer.ts` — the engine (pure, no React). `optimize()` brute-forces every
+  stack: smallest chip = the (small) blind, ≤ 4 sorts, consecutive values ≤ ×5 apart, ≥ 4 of
+  the smallest chip, ≤ `floor(limit / players)` chips per head, inventory never exceeded across
+  all players, per-chip locks. The change check is a bounded subset-sum (Uint8Array reach set,
+  built incrementally per recursion level). `optimizeAllSb()` = Auto-SB. Also `feelLabel`,
+  `handsUntilBroke`, `tourneyLevels`, `minutesUntilShort`, `colorUps`, `betLadder`,
+  `unpayableBets`. Infeasible input returns concrete German reasons ("Zu wenige 5er im
+  Inventar für 2 Spieler à 4 Stück (vorhanden 6, nötig 8)").
+- `src/lib/chipOptimizer.test.ts` — picked up by `npm test` like the others.
+- `src/screens/OptimizerScreen.tsx` + `src/screens/optimizer.css` (everything scoped under
+  `.opt`, so nothing leaks into the rest of the app).
+
+#### Scoring (what "best" means)
+Default `PLAYABLE` weights: biggest chip ≤ 20 BB (0.25), ≥ 8 of the smallest chip (0.2),
+closeness to target depth (0.35), 2–20 BB bets payable exactly (0.15), chip allowance used
+(0.05). **This replaced the original spec (w1/w2/w3 = 0.5/0.4/0.1) at the user's request**:
+they care most that the biggest chip is not huge and that there are enough small chips to
+play with. The original weights live on as `CLASSIC`, and the spec's unit test
+(SB 5, 14/head, 5/25/100/500, 150 BB ⇒ 4×5 4×25 4×100 2×500 in the top 3) runs with them —
+under `PLAYABLE` that stack is deliberately NOT top 3 (its 500 is a 50 BB chip).
+The 20 BB / 8 chips thresholds are rules of thumb generalised from one published home-game
+example (8×25/8×100/6×500/1×1000 at 25/50), not research.
+
+#### Features
+- **Blind mode**: Small + Big Blind, or **Nur Big Blind** (one blind per hand = the smallest
+  chip; ladder, hands-until-broke, tournament levels and colour-ups follow it).
+- Players 2–8 and blind as tap pills ("Auto" = try every value, with a comparison table);
+  sliders with −/+ for total chips (max 100 — see below), target depth 30–200 BB, level length.
+- Built-in presets Anfänger (150 BB, cash) / Normal (100 BB) / Turbo (40 BB, tournament) —
+  they only set controls — plus **user-saved presets** (save/load/delete).
+- Locks per chip (exact count per head, or "nie"), from the list at the bottom or the 📌 in
+  the deal table. Colour override per chip (defaults to the Chips tab colours).
+- Output: the picked option as the Plan tab's `ChipStackViz` 3D stacks; top 3 side by side;
+  a deal table (per head / for all / left in the case); plain-language meters (no score
+  percentages — the user found them meaningless); a 2–20 BB change grid; tournament levels
+  with colour-up hints and a rough "< 10 BB after ~N min" estimate; one-tap fixes when
+  nothing fits (each verified to produce a stack before it is offered).
+- Phone: one column, answer first, Locks & Farben last; a slim sticky bar repeats the answer
+  once the stacks scroll away (IntersectionObserver). ≥ 680 px: results left, controls right.
+- Settings persist under their own key **`chipstack.optimizer.v1`** (not in the store).
+
+#### Limits / honest notes
+- **Total chips capped at 100.** Auto-SB on the Nash set: 14/head ≈ 5 ms, 50/head ≈ 150–250 ms,
+  100/head ≈ 1.2–1.7 s. The user does not want bigger stacks, so no Web Worker was built.
+- Only **enabled** denominations with count > 0 are considered.
+- The tab's own strings are German only (the nav label is translated).
+- The tournament duration is a doubling-blinds estimate that ignores busts and chip flow.
+- Checked in headless Chromium at 412 px and 900 px (no console errors) — **not on the Fold 8**.
+
+#### Declined by the user (do not build unasked)
+Carrying a stack over to the Plan tab, rebuy reserve, share-as-image, stacks above 100 chips,
+showing it on the TV.
 
 ### Recent work 2026-09-30 (the Fold 8, and no more two columns)
 
