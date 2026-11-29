@@ -14,6 +14,8 @@ import {
   type OptDistribution,
   type OptResult,
 } from '../lib/chipOptimizer';
+import ChipStackViz from '../components/ChipStackViz';
+import type { Denomination } from '../types';
 import './optimizer.css';
 
 /**
@@ -121,6 +123,18 @@ export default function OptimizerScreen() {
   const chosen: OptDistribution | undefined = result?.top[Math.min(pick, (result?.top.length ?? 1) - 1)];
 
   useEffect(() => setPick(0), [calcInput]);
+  const pickIdx = Math.min(pick, Math.max(0, (result?.top.length ?? 1) - 1));
+
+  /* The stack picture wants real Denomination objects (shape, accent, 3D) — the
+     store's own, with this tab's colour overrides laid over them. */
+  const vizDenoms: Denomination[] = useMemo(() => {
+    if (!chosen) return [];
+    return chosen.lines
+      .map((l) => denoms.find((d) => d.id === l.id))
+      .filter((d): d is Denomination => !!d)
+      .map((d) => (s.colors[d.id] ? { ...d, color: s.colors[d.id] } : d));
+  }, [chosen, denoms, s.colors]);
+  const vizCounts = useMemo(() => Object.fromEntries((chosen?.lines ?? []).map((l) => [l.id, l.count])), [chosen]);
 
   if (!denoms.length) {
     return (
@@ -130,146 +144,92 @@ export default function OptimizerScreen() {
     );
   }
 
+  const failReasons =
+    s.autoSb && calc.rows ? calc.rows.flatMap((r) => r.result.reasons.map((m) => `SB ${r.sb}: ${m}`)) : (result?.reasons ?? []);
+
   return (
     <div className="opt">
-      <div className="opt-grid">
-        {/* ------------------------- INPUTS ------------------------- */}
-        <section>
-          <div className="section-label">Presets</div>
-          <div className="segmented">
-            {PRESETS.map((p) => (
-              <button key={p.id} onClick={() => set(p.apply)}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="card mt12">
-            <Slider label="Spieler" value={s.players} min={2} max={8} onChange={(v) => set({ players: v })} />
-            <Slider
-              label="Gesamtchip-Limit"
-              value={limit}
-              min={4}
-              max={limitMax}
-              onChange={(v) => set({ limit: v })}
-              hint={`max. ${maxPP} pro Person`}
-            />
-            {leftover > 0 && (
-              <div className="opt-note">
-                {leftover === 1 ? '1 übriger Chip' : `${leftover} übrige Chips`} → als Dealer-Button nutzen
-              </div>
-            )}
-
-            <div className="opt-row">
-              <span>Auto-SB (alle Werte testen)</span>
-              <label className="opt-switch">
-                <input type="checkbox" checked={s.autoSb} onChange={(e) => set({ autoSb: e.target.checked })} />
-                <span />
-              </label>
-            </div>
-            <Slider
-              label="Small Blind"
-              value={sbIdx}
-              min={0}
-              max={Math.max(0, values.length - 1)}
-              onChange={(i) => set({ sb: values[i] })}
-              display={s.autoSb ? `auto → ${sb}/${bb}` : `${manualSb}/${2 * manualSb}`}
-              disabled={s.autoSb}
-            />
-            <Slider label="Ziel-Stacktiefe" value={s.targetBB} min={30} max={200} step={5} onChange={(v) => set({ targetBB: v })} display={`${s.targetBB} BB`} />
-
-            <div className="opt-sub">Modus</div>
-            <div className="segmented">
-              <button className={s.mode === 'cash' ? 'active' : ''} onClick={() => set({ mode: 'cash' })}>
-                Cash (feste Blinds)
-              </button>
-              <button className={s.mode === 'tourney' ? 'active' : ''} onClick={() => set({ mode: 'tourney' })}>
-                Turnier (steigend)
-              </button>
-            </div>
-            {s.mode === 'tourney' && (
-              <Slider label="Level-Dauer" value={s.levelMin} min={5} max={60} step={5} onChange={(v) => set({ levelMin: v })} display={`${s.levelMin} Min.`} />
-            )}
-          </div>
-
-          <div className="section-label">
-            Locks &amp; Farben <span className="hint">Anzahl pro Spieler fixieren</span>
-          </div>
-          <div className="card">
-            {denoms.map((d) => {
-              const lock = s.locks[d.id];
-              const below = d.value < sb;
-              return (
-                <div key={d.id} className={`opt-lock ${below ? 'is-off' : ''}`}>
-                  <input
-                    type="color"
-                    value={colorOf(d.id)}
-                    onChange={(e) => set({ colors: { ...s.colors, [d.id]: e.target.value } })}
-                    aria-label={`Farbe ${d.value}`}
-                  />
-                  <span className="opt-lock-val">{d.value}</span>
-                  <span className="faint opt-lock-inv">{d.count} im Inventar</span>
-                  <select
-                    value={lock === undefined ? '' : String(lock)}
-                    onChange={(e) => {
-                      const next = { ...s.locks };
-                      if (e.target.value === '') delete next[d.id];
-                      else next[d.id] = Number(e.target.value);
-                      set({ locks: next });
-                    }}
-                    aria-label={`Lock ${d.value}`}
-                  >
-                    <option value="">frei</option>
-                    {Array.from({ length: Math.max(1, maxPP) + 1 }, (_, i) => (
-                      <option key={i} value={i}>
-                        {i === 0 ? 'nie' : `genau ${i}×`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            })}
-            <div className="opt-note">Werte unter dem SB werden nicht verwendet. Grundfarben kommen aus dem Chips-Tab.</div>
-          </div>
-        </section>
-
-        {/* ------------------------- OUTPUT ------------------------- */}
-        <section className={stale ? 'opt-stale' : ''}>
+      <div className={`opt-grid ${stale ? 'is-stale' : ''}`}>
+        {/* ================= LEFT / TOP: the answer ================= */}
+        <div className="opt-col-main">
           {result?.warnings.map((w) => (
-            <div key={w} className="opt-note">
+            <div key={w} className="opt-note opt-o1">
               ⚠ {w}
             </div>
           ))}
 
-          {!result || !result.top.length ? (
-            <div className="card opt-fail">
+          {!result || !chosen ? (
+            <div className="card opt-fail opt-o1">
               <strong>Keine gültige Verteilung{s.autoSb ? ' für irgendeinen SB' : ` bei SB ${sb}`}.</strong>
               <ul>
-                {(s.autoSb && calc.rows ? calc.rows.flatMap((r) => r.result.reasons.map((m) => `SB ${r.sb}: ${m}`)) : result?.reasons ?? []).map((m) => (
+                {failReasons.map((m) => (
                   <li key={m}>{m}</li>
                 ))}
               </ul>
             </div>
           ) : (
             <>
-              <div className="section-label">
-                Top 3 · SB {sb} / BB {bb}
-                <span className="hint">{result.evaluated.toLocaleString('de-DE')} geprüft</span>
-              </div>
-              {result.top.map((d, i) => (
-                <div
-                  key={i}
-                  role="button"
-                  tabIndex={0}
-                  className={`card opt-dist ${i === pick ? 'is-picked' : ''}`}
-                  onClick={() => setPick(i)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setPick(i)}
-                >
-                  <div className="flex-between">
-                    <strong>#{i + 1}</strong>
-                    <span className="badge-soft">Score {d.score.toFixed(3)}</span>
+              {/* hero: what every player gets — same stack picture as the Plan tab */}
+              <div className="result-hero opt-hero opt-o1">
+                <div className="hero-eyebrow">
+                  Jeder Spieler · Option #{pickIdx + 1} · SB {sb} / BB {bb}
+                </div>
+                <div className="hero-head">
+                  <div className="big-num">
+                    {chosen.chips} <small>Chips</small>
                   </div>
-                  <table className="opt-table">
+                  <div className="hero-depth">
+                    <div className="n">
+                      {n0(chosen.stackBB)}
+                      <span> BB</span>
+                    </div>
+                    <div className="l">{feelLabel(chosen.stackBB)}</div>
+                  </div>
+                </div>
+                <div className="hero-sub">
+                  Wert {chosen.total} · {chosen.lines.length} Sorten · × {s.players} Spieler
+                </div>
+                <ChipStackViz denoms={vizDenoms} counts={vizCounts} surface="plan" roomyChipSize={104} />
+                <div className="valbar" aria-hidden>
+                  {chosen.lines.map((l) => (
+                    <i key={l.id} style={{ flexGrow: (l.count * l.value) / chosen.total, background: colorOf(l.id) }} />
+                  ))}
+                </div>
+              </div>
+
+              {/* the three options, side by side in the space one used to take */}
+              <div className="opt-o2">
+                <div className="section-label">
+                  Top 3 <span className="hint">{result.evaluated.toLocaleString('de-DE')} geprüft</span>
+                </div>
+                <div className="opt-options">
+                  {result.top.map((d, i) => (
+                    <button key={i} className={`opt-option ${i === pickIdx ? 'is-picked' : ''}`} onClick={() => setPick(i)} aria-pressed={i === pickIdx}>
+                      <div className="opt-option-head">
+                        <b>#{i + 1}</b>
+                        <span>{d.score.toFixed(3)}</span>
+                      </div>
+                      {d.lines.map((l) => (
+                        <div key={l.id} className="opt-option-line">
+                          <span className="opt-dot" style={{ background: colorOf(l.id) }} />
+                          <span>
+                            {l.count}×{l.value}
+                          </span>
+                        </div>
+                      ))}
+                      <div className="opt-option-foot">
+                        <b>{n0(d.stackBB)}</b> BB · {d.total}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* details of the picked option */}
+              <div className="opt-o4">
+                <div className="section-label">Details #{pickIdx + 1}</div>
+                <div className="card">
+                  <table className="opt-table opt-table-tight">
                     <thead>
                       <tr>
                         <th>Chip</th>
@@ -278,7 +238,7 @@ export default function OptimizerScreen() {
                       </tr>
                     </thead>
                     <tbody>
-                      {d.lines.map((l) => (
+                      {chosen.lines.map((l) => (
                         <tr key={l.id}>
                           <td>
                             <span className="opt-dot" style={{ background: colorOf(l.id) }} /> {l.value}
@@ -291,95 +251,132 @@ export default function OptimizerScreen() {
                     <tfoot>
                       <tr>
                         <td>Gesamt</td>
-                        <td>{d.chips}</td>
-                        <td>{d.total}</td>
+                        <td>{chosen.chips}</td>
+                        <td>{chosen.total}</td>
                       </tr>
                     </tfoot>
                   </table>
-                  <div className="opt-kpis">
+                  <div className="divider" />
+                  <div className="opt-kv">
+                    <span>Hände bis pleite bei nur Folden</span>
+                    <b>{Math.floor(handsUntilBroke(chosen.total, sb, s.players))}</b>
+                  </div>
+                  <div className="opt-kv faint">
+                    <span>Score {chosen.score.toFixed(3)} (Tiefe · Wechsel · Nutzung)</span>
                     <span>
-                      <b>{n0(d.stackBB)}</b> BB
+                      {chosen.parts.depth.toFixed(2)}/{W1} · {chosen.parts.change.toFixed(2)}/{W2} · {chosen.parts.usage.toFixed(2)}/{W3}
                     </span>
-                    <span>{feelLabel(d.stackBB)}</span>
+                  </div>
+                  <div className="divider" />
+                  <div className="opt-sub">Wechselbarkeit (2–20 BB, Schritt SB)</div>
+                  {chosen.unpayable.length === 0 ? (
+                    <div className="opt-good">
+                      Alle Einsätze von {2 * bb} bis {20 * bb} exakt bezahlbar.
+                    </div>
+                  ) : (
+                    <div className="opt-unpay">
+                      Nicht exakt bezahlbar ({chosen.unpayable.length}): {chosen.unpayable.map((a) => `${a} (${n0(a / bb)} BB)`).join(', ')}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {s.mode === 'tourney' && (
+                <div className="opt-o5">
+                  <div className="section-label">Turnier · {s.levelMin} Min. pro Level</div>
+                  <div className="card">
+                    <table className="opt-table opt-table-tight">
+                      <thead>
+                        <tr>
+                          <th>Level</th>
+                          <th>Blinds</th>
+                          <th>Stack</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tourneyLevels(chosen.total, sb).map((l) => (
+                          <tr key={l.level}>
+                            <td>{l.level}</td>
+                            <td>
+                              {l.sb}/{l.bb}
+                            </td>
+                            <td>
+                              {n0(l.stackBB)} BB · {feelLabel(l.stackBB)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="opt-note">
+                      Grobe Schätzung: Durchschnittsstack &lt; 10 BB nach ca. <b>{fmtMin(minutesUntilShort(chosen.stackBB, s.levelMin))}</b> (Blinds ×2 pro
+                      Level, ignoriert Umverteilung und Ausscheiden).
+                    </div>
                   </div>
                 </div>
-              ))}
-
-              {chosen && (
-                <>
-                  <div className="section-label">Details #{Math.min(pick, result.top.length - 1) + 1}</div>
-                  <div className="card">
-                    <div className="opt-kv">
-                      <span>Spielgefühl</span>
-                      <b>
-                        {feelLabel(chosen.stackBB)} ({n0(chosen.stackBB)} BB)
-                      </b>
-                    </div>
-                    <div className="opt-kv">
-                      <span>Hände bis pleite bei nur Folden</span>
-                      <b>{Math.floor(handsUntilBroke(chosen.total, sb, s.players))}</b>
-                    </div>
-                    <div className="opt-kv faint">
-                      <span>Score-Anteile (Tiefe · Wechsel · Nutzung)</span>
-                      <span>
-                        {chosen.parts.depth.toFixed(3)}/{W1} · {chosen.parts.change.toFixed(3)}/{W2} · {chosen.parts.usage.toFixed(3)}/{W3}
-                      </span>
-                    </div>
-                    <div className="divider" />
-                    <div className="opt-sub">Wechselbarkeit (2–20 BB, Schritt SB)</div>
-                    {chosen.unpayable.length === 0 ? (
-                      <div className="opt-good">Alle Einsätze von {2 * bb} bis {20 * bb} exakt bezahlbar.</div>
-                    ) : (
-                      <div className="opt-unpay">
-                        Nicht exakt bezahlbar ({chosen.unpayable.length}):{' '}
-                        {chosen.unpayable.map((a) => `${a} (${n0(a / bb)} BB)`).join(', ')}
-                      </div>
-                    )}
-                    <div className="divider" />
-                    <div className="opt-sub">Stapel pro Spieler (× {s.players})</div>
-                    <StackViz d={chosen} colorOf={colorOf} />
-                  </div>
-
-                  {s.mode === 'tourney' && (
-                    <>
-                      <div className="section-label">Turnier · {s.levelMin} Min. pro Level</div>
-                      <div className="card">
-                        <table className="opt-table">
-                          <thead>
-                            <tr>
-                              <th>Level</th>
-                              <th>Blinds</th>
-                              <th>Stack</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {tourneyLevels(chosen.total, sb).map((l) => (
-                              <tr key={l.level}>
-                                <td>{l.level}</td>
-                                <td>
-                                  {l.sb}/{l.bb}
-                                </td>
-                                <td>
-                                  {n0(l.stackBB)} BB · {feelLabel(l.stackBB)}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        <div className="opt-note">
-                          Grobe Schätzung: Durchschnittsstack &lt; 10 BB nach ca.{' '}
-                          <b>{fmtMin(minutesUntilShort(chosen.stackBB, s.levelMin))}</b> (Blinds ×2 pro Level, ignoriert Umverteilung und Ausscheiden).
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </>
               )}
             </>
           )}
+        </div>
+
+        {/* ================= RIGHT / BELOW: the controls ================= */}
+        <div className="opt-col-side">
+          <div className="opt-o3">
+            <div className="section-label">Einstellungen</div>
+            <div className="card">
+              <div className="segmented opt-presets">
+                {PRESETS.map((p) => (
+                  <button key={p.id} onClick={() => set(p.apply)}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <Slider label="Spieler" value={s.players} min={2} max={8} onChange={(v) => set({ players: v })} />
+              <Slider
+                label="Gesamtchip-Limit"
+                value={limit}
+                min={4}
+                max={limitMax}
+                onChange={(v) => set({ limit: v })}
+                display={`${limit} · max. ${maxPP}/Person`}
+              />
+              {leftover > 0 && (
+                <div className="opt-note">
+                  {leftover === 1 ? '1 übriger Chip' : `${leftover} übrige Chips`} → als Dealer-Button nutzen
+                </div>
+              )}
+              <div className="opt-row">
+                <span>Auto-SB (alle Werte testen)</span>
+                <label className="opt-switch">
+                  <input type="checkbox" checked={s.autoSb} onChange={(e) => set({ autoSb: e.target.checked })} />
+                  <span />
+                </label>
+              </div>
+              <Slider
+                label="Small Blind"
+                value={sbIdx}
+                min={0}
+                max={Math.max(0, values.length - 1)}
+                onChange={(i) => set({ sb: values[i] })}
+                display={s.autoSb ? `auto → ${sb}/${bb}` : `${manualSb}/${2 * manualSb}`}
+                disabled={s.autoSb}
+              />
+              <Slider label="Ziel-Stacktiefe" value={s.targetBB} min={30} max={200} step={5} onChange={(v) => set({ targetBB: v })} display={`${s.targetBB} BB`} />
+              <div className="segmented">
+                <button className={s.mode === 'cash' ? 'active' : ''} onClick={() => set({ mode: 'cash' })}>
+                  Cash (feste Blinds)
+                </button>
+                <button className={s.mode === 'tourney' ? 'active' : ''} onClick={() => set({ mode: 'tourney' })}>
+                  Turnier (steigend)
+                </button>
+              </div>
+              {s.mode === 'tourney' && (
+                <Slider label="Level-Dauer" value={s.levelMin} min={5} max={60} step={5} onChange={(v) => set({ levelMin: v })} display={`${s.levelMin} Min.`} />
+              )}
+            </div>
+          </div>
 
           {s.autoSb && calc.rows && (
-            <>
+            <div className="opt-o6">
               <div className="section-label">
                 SB-Vergleich <span className="hint">tippen = übernehmen</span>
               </div>
@@ -410,9 +407,51 @@ export default function OptimizerScreen() {
                   </tbody>
                 </table>
               </div>
-            </>
+            </div>
           )}
-        </section>
+
+          <div className="opt-o7">
+            <div className="section-label">
+              Locks &amp; Farben <span className="hint">Anzahl pro Spieler fixieren</span>
+            </div>
+            <div className="card">
+              {denoms.map((d) => {
+                const lock = s.locks[d.id];
+                const below = d.value < sb;
+                return (
+                  <div key={d.id} className={`opt-lock ${below ? 'is-off' : ''}`}>
+                    <input
+                      type="color"
+                      value={colorOf(d.id)}
+                      onChange={(e) => set({ colors: { ...s.colors, [d.id]: e.target.value } })}
+                      aria-label={`Farbe ${d.value}`}
+                    />
+                    <span className="opt-lock-val">{d.value}</span>
+                    <span className="faint opt-lock-inv">{d.count} im Inventar</span>
+                    <select
+                      value={lock === undefined ? '' : String(lock)}
+                      onChange={(e) => {
+                        const next = { ...s.locks };
+                        if (e.target.value === '') delete next[d.id];
+                        else next[d.id] = Number(e.target.value);
+                        set({ locks: next });
+                      }}
+                      aria-label={`Lock ${d.value}`}
+                    >
+                      <option value="">frei</option>
+                      {Array.from({ length: Math.max(1, maxPP) + 1 }, (_, i) => (
+                        <option key={i} value={i}>
+                          {i === 0 ? 'nie' : `genau ${i}×`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
+              <div className="opt-note">Werte unter dem SB werden nicht verwendet. Grundfarben kommen aus dem Chips-Tab.</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -457,25 +496,6 @@ function Slider(props: {
         aria-label={label}
       />
       {hint && <div className="opt-hint">{hint}</div>}
-    </div>
-  );
-}
-
-function StackViz({ d, colorOf }: { d: OptDistribution; colorOf: (id: string) => string }) {
-  return (
-    <div className="opt-stacks">
-      {d.lines.map((l) => (
-        <div key={l.id} className="opt-col">
-          <div className="opt-col-chips">
-            {Array.from({ length: l.count }, (_, i) => (
-              <span key={i} className="opt-chip" style={{ background: colorOf(l.id) }} />
-            ))}
-          </div>
-          <div className="opt-col-label">
-            {l.count}×{l.value}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
