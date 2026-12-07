@@ -1,0 +1,191 @@
+/* ============================================================
+   Motion — the moments where one shape turns into another.
+   All timing from tokens (--motion-*), all of it off under
+   prefers-reduced-motion (tokens go to 0 ms; view transitions are
+   skipped in code).
+   ============================================================ */
+
+/* ---------- Table clock (Tisch-Modus) ---------- */
+.clock-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom));
+  background: radial-gradient(90% 60% at 50% 50%, var(--color-surface-raised), var(--color-bg));
+  color: var(--color-text);
+}
+.cf-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); }
+.cf-face { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.2vmin, 14px); width: 100%; }
+/* the copy for the far side of the table: same figures, turned round */
+.cf-face-copy {
+  flex: 1;
+  justify-content: center;
+  transform: rotate(180deg);
+  border-bottom: 1px dashed var(--color-border);
+  padding-bottom: var(--sp-4);
+}
+.clock-focus.is-mirrored .cf-main { justify-content: center; }
+.clock-focus.is-mirrored .cf-time { font-size: clamp(56px, 19vmin, 200px); }
+.clock-focus.is-mirrored .cf-blinds { font-size: clamp(28px, 8vmin, 64px); }
+
+.cf-level { font-size: var(--text-label); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--color-text-muted); }
+.cf-blinds {
+  font-family: var(--font-numeric);
+  font-size: clamp(32px, 10vmin, 88px);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+.cf-ante { font-family: var(--font-body); font-size: .4em; font-weight: 600; color: var(--color-text-muted); }
+.cf-time {
+  font-family: var(--font-numeric);
+  font-size: clamp(72px, 28vmin, 280px);
+  font-weight: 700;
+  line-height: .95;
+  font-variant-numeric: tabular-nums;
+}
+.cf-time.urgent { color: var(--color-danger); animation: cf-pulse 1s var(--motion-ease) infinite; }
+@keyframes cf-pulse { 50% { opacity: .55; } }
+.cf-progress { width: min(70%, 420px); height: 6px; border-radius: var(--radius-pill); background: var(--color-border); overflow: hidden; }
+.cf-progress i { display: block; height: 100%; background: var(--color-accent); transform-origin: left; transition: transform 1s linear; }
+.cf-next { font-size: var(--text-body); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.cf-controls { display: flex; align-items: center; gap: var(--sp-5); margin-top: var(--sp-3); }
+.cf-play {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+.cf-play:active { transform: scale(.94); }
+.cf-tools { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); }
+.cf-mirror {
+  min-height: var(--touch-min);
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-pill);
+  background: var(--btn-secondary-bg);
+  border: 1px solid var(--btn-secondary-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.cf-mirror.on { color: var(--color-accent); border-color: var(--color-accent-line); background: var(--color-accent-soft); }
+.cf-close { position: static; }
+
+/* strip time -> table clock: the browser morphs the named element */
+::view-transition-group(clock-time) { animation-duration: var(--motion-slow); animation-timing-function: var(--motion-ease-bounce); }
+::view-transition-old(clock-time), ::view-transition-new(clock-time) { animation-duration: var(--motion-slow); height: 100%; object-fit: contain; }
+
+/* ---------- Level-up island ---------- */
+.lvl-island {
+  position: fixed;
+  z-index: 150;
+  top: calc(var(--safe-top) + var(--sp-2));
+  left: 50%;
+  width: min(calc(100% - 2 * var(--sp-3)), 460px);
+  transform: translateX(-50%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-line);
+  border-radius: 28px;
+  box-shadow: var(--shadow-overlay), 0 0 40px color-mix(in srgb, var(--color-accent) 25%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+  /* starts as a small pill at the top edge and opens out — the "island" */
+  animation: island-open 620ms var(--motion-ease-bounce) both;
+}
+.lvl-island.is-closing { animation: island-close 380ms var(--motion-ease-exit) both; }
+@keyframes island-open {
+  0% { clip-path: inset(0 calc(50% - 60px) calc(100% - 36px) calc(50% - 60px) round 18px); opacity: .6; }
+  100% { clip-path: inset(0 0 0 0 round 28px); opacity: 1; }
+}
+@keyframes island-close {
+  0% { clip-path: inset(0 0 0 0 round 28px); opacity: 1; }
+  100% { clip-path: inset(0 calc(50% - 60px) calc(100% - 36px) calc(50% - 60px) round 18px); opacity: 0; }
+}
+.lvl-island-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  text-align: center;
+  background: radial-gradient(90% 80% at 50% 0%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%);
+  animation: island-content 620ms var(--motion-ease) both;
+}
+@keyframes island-content { 0%, 35% { opacity: 0; transform: translateY(-6px); } 100% { opacity: 1; transform: none; } }
+.lvl-island-k { font-size: var(--text-label); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--color-accent); }
+.lvl-island-old { font-family: var(--font-numeric); font-size: var(--num-sm); font-weight: 700; color: var(--color-text-muted); text-decoration: line-through; opacity: .7; }
+.lvl-island-new {
+  font-family: var(--font-numeric);
+  font-size: var(--size-64);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+  animation: island-pop 700ms var(--motion-ease-bounce) 180ms both;
+}
+@keyframes island-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.lvl-island-ante { font-size: var(--text-label); color: var(--color-text-muted); }
+.lvl-island-cu {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  font-size: var(--text-label);
+  text-align: left;
+}
+.lvl-island-fly { position: relative; display: inline-flex; flex: none; width: 52px; height: 34px; }
+/* the chips that leave the table fly off one after another */
+.lvl-island-fly > span {
+  position: absolute;
+  left: calc(var(--k) * 8px);
+  animation: chip-fly 1400ms var(--motion-ease) calc(600ms + var(--k) * 140ms) both;
+}
+@keyframes chip-fly {
+  0% { transform: none; opacity: 1; }
+  60% { transform: translate(26px, -30px) rotate(25deg) scale(.9); opacity: 1; }
+  100% { transform: translate(60px, -70px) rotate(60deg) scale(.5); opacity: 0; }
+}
+.lvl-island-hint { margin-top: var(--sp-2); font-size: var(--text-caption); color: var(--color-text-subtle); }
+
+/* ---------- Bottom bar: the active pill slides between tabs ---------- */
+.nav-indicator { display: none; }
+:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-indicator {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: var(--sp-1);
+  width: calc((100% - 2 * var(--sp-1)) / var(--n, 5));
+  height: 32px;
+  margin-top: -26px;
+  pointer-events: none;
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform var(--motion-slow) var(--motion-ease-bounce), opacity var(--motion-base);
+}
+:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-indicator::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 56px;
+  height: 32px;
+  margin-left: -28px;
+  border-radius: var(--radius-pill);
+  background: var(--nav-pill-bg);
+}
+:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-indicator.is-off { opacity: 0; }
+:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-item.active svg { background: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lvl-island, .lvl-island.is-closing, .lvl-island-body, .lvl-island-new, .lvl-island-fly > span { animation-duration: 1ms; }
+  .cf-time.urgent { animation: none; }
+}

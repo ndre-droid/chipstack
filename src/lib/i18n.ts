@@ -1106,6 +1106,11 @@ const dict: Record<Lang, Record<string, string>> = {
 
     'settings.scifiDarkOnly': 'Sci-Fi is always dark. The TV follows this style when it is set to “match”.',
 
+    'levelUp.title': 'Blinds up · level {n}',
+    'levelUp.colourUp': 'Colour up {from} → {to}',
+    'levelUp.tap': 'tap to close',
+    'focus.mirror': 'Far side',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2202,6 +2207,11 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.more': 'mehr',
 
     'settings.scifiDarkOnly': 'Sci-Fi ist immer dunkel. Der Fernseher übernimmt den Stil, wenn er auf „wie das Handy“ steht.',
+
+    'levelUp.title': 'Blinds steigen · Stufe {n}',
+    'levelUp.colourUp': 'Einfärben {from} → {to}',
+    'levelUp.tap': 'Antippen zum Schließen',
+    'focus.mirror': 'Gegenüber',
 
   },
 };

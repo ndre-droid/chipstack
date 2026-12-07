@@ -1,4 +1,5 @@
-import { memo, Suspense, useCallback, useEffect, useState } from 'react';
+import { memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store';
 import { IconPlay, IconPause, IconReset, IconChevron, IconDice, IconExpand } from '../components/Icons';
@@ -31,6 +32,8 @@ import { goLevel as clockGoLevel, resetPeriod as clockResetPeriod, secondsLeft, 
 import { useWakeLock } from '../lib/useWakeLock';
 import { useBackHandler } from '../lib/backHandler';
 import ClockFocus from '../components/ClockFocus';
+import LevelUpIsland from '../components/LevelUpIsland';
+import { startingStackOf } from '../lib/startingStack';
 import TableTools from '../components/TableTools';
 import JoinRequests from '../components/JoinRequests';
 import Support from '../components/Support';
@@ -83,6 +86,15 @@ export default function TableScreen() {
 
   const [tv, setTv] = useState(false);
   const [focus, setFocus] = useState(false);
+  /* The time in the strip grows into the table clock: same element name on both
+     sides of a view transition, so the browser morphs one into the other. */
+  const morph = (fn: () => void) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
+    doc.startViewTransition(() => flushSync(fn));
+  };
+  const openFocus = () => morph(() => setFocus(true));
+  const closeFocus = () => morph(() => setFocus(false));
   const [tools, setTools] = useState(false);
   /* Bumped by the big screen's counting button. The round belongs to the roster card
      (it owns the undo offer and the snapshots), so this asks it to open rather than
@@ -147,6 +159,13 @@ export default function TableScreen() {
      "how many are left?" — used to live only on the big screen. They ride along in
      the sticky bar so the phone answers them without scrolling anywhere. */
   const unit = state.settings.unitValue || 0.01;
+  const startCounts = useMemo(() => {
+    try {
+      return startingStackOf(state.denominations, state.session, unit).counts;
+    } catch {
+      return null;
+    }
+  }, [state.denominations, state.session, unit]);
   const inPlay = state.ledger.filter((p) => !p.out);
   const potMoney = isCash
     ? state.ledger.reduce((s, p) => s + (p.buyIn || 0) - (p.cashOut || 0), 0)
@@ -239,7 +258,8 @@ export default function TableScreen() {
           )}
           <button
             className={`ts-time ts-time-btn ${running && seconds <= 30 ? 'urgent' : ''}`}
-            onClick={() => setFocus(true)}
+            onClick={openFocus}
+            style={{ viewTransitionName: focus ? 'none' : 'clock-time' }}
             aria-label={t('table.focusMode')}
           >
             {fmt(seconds)}
@@ -420,6 +440,17 @@ export default function TableScreen() {
 
       {tools && <TableTools onClose={() => setTools(false)} />}
 
+      {showClock && (
+        <LevelUpIsland
+          levelIdx={levelIdx}
+          levels={blindLevels}
+          denominations={state.denominations}
+          startCounts={startCounts}
+          players={state.ledger.length || state.session.playerCount}
+          colourUp={!isCash}
+        />
+      )}
+
       {focus && (
         <ClockFocus
           levelIdx={levelIdx}
@@ -430,7 +461,8 @@ export default function TableScreen() {
           onBreak={clock.onBreak}
           onToggle={() => send(togglePlayPause(clock))}
           onStep={(d) => goLevel(levelIdx + d)}
-          onClose={() => setFocus(false)}
+          onClose={closeFocus}
+          total={mins * 60}
         />
       )}
 

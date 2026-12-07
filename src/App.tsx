@@ -441,6 +441,11 @@ function AppShell() {
           <LogoMark />
         </span>
         <span className="rail-fill" aria-hidden />
+        <span
+          className={`nav-indicator ${view === 'settings' ? 'is-off' : ''}`}
+          style={{ ['--i' as string]: Math.max(0, TABS.findIndex((x) => x.id === (view === 'settings' ? lastTab.current : view))), ['--n' as string]: TABS.length }}
+          aria-hidden
+        />
         {TABS.map((tab) => {
           const Icon = tab.icon;
           return (
