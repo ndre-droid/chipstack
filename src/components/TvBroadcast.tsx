@@ -361,8 +361,8 @@ function TvBroadcast() {
           <div className="card">
             <div className="row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('settings.quips')}</div>
-                <div className="faint" style={{ fontSize: 12 }}>{t('settings.quipsDesc')}</div>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('settings.quips')}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('settings.quipsDesc')}</div>
               </div>
               <div className="spacer" />
               <Toggle
@@ -376,8 +376,8 @@ function TvBroadcast() {
                 the question gets asked about — twelve rows across a room. */}
             <div className="row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('roster.trendLine')}</div>
-                <div className="faint" style={{ fontSize: 12 }}>{t('settings.trendDesc')}</div>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('roster.trendLine')}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('settings.trendDesc')}</div>
               </div>
               <div className="spacer" />
               <Toggle
@@ -387,8 +387,8 @@ function TvBroadcast() {
               />
             </div>
             <div className="divider" />
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t('table.rosterSort')}</div>
-            <div className="faint" style={{ fontSize: 12, marginBottom: 8 }}>{t('table.rosterSortDesc')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 2 }}>{t('table.rosterSort')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', marginBottom: 8 }}>{t('table.rosterSortDesc')}</div>
             <div className="segmented">
               {([
                 ['seat', t('table.sortSeat')],
@@ -409,12 +409,12 @@ function TvBroadcast() {
                 per-device and lives on the TV itself (it answers "this laptop is not
                 a TV"); these are part of the setup and travel to the screen, because
                 the screen has no keyboard to dial them in on. */}
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t('settings.tvTextSize')}</div>
-            <div className="faint" style={{ fontSize: 12, marginBottom: 8 }}>{t('settings.tvTextSizeDesc')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 2 }}>{t('settings.tvTextSize')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', marginBottom: 8 }}>{t('settings.tvTextSizeDesc')}</div>
             <div className="tv-text-sizes">
               {TV_TEXT_ROLES.map((role) => (
                 <div className="row tv-text-row" key={role}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{t(`tv.panel.${roleLabel(role)}` as 'tv.panel.clock')}</div>
+                  <div style={{ fontSize: 'var(--text-label)', fontWeight: 600 }}>{t(`tv.panel.${roleLabel(role)}` as 'tv.panel.clock')}</div>
                   <div className="spacer" />
                   <div className="stepper">
                     <button
@@ -445,10 +445,10 @@ function TvBroadcast() {
               </button>
             )}
             <div className="divider" />
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t('settings.tvLayoutHead')}</div>
-            <div className="faint" style={{ fontSize: 12, marginBottom: 8 }}>{t('settings.tvLayoutDesc')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 2 }}>{t('settings.tvLayoutHead')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', marginBottom: 8 }}>{t('settings.tvLayoutDesc')}</div>
             <div className="row" style={{ gap: 8 }}>
-              <span className="faint" style={{ fontSize: 12.5 }}>
+              <span className="faint" style={{ fontSize: 'var(--text-caption)' }}>
                 {settings.tvLayout ? t('settings.tvLayoutCustom') : t('settings.tvLayoutDefault')}
               </span>
               <div className="spacer" />
@@ -462,8 +462,8 @@ function TvBroadcast() {
               )}
             </div>
             <div className="divider" />
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t('settings.tvBackground')}</div>
-            <div className="faint" style={{ fontSize: 12, marginBottom: 10 }}>{t('settings.tvBackgroundDesc')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 2 }}>{t('settings.tvBackground')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', marginBottom: 10 }}>{t('settings.tvBackgroundDesc')}</div>
             {/* One folder per mood, collapsed. There are three dozen of these now, and
                 a single grid of them was a wall you had to scroll past to reach
                 anything else on the tab. The folder holding the current pick is open,
@@ -550,11 +550,11 @@ function TvBroadcast() {
               !photos.some((p) => p.url === settings.tvBackground) && (
                 <div className="tv-bg-preview" style={{ backgroundImage: `url("${settings.tvBackground}")` }} />
               )}
-            {bgError && <p style={{ color: 'var(--color-danger)', fontSize: 12, margin: '0 0 8px' }}>{bgError}</p>}
+            {bgError && <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-caption)', margin: '0 0 8px' }}>{bgError}</p>}
             {/* The photo was dropped to get the rest of the night saved — say so,
                 rather than letting it disappear on the next launch unexplained. */}
             {storageFull && (
-              <p style={{ color: 'var(--color-danger)', fontSize: 12, margin: '0 0 8px' }}>{t('settings.storageFull')}</p>
+              <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-caption)', margin: '0 0 8px' }}>{t('settings.storageFull')}</p>
             )}
             <div className="row" style={{ gap: 8 }}>
               <label className="btn btn-ghost btn-sm" style={{ flex: 1, cursor: 'pointer' }}>
@@ -588,15 +588,15 @@ function TvBroadcast() {
                 </button>
               )}
             </div>
-            <p className="faint" style={{ fontSize: 12, margin: '6px 2px 0', lineHeight: 1.5 }}>
+            <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '6px 2px 0', lineHeight: 1.5 }}>
               {settings.tvBackgroundVideo ? t('settings.bgVideoOnHint') : t('settings.bgVideoHint')}
             </p>
           </div>
 
           {/* Fun extras: penalty spinner entries + break house rules */}
           <div className="card">
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>🎡 {t('table.penalties')}</div>
-            <div className="faint" style={{ fontSize: 12, marginBottom: 8 }}>{t('table.penaltiesDesc')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 2 }}>🎡 {t('table.penalties')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', marginBottom: 8 }}>{t('table.penaltiesDesc')}</div>
             <div className="row" style={{ gap: 8 }}>
               <input
                 className="input" style={{ flex: 1 }} value={penaltyText} maxLength={60}
@@ -614,8 +614,8 @@ function TvBroadcast() {
               </div>
             )}
             <div className="divider" />
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>📜 {t('table.houseRules')}</div>
-            <div className="faint" style={{ fontSize: 12, marginBottom: 8 }}>{t('table.houseRulesDesc')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 2 }}>📜 {t('table.houseRules')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', marginBottom: 8 }}>{t('table.houseRulesDesc')}</div>
             <div className="row" style={{ gap: 8 }}>
               <input
                 className="input" style={{ flex: 1 }} value={ruleText} maxLength={80}
@@ -639,14 +639,14 @@ function TvBroadcast() {
               (The pairing QR — scan to CONTROL the screen — is a different one and
               lives on the TV itself.) */}
           <div className="card">
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{t('table.showOnTvHere')}</div>
-            <p className="faint" style={{ fontSize: 12.5, margin: '0 0 10px', lineHeight: 1.6 }}>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 6 }}>{t('table.showOnTvHere')}</div>
+            <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 10px', lineHeight: 1.6 }}>
               {t('table.castHint')}
             </p>
             {tvQr && (
               <div className="tv-url-qr">
                 <img src={tvQr} alt="" width={132} height={132} />
-                <span className="faint" style={{ fontSize: 12, lineHeight: 1.5 }}>{t('table.castScan')}</span>
+                <span className="faint" style={{ fontSize: 'var(--text-caption)', lineHeight: 1.5 }}>{t('table.castScan')}</span>
               </div>
             )}
             <div className="url-box">{TV_URL}</div>

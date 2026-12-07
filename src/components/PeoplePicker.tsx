@@ -128,7 +128,7 @@ export default function PeoplePicker({ onClose }: { onClose: () => void }) {
                           placeholder="paypal.me/…"
                           onChange={(e) => dispatch({ type: 'PERSON_SAVE', person: { id: p.id, name: p.name, payment: e.target.value } })}
                         />
-                        <div className="faint" style={{ fontSize: 11.5, marginTop: 4 }}>{t('people.paymentHint')}</div>
+                        <div className="faint" style={{ fontSize: 'var(--text-caption)', marginTop: 4 }}>{t('people.paymentHint')}</div>
                       </div>
                       <div className="row" style={{ gap: 8, marginTop: 10 }}>
                         <button

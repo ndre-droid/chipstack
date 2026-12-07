@@ -148,7 +148,7 @@ export default function GuestView({ onLeave }: { onLeave: () => void }) {
                 <span className="guest-me-emoji">{me.emoji || emoji}</span>
                 <div>
                   <div className="guest-me-name">{me.name}</div>
-                  <div className="faint" style={{ fontSize: 12.5 }}>{t('guest.seated')}</div>
+                  <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('guest.seated')}</div>
                 </div>
                 <div className="spacer" />
                 <div className="guest-me-stack">
@@ -188,12 +188,12 @@ export default function GuestView({ onLeave }: { onLeave: () => void }) {
                   {sent ? t('guest.joinAgain') : t('guest.join')}
                 </button>
                 {sent && (
-                  <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 8 }}>
+                  <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 8 }}>
                     {t('guest.waiting', { name: name.trim() })}
                   </p>
                 )}
                 {sendErr && (
-                  <p style={{ color: 'var(--color-danger)', fontSize: 12.5, textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
+                  <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
                     {sendErr}
                   </p>
                 )}

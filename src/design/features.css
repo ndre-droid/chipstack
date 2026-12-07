@@ -206,18 +206,58 @@
    CHIPS screen
    ============================================================ */
 .denom-row {
-  display: flex; align-items: flex-start; gap: 12px;
-  background: var(--color-surface); border: 1px solid var(--color-border);
-  border-radius: var(--radius-card); padding: 12px; margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'chip   head   toggle'
+    'fields fields fields';
+  align-items: center;
+  gap: var(--sp-3);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  margin-bottom: var(--sp-3);
   transition: opacity var(--motion-fast);
 }
-.denom-row.disabled { opacity: 0.5; }
+.denom-row.disabled { opacity: 0.55; }
+.denom-chip { grid-area: chip; display: grid; place-items: center; }
+.denom-head { grid-area: head; display: flex; flex-direction: column; min-width: 0; }
+.denom-value { font-family: var(--font-numeric); font-size: var(--num-sm); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.denom-meta { font-size: var(--text-caption); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.denom-toggle { grid-area: toggle; }
+.denom-fields {
+  grid-area: fields;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto auto;
+  align-items: end;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--color-border);
+}
+.denom-fields .field-inline > span { font-size: var(--text-caption); font-weight: 600; color: var(--color-text-muted); }
+.colour-input {
+  display: block;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--input-radius);
+  background: var(--input-bg);
+}
+.colour-input::-webkit-color-swatch-wrapper { padding: 0; }
+.colour-input::-webkit-color-swatch { border: none; border-radius: var(--rad-8); }
 .shape-pill {
-  font-size: var(--text-caption); font-weight: 600; padding: 3px 9px; border-radius: var(--sheet-radius);
-  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted);
+  min-height: 48px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-control);
+  background: var(--btn-secondary-bg);
+  border: 1px solid var(--btn-secondary-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
 }
 .shape-pill.on { background: var(--color-accent-soft); border-color: var(--color-accent-line); color: var(--color-accent); }
-.denom-meta { font-family: var(--font-numeric); font-size: var(--text-caption); color: var(--color-text-subtle); margin-top: 8px; font-variant-numeric: tabular-nums; }
 input[type='color'] { cursor: pointer; }
 
 /* ============================================================
@@ -628,7 +668,7 @@ input[type='color'] { cursor: pointer; }
 .pr-row:first-child { border-top: 0; padding-top: 2px; }
 .pr-row.is-out { opacity: .58; }
 .pr-top { display: flex; align-items: center; gap: 8px; }
-.pr-emoji { width: 36px; height: 36px; flex: none; border-radius: var(--radius-control); font-size: var(--num-md); line-height: 1;
+.pr-emoji { width: 44px; height: 44px; flex: none; border-radius: var(--radius-control); font-size: var(--num-md); line-height: 1;
   background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit; }
 .pr-name { flex: 1; min-width: 0; font-weight: 600; }
 .pr-more { width: 44px; height: 44px; flex: none; font-size: var(--text-lead); }
@@ -673,7 +713,7 @@ input[type='color'] { cursor: pointer; }
 .cr-step { font-size: var(--text-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-subtle); }
 .cr-title { font-size: var(--text-heading); font-weight: 700; font-family: var(--font-display); }
 .cr-prev { margin-top: 2px; font-size: var(--text-caption); color: var(--color-text-muted); }
-.cr-x { position: absolute; right: 10px; top: 14px; width: 34px; height: 34px; }
+.cr-x { position: absolute; right: 10px; top: 8px; width: var(--touch-min); height: var(--touch-min); }
 .cr-body { flex: 1; overflow: auto; padding: 12px 16px 16px; }
 /* Counting round: how the stack is entered (money by default, colours on request) */
 .cr-mode { margin-bottom: 12px; }
@@ -685,7 +725,7 @@ input[type='color'] { cursor: pointer; }
 .cr-denom { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
 .cr-swatch { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid; }
 .cr-denom-v { width: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cr-btn { min-width: 40px; height: 38px; border-radius: var(--radius-control); font-size: var(--text-body); font-weight: 600;
+.cr-btn { min-width: 44px; height: 44px; border-radius: var(--radius-control); font-size: var(--text-body); font-weight: 600;
   background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit; }
 .cr-btn.wide { min-width: 48px; }
 .cr-num { width: 58px; text-align: center; padding: 8px 4px; font-variant-numeric: tabular-nums; }
@@ -714,7 +754,7 @@ input[type='color'] { cursor: pointer; }
 .cash-fig .neg { color: var(--color-danger); }
 
 /* --- Counting round: extras (numpad, pre-fill, inventory warning, movement) --- */
-.cr-num { min-width: 58px; height: 38px; padding: 0 6px; border-radius: var(--radius-control);
+.cr-num { min-width: 58px; height: 44px; padding: 0 6px; border-radius: var(--radius-control);
   background: var(--color-surface); border: 1px solid var(--color-border); color: inherit;
   font-size: var(--text-body); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cr-denom.active .cr-num { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-soft); }
@@ -728,7 +768,7 @@ input[type='color'] { cursor: pointer; }
   margin: 0 -16px 8px; padding: 4px 16px 8px; background: var(--color-bg);
   border-bottom: 1px solid var(--color-border); scrollbar-width: none; }
 .cr-strip::-webkit-scrollbar { display: none; }
-.cr-tab { display: flex; align-items: center; gap: 6px; flex: none; height: 38px; padding: 0 10px;
+.cr-tab { display: flex; align-items: center; gap: 6px; flex: none; height: 44px; padding: 0 10px;
   border-radius: var(--radius-control); background: var(--color-surface-raised); border: 1px solid var(--color-border);
   color: inherit; font-size: var(--text-label); font-variant-numeric: tabular-nums; }
 .cr-tab .cr-swatch { width: 16px; height: 16px; }
@@ -750,7 +790,7 @@ input[type='color'] { cursor: pointer; }
 .cr-key:active { background: var(--color-border); }
 
 /* the ruler lives where +20 used to: it counts full columns itself */
-.cr-ruler { min-width: 36px; font-size: var(--text-body); line-height: 1; }
+.cr-ruler { min-width: 44px; font-size: var(--text-body); line-height: 1; }
 /* --- Small change: the colours the blinds left behind, folded into one figure --- */
 .cr-small { display: flex; align-items: center; gap: 8px; width: 100%; margin: 6px 0 2px;
   padding: 9px 10px; border-radius: var(--radius-control); background: var(--color-surface-raised);
@@ -783,7 +823,7 @@ input[type='color'] { cursor: pointer; }
    short to show it, and a fixed 6 hides under a thick case's lip. Above the ladder,
    like everything else here — nothing may sit below it or float over its foot. */
 .ruler-step { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; }
-.ruler-step .cr-btn { min-width: 34px; height: 34px; }
+.ruler-step .cr-btn { min-width: 44px; height: 44px; }
 .ruler-step b { min-width: 30px; text-align: center; font-size: var(--text-title);
   font-family: var(--font-display); font-variant-numeric: tabular-nums; }
 .ruler-step > span:last-child { font-size: var(--text-caption); color: var(--color-text-muted); }
@@ -809,7 +849,7 @@ input[type='color'] { cursor: pointer; }
 /* a pile the phone physically hides: tapped, never measured */
 .ruler-tiny { display: flex; align-items: center; gap: 6px; margin: 8px 16px 0; }
 .ruler-tiny > span:first-child { flex: 1; font-size: var(--text-caption); color: var(--color-text-muted); }
-.ruler-tiny .cr-btn { min-width: 34px; height: 34px; }
+.ruler-tiny .cr-btn { min-width: 44px; height: 44px; }
 .ruler-tiny .cr-btn.on { border-color: var(--color-accent); background: var(--color-accent-soft); }
 .ruler-type { display: flex; gap: 8px; margin: 8px 16px 0; }
 .ruler-type .input { flex: 1; font-variant-numeric: tabular-nums; }
@@ -828,7 +868,7 @@ input[type='color'] { cursor: pointer; }
 .ruler-bar { position: absolute; left: 0; right: 0; height: 0; z-index: 2; border-top: 3px solid var(--color-accent); }
 /* right-handed by default: the phone is held against the pile with the left hand and
    dragged with the right thumb, so a grip on the left is a hand over the chips */
-.ruler-grip { position: absolute; right: 0; bottom: -19px; width: 38px; height: 38px;
+.ruler-grip { position: absolute; right: 0; bottom: -22px; width: 44px; height: 44px;
   border-radius: 50%; background: var(--color-accent); box-shadow: 0 1px 5px rgba(0,0,0,.4); }
 .ruler-grip::after { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 2px;
   margin: -1px 0 0 -8px; border-radius: var(--rad-8); background: rgba(0,0,0,.35);
@@ -866,7 +906,7 @@ input[type='color'] { cursor: pointer; }
 .csr-delta.pos { color: var(--color-success); }
 .csr-delta.neg { color: var(--color-danger); }
 /* the pin is a state, not a button you hunt for — it only lights up once it means something */
-.csr-pin { width: 30px; height: 30px; flex: none; border-radius: var(--radius-control); border: 0;
+.csr-pin { width: 44px; height: 44px; flex: none; border-radius: var(--radius-control); border: 0;
   background: none; font-size: var(--text-label); opacity: .28; filter: grayscale(1); }
 .csr-pin.on { opacity: 1; filter: none; background: var(--color-accent-soft); }
 /* the bar owns the full row width under the name — that is the whole input */
@@ -982,7 +1022,7 @@ input[type='color'] { cursor: pointer; }
 
 /* --- One-tap money amounts (buy-in prompts, stack editing) --- */
 .quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.quick-chip { padding: 5px 10px; border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
+.quick-chip { min-height: 44px; min-width: 44px; padding: 0 var(--sp-3); border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
   background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit;
   font-variant-numeric: tabular-nums; }
 .quick-chip:active { background: var(--color-border); }
@@ -1057,7 +1097,7 @@ input[type='color'] { cursor: pointer; }
 .btn-danger { background: var(--color-danger); color: var(--color-bg); border-color: var(--color-danger); }
 
 /* ---- Roster row: tap-to-edit name, crown, live net ---- */
-.pr-name-btn { flex: 1; min-width: 0; text-align: left; padding: 4px 2px; background: none;
+.pr-name-btn { min-height: 44px; flex: 1; min-width: 0; text-align: left; padding: 4px 2px; background: none;
   border: none; color: inherit; font: inherit; font-weight: 600; font-size: var(--text-label);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-name-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; border-radius: var(--rad-8); }
@@ -1084,7 +1124,7 @@ input[type='color'] { cursor: pointer; }
   font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* roster sort cycle (only once the table is big enough to need it) */
-.pr-sort { background: none; border: none; padding: 2px 0 2px 8px; font: inherit;
+.pr-sort { min-height: 44px; display: inline-flex; align-items: center; background: none; border: none; padding: 2px 0 2px 8px; font: inherit;
   color: var(--color-text-subtle); cursor: pointer; }
 .pr-sort:hover { color: var(--color-text-muted); }
 
@@ -1096,7 +1136,7 @@ input[type='color'] { cursor: pointer; }
   content: ''; position: absolute; top: 50%; left: 50%;
   width: 44px; height: 44px; transform: translate(-50%, -50%);
 }
-.pr-stack { min-height: 34px; padding: 6px 10px; }
+.pr-stack { min-height: 44px; padding: 6px 10px; }
 
 /* The same trick for the row's WIDE controls, which the 44px square above does
    not fit: they are long enough already and only ever too short. The target
@@ -1214,7 +1254,7 @@ input[type='color'] { cursor: pointer; }
 /* --- Chip sets: which box of chips is on the table tonight --- */
 .set-bar { margin-bottom: 12px; }
 .set-list { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; }
-.set-chip { flex: none; padding: 6px 12px; border-radius: var(--sheet-radius); font-size: var(--text-label); font-weight: 600;
+.set-chip { min-height: 44px; display: inline-flex; align-items: center; flex: none; padding: 6px 12px; border-radius: var(--sheet-radius); font-size: var(--text-label); font-weight: 600;
   background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted); }
 .set-chip.active { background: var(--color-accent-soft); border-color: var(--color-accent-line); color: var(--color-accent); }
 .set-chip.add { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-subtle); }
@@ -1235,7 +1275,8 @@ input[type='color'] { cursor: pointer; }
 .onb-sub { font-size: var(--text-label); margin: 4px 0 16px; }
 .onb-money .input { font-size: var(--num-md); font-weight: 800; padding: 12px 12px 12px 4px; font-variant-numeric: tabular-nums; }
 .onb-money .affix { font-size: var(--text-heading); }
-.onb-quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.onb-quick { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-3); }
+.onb-quick > button { min-height: 44px; min-width: 52px; }
 .onb-players, .onb-hours { display: flex; flex-wrap: wrap; gap: 9px; }
 .onb-num { min-width: 54px; padding: 14px 10px; border-radius: var(--radius-control); font-size: var(--text-lead); font-weight: 700;
   background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text);
@@ -1265,7 +1306,7 @@ input[type='color'] { cursor: pointer; }
 .tt-emoji { font-size: var(--text-heading); line-height: 1; }
 .tt-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--text-label);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-fold { padding: 3px 9px; border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
+.tt-fold { min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
   background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-subtle); }
 .tt-fold.on { background: color-mix(in srgb, var(--color-danger) 14%, transparent);
   border-color: var(--color-danger); color: var(--color-danger); }
@@ -1783,7 +1824,7 @@ input[type='color'] { cursor: pointer; }
    current one lit in the accent the rail uses for the current tab. */
 
 .settings-index { display: flex; flex-direction: column; gap: 2px; }
-.settings-index button {
+.settings-index button { min-height: 44px;
   text-align: left; padding: 9px 12px; min-height: 40px; border-radius: var(--radius-control);
   font-size: var(--text-label); font-weight: 600; color: var(--color-text-muted);
 }
@@ -1906,17 +1947,6 @@ input[type='color'] { cursor: pointer; }
   align-items: center;
 }
 .crash-compact .crash-details { width: min(560px, 100%); text-align: left; }
-
-/* ---- touch floor (≥ 44 px) for the stage-2 controls that were drawn smaller ---- */
-.set-chip { min-height: 44px; display: inline-flex; align-items: center; }
-.shape-pill { min-height: 44px; min-width: 52px; }
-.pr-emoji { width: 44px; height: 44px; }
-.pr-name-btn { min-height: 44px; }
-.pr-stack { min-height: 44px; }
-.pr-sort { min-height: 44px; display: inline-flex; align-items: center; }
-.chip-toggle { min-width: 44px; justify-content: center; }
-.settings-index button { min-height: 44px; }
-.icon-btn { min-width: 44px; }
 
 /* clock strip: the level and blinds never break mid-figure */
 .table-sticky .ts-main { flex: none; }

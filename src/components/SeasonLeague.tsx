@@ -66,7 +66,7 @@ export default function SeasonLeague() {
         <button className="btn btn-primary btn-block btn-sm" onClick={saveNight} disabled={!canSave}>
           {justSaved ? t('league.saved') : t('league.saveNight')}
         </button>
-        {!canSave && <div className="faint" style={{ fontSize: 11.5, textAlign: 'center', marginTop: 6 }}>{t('league.saveHint')}</div>}
+        {!canSave && <div className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 6 }}>{t('league.saveHint')}</div>}
 
         {standings.length > 0 && (
           <>

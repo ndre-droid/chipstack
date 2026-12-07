@@ -1,0 +1,121 @@
+/* ============================================================
+   Style: Sci-Fi — deep space, neon cyan, HUD details.
+   Second look next to Filz & Gold (Settings → Stil). Dark only.
+   Same three-layer rule: this file re-points SEMANTIC and COMPONENT tokens
+   to the space/neon primitives; the few structural touches below use
+   tokens too. Everything else is inherited unchanged.
+   ============================================================ */
+:root[data-skin='scifi'] {
+  --color-bg: var(--space-950);
+  --color-surface: var(--space-900);
+  --color-surface-raised: var(--space-850);
+  --color-surface-sunken: var(--space-990);
+  --color-border: var(--space-700);
+  --color-border-strong: var(--space-600);
+  --color-text: var(--space-100);
+  --color-text-muted: var(--space-300);       /* 8.6:1 on surface */
+  --color-text-subtle: var(--space-300);
+  --color-accent: var(--neon-cyan-300);       /* 12:1 on surface */
+  --color-accent-strong: var(--neon-cyan-300);
+  --color-on-accent: var(--neon-cyan-950);
+  --color-accent-soft: color-mix(in srgb, var(--neon-cyan-300) 14%, transparent);
+  --color-accent-line: color-mix(in srgb, var(--neon-cyan-300) 45%, transparent);
+  --color-success: var(--neon-mint-300);
+  --color-danger: var(--neon-pink-300);
+  --color-info: var(--neon-blue-300);
+  --color-focus: var(--neon-cyan-300);
+  --color-scrim: color-mix(in srgb, var(--space-990) 70%, transparent);
+  --shadow-raised: 0 0 0 1px color-mix(in srgb, var(--neon-cyan-300) 8%, transparent), 0 8px 24px color-mix(in srgb, var(--black) 55%, transparent);
+  --shadow-overlay: 0 -8px 40px color-mix(in srgb, var(--black) 70%, transparent);
+
+  --font-display: var(--font-scifi-family);
+  --font-numeric: var(--font-scifi-family);
+  --num-hero: var(--size-56);
+  --num-lg: var(--size-32);
+
+  --card-radius: var(--rad-8);
+  --radius-control: var(--rad-8);
+  --radius-card: var(--rad-8);
+
+  --glow: 0 0 18px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  --glow-text: 0 0 14px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  --nav-bg: color-mix(in srgb, var(--space-900) 80%, transparent);
+  --nav-border: var(--color-accent-line);
+  --slider-thumb-bg: var(--color-accent);
+  --slider-thumb-halo: color-mix(in srgb, var(--neon-cyan-300) 28%, transparent);
+  --toggle-knob: var(--space-100);
+  color-scheme: dark;
+}
+@media (min-width: 700px) {
+  :root[data-skin='scifi'] { --num-hero: var(--size-88); --num-lg: var(--size-48); }
+}
+
+/* deep-space ground with a faint HUD grid */
+:root[data-skin='scifi'] body,
+:root[data-skin='scifi'] .app {
+  background:
+    linear-gradient(color-mix(in srgb, var(--neon-cyan-300) 4%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, color-mix(in srgb, var(--neon-cyan-300) 4%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
+    radial-gradient(130% 80% at 50% -12%, var(--space-glow) 0%, var(--space-950) 55%, var(--space-990) 100%);
+  background-attachment: fixed;
+}
+
+/* HUD corner brackets on the answer card */
+:root[data-skin='scifi'] .result-hero {
+  position: relative;
+  border-color: var(--color-accent-line);
+  background:
+    linear-gradient(var(--color-accent), var(--color-accent)) top left / 14px 2px no-repeat,
+    linear-gradient(var(--color-accent), var(--color-accent)) top left / 2px 14px no-repeat,
+    linear-gradient(var(--color-accent), var(--color-accent)) bottom right / 14px 2px no-repeat,
+    linear-gradient(var(--color-accent), var(--color-accent)) bottom right / 2px 14px no-repeat,
+    var(--color-surface);
+}
+
+/* glowing figures */
+:root[data-skin='scifi'] .big-num,
+:root[data-skin='scifi'] .hero-depth .n,
+:root[data-skin='scifi'] .clock-time,
+:root[data-skin='scifi'] .clock-blinds,
+:root[data-skin='scifi'] .ts-blinds,
+:root[data-skin='scifi'] .app-header .wordmark b { text-shadow: var(--glow-text); letter-spacing: 0; }
+:root[data-skin='scifi'] .big-num small { text-shadow: none; }
+
+/* glowing actions */
+:root[data-skin='scifi'] .btn-primary,
+:root[data-skin='scifi'] .toggle.on,
+:root[data-skin='scifi'] .clock-play,
+:root[data-skin='scifi'] .ts-play,
+:root[data-skin='scifi'] .segmented button.active,
+:root[data-skin='scifi'] .handout-pick.active,
+:root[data-skin='scifi'] .opt-pills button.active { box-shadow: var(--glow); }
+
+/* headings: spaced capitals, like a console readout */
+:root[data-skin='scifi'] .section-label {
+  font-size: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-accent);
+}
+
+/* nav: a lit line under the active tab instead of a pill */
+:root[data-skin='scifi'] .nav-item { position: relative; }
+:root[data-skin='scifi'] .nav-item.active svg { background: none; filter: drop-shadow(0 0 6px var(--color-accent)); }
+:root[data-skin='scifi'] .nav-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  width: 24px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 8px var(--color-accent);
+}
+:root[data-skin='scifi'][data-layout='wide'] .nav-item.active::after { bottom: auto; left: 0; top: 50%; width: 2px; height: 28px; transform: translateY(-50%); }
+
+/* slider: thin glowing track */
+:root[data-skin='scifi'] .range::-webkit-slider-runnable-track { box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 30%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin='scifi'] body, :root[data-skin='scifi'] .app { background-attachment: scroll; }
+}

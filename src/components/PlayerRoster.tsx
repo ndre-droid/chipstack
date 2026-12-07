@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
-import { IconEdit, IconMore, IconPlus, IconReset, IconRuler, IconSort, IconTrash } from './Icons';
+import { IconEdit, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
 import { EmojiPicker } from './EmojiPicker';
 import CountStack from './CountStack';
 import CountRound from './CountRound';
@@ -451,7 +451,7 @@ function PlayerRoster({
                     {menuId === p.id && (
                       <div className="pr-menu">
                         <button className="btn btn-ghost btn-sm" onClick={() => { setEditId(p.id); closeRow(); }}>
-                          <IconEdit size={16} /> {t('roster.edit')}
+                          ✏️ {t('roster.edit')}
                         </button>
                         {/* Somebody who wandered in and got typed by hand — keep them
                             so next week they are one tap in the picker. */}
@@ -463,7 +463,7 @@ function PlayerRoster({
                               closeRow();
                             }}
                           >
-                            {t('roster.saveToPeople')}
+                            ⭐ {t('roster.saveToPeople')}
                           </button>
                         )}
                         <button
@@ -607,7 +607,7 @@ function PlayerRoster({
 
                     {koPickId === p.id && (
                       <div className="ko-pick">
-                        <div className="faint" style={{ fontSize: 12 }}>{t('table.koPrompt', { name: p.name || 'Player' })}</div>
+                        <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('table.koPrompt', { name: p.name || 'Player' })}</div>
                         <div className="ko-pick-grid">
                           {ledger.filter((o) => o.id !== p.id && !o.out).map((o) => (
                             <button
@@ -638,7 +638,7 @@ function PlayerRoster({
                   stops the game, so the screen asking for it is the reason it never
                   happens; the round stays available and stops being the suggestion. */}
               <button className="btn btn-sm btn-ghost" onClick={() => setRound(true)}>
-                {t('roster.countRound')}
+                🧮 {t('roster.countRound')}
               </button>
               <button
                 className={`icon-btn ${tableMenu ? 'active' : ''}`}
@@ -801,7 +801,7 @@ function AmountPrompt({
 
   return (
     <div className="pr-cashout">
-      <div className="faint" style={{ fontSize: 12 }}>{label}</div>
+      <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{label}</div>
       <div className="quick-row">
         {quick.map((n) => (
           <button key={n} type="button" className="quick-chip" onClick={() => add(n)}>
@@ -876,7 +876,7 @@ function StackPrompt({
 
   return (
     <div className="pr-stackedit">
-      <div className="faint" style={{ fontSize: 12 }}>{label}</div>
+      <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{label}</div>
       <div className="quick-row">
         {buyIn > 0 && (
           <button type="button" className="quick-chip is-set" onClick={() => setText(String(buyIn))}>
@@ -915,10 +915,10 @@ function StackPrompt({
           faster of the two instruments. */}
       <div className="pr-exact">
         <button className="btn btn-ghost btn-sm" onClick={onByColour}>
-          {byColourLabel}
+          🧮 {byColourLabel}
         </button>
         <button className="btn btn-ghost btn-sm" onClick={onRuler}>
-          <IconRuler size={16} /> {rulerLabel}
+          📏 {rulerLabel}
         </button>
       </div>
     </div>

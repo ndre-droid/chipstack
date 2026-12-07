@@ -19,7 +19,7 @@ import {
   type OptResult,
 } from '../lib/chipOptimizer';
 import ChipStackViz from '../components/ChipStackViz';
-import { IconAlert, IconLock, IconPlus } from '../components/Icons';
+import { IconPlus } from '../components/Icons';
 import type { Denomination } from '../types';
 import './optimizer.css';
 
@@ -286,7 +286,7 @@ export default function OptimizerScreen() {
         <div className="opt-col-main">
           {result?.warnings.map((w) => (
             <div key={w} className="opt-note opt-warn opt-o1">
-              <IconAlert size={18} /> {w}
+              ⚠ {w}
             </div>
           ))}
 
@@ -402,7 +402,7 @@ export default function OptimizerScreen() {
                                 aria-pressed={locked}
                                 aria-label={locked ? t('opt.unlockOne', { v: l.value }) : t('opt.lockOne', { n: l.count, v: l.value })}
                               >
-                                <IconLock size={18} />
+                                📌
                               </button>
                             </td>
                           </tr>
@@ -470,7 +470,7 @@ export default function OptimizerScreen() {
                     </table>
                     {colorUps(chosen.lines, sb).map((c) => (
                       <div key={c.value} className="opt-note">
-                        {t('opt.colorUp', { v: c.value, n: c.level })}
+                        🎨 {t('opt.colorUp', { v: c.value, n: c.level })}
                       </div>
                     ))}
                     <div className="opt-note">

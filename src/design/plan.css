@@ -57,6 +57,7 @@
   line-height: 0.9;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .big-num small {
   font-family: var(--font-body);
@@ -65,7 +66,7 @@
   letter-spacing: 0;
   color: var(--color-text-muted);
 }
-.hero-depth { text-align: right; }
+.hero-depth { text-align: right; white-space: nowrap; }
 .hero-depth .n {
   font-family: var(--hero-num-font);
   font-size: var(--hero-side-size);
@@ -211,8 +212,10 @@
   color: var(--color-text-muted);
 }
 .blind-row.start .lvl-badge { background: var(--color-accent); color: var(--color-on-accent); }
-.blind-inputs { display: flex; align-items: center; gap: var(--sp-2); flex: 1; }
-.blind-inputs .mini-input { width: 72px; flex: none; }
+.blind-inputs { display: flex; align-items: center; gap: var(--sp-1); flex: 1; min-width: 0; }
+.blind-inputs .mini-input { width: auto; flex: 1 1 0; min-width: 44px; max-width: 88px; }
+.blind-row .icon-btn { width: 44px; height: 44px; min-width: 44px; }
+.blind-inputs .badge-soft { flex: none; }
 .blind-inputs .x { color: var(--color-text-subtle); }
 
 /* which chips to use */
@@ -220,6 +223,8 @@
 .chip-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   gap: var(--sp-2);
   min-height: 44px;
   padding: 0 var(--sp-4) 0 var(--sp-2);
@@ -365,5 +370,5 @@
 .support-plan .hero-sub { margin-top: var(--sp-2); line-height: 1.5; }
 .support-plan .stack-viz { margin-bottom: 0; }
 :root[data-side='wide'] .support-plan .hero-head { flex-direction: row; align-items: flex-end; gap: var(--sp-3); }
-:root[data-side='wide'] .support-plan .hero-depth { text-align: right; }
+:root[data-side='wide'] .support-plan .hero-depth { text-align: right; white-space: nowrap; }
 :root[data-side='wide'] .support-plan .big-num { font-size: var(--size-88); }

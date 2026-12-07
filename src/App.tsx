@@ -116,7 +116,7 @@ function AppShell() {
   const { state, dispatch } = useStore();
   const [view, setView] = useState<View>(() => storedView() ?? (state.ledger.length > 0 ? 'table' : 'plan'));
   const lastTab = useRef<Tab>(view === 'settings' ? 'plan' : view);
-  const { appearance, deviceIsTv, liveSessionCode, liveSessionRole } = state.settings;
+  const { appearance, skin, deviceIsTv, liveSessionCode, liveSessionRole } = state.settings;
   const t = useT();
   useLiveHostSync();
   /* The live state, for the effects that must send it without depending on it. */
@@ -182,13 +182,16 @@ function AppShell() {
      the TV keeps its own (phase 2), set on the .tv element, not on <html>. */
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-theme', appearance ?? 'dark');
+    // Two styles: Filz & Gold (light/dark) and Sci-Fi (always dark).
+    if (skin === 'scifi') root.setAttribute('data-skin', 'scifi');
+    else root.removeAttribute('data-skin');
+    root.setAttribute('data-theme', skin === 'scifi' ? 'dark' : (appearance ?? 'dark'));
     /* The browser paints Android's status bar in `theme-color`; take it from the
        background that is actually on screen. */
     const meta = document.querySelector('meta[name="theme-color"]');
     const bg = getComputedStyle(root).getPropertyValue('--color-bg').trim();
     if (meta && bg) meta.setAttribute('content', bg);
-  }, [appearance]);
+  }, [appearance, skin]);
 
   /* The renderer and the chip model are code-split, so the first screen would
      otherwise wait on a download before it could draw a chip. Started at boot, on

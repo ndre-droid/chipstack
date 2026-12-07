@@ -33,7 +33,7 @@ export default function PayoutCard({ pool, entrants }: { pool: number; entrants:
         <div className="row">
           <div>
             <div style={{ fontWeight: 600 }}>{t('payout.places')}</div>
-            <div className="faint" style={{ fontSize: 12.5 }}>{t('payout.pool', { amount: money(pool, cur) })}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('payout.pool', { amount: money(pool, cur) })}</div>
           </div>
           <div className="spacer" />
           <div className="stepper">

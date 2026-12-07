@@ -98,10 +98,10 @@ export default function ShareSheet({ onClose, imageRows, title, subtitle, totalC
         {qrUrl ? (
           <div className="qr-wrap">
             <img src={qrUrl} alt={t('share.qrAlt')} />
-            <span className="faint" style={{ fontSize: 11.5 }}>{t('share.qrHint')}</span>
+            <span className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('share.qrHint')}</span>
           </div>
         ) : (
-          <p className="faint" style={{ fontSize: 12, textAlign: 'center', marginTop: 8 }}>
+          <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 8 }}>
             {t('share.tooLarge')}
           </p>
         )}
@@ -121,7 +121,7 @@ export default function ShareSheet({ onClose, imageRows, title, subtitle, totalC
           {t('share.import')}
         </button>
         {importMsg && (
-          <p style={{ fontSize: 12.5, textAlign: 'center', marginTop: 8, color: importMsg.includes('imported') ? '#4fe08a' : '#ffb3aa', fontWeight: 700 }}>
+          <p style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 8, color: importMsg.includes('imported') ? '#4fe08a' : '#ffb3aa', fontWeight: 700 }}>
             {importMsg}
           </p>
         )}

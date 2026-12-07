@@ -30,6 +30,7 @@ import './design/controls.css';
 import './design/plan.css';
 import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
 import './design/tv.css'; // phase 2: the big screen
+import './design/theme-scifi.css'; // second style, Settings → Stil
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 

@@ -113,8 +113,8 @@ export default function PlayerSheet({ playerId, onClose }: { playerId: string; o
 
         <div className="row ps-status">
           <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>{t('sheet.inPlay')}</div>
-            <div className="faint" style={{ fontSize: 12 }}>{t('sheet.inPlayHint')}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('sheet.inPlay')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('sheet.inPlayHint')}</div>
           </div>
           <div className="spacer" />
           <Toggle

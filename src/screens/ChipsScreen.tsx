@@ -41,8 +41,8 @@ export default function ChipsScreen() {
           anyone type nine values, colours and counts before the app can answer. */}
       {presetsOpen && (
         <div className="card preset-sets">
-          <div style={{ fontWeight: 600, fontSize: 14 }}>{t('chips.presets')}</div>
-          <div className="faint" style={{ fontSize: 12, margin: '3px 0 10px' }}>{t('chips.presetHint')}</div>
+          <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('chips.presets')}</div>
+          <div className="faint" style={{ fontSize: 'var(--text-caption)', margin: '3px 0 10px' }}>{t('chips.presetHint')}</div>
           {CHIP_SET_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -153,7 +153,7 @@ export default function ChipsScreen() {
         <div className="card box-total">
           <div className="flex-between">
             <div>
-              <div className="faint" style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div className="faint" style={{ fontSize: 'var(--text-caption)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 {t('chips.onTable')}
               </div>
               <div style={{ fontSize: 26, fontWeight: 800, marginTop: 2 }}>
@@ -161,8 +161,8 @@ export default function ChipsScreen() {
               </div>
             </div>
             <div className="box-total-side">
-              <div className="muted" style={{ fontSize: 13, fontWeight: 700 }}>{totalChips} {t('plan.chips')}</div>
-              <div className="faint" style={{ fontSize: 12, fontWeight: 600 }}>
+              <div className="muted" style={{ fontSize: 'var(--text-label)', fontWeight: 700 }}>{totalChips} {t('plan.chips')}</div>
+              <div className="faint" style={{ fontSize: 'var(--text-caption)', fontWeight: 600 }}>
                 {t('chips.active', { a: active.length, t: denominations.length })}
               </div>
             </div>
@@ -175,75 +175,71 @@ export default function ChipsScreen() {
         const chipMoney = d.value * settings.unitValue;
         return (
           <div className={`denom-row ${d.enabled ? '' : 'disabled'}`} key={d.id}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-              <Chip value={d.value} color={d.color} accent={d.accent} size={46} shape={d.shape} />
-              <button
-                className={`shape-pill ${d.shape === 'plaque' ? 'on' : ''}`}
-                onClick={() => dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { shape: d.shape === 'plaque' ? 'chip' : 'plaque' } })}
-              >
-                {t(d.shape === 'plaque' ? 'chips.plaque' : 'chips.chip')}
-              </button>
+            {/* head: the chip, what it is worth, on/off */}
+            <div className="denom-chip">
+              <Chip value={d.value} color={d.color} accent={d.accent} size={48} shape={d.shape} />
             </div>
-
-            <div className="grow">
-              <div className="row" style={{ gap: 8 }}>
-                <div className="field-inline" style={{ width: 70 }}>
-                  <label>{t('chips.value')}</label>
-                  <input
-                    className="mini-input"
-                    type="number"
-                    inputMode="numeric"
-                    value={d.value || ''}
-                    onChange={(e) =>
-                      dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { value: Math.max(0, +e.target.value) } })
-                    }
-                  />
-                </div>
-                <div className="field-inline" style={{ width: 80 }}>
-                  <label>{t('chips.owned')}</label>
-                  <input
-                    className="mini-input"
-                    type="number"
-                    inputMode="numeric"
-                    value={d.count || ''}
-                    onChange={(e) =>
-                      dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { count: Math.max(0, +e.target.value) } })
-                    }
-                  />
-                </div>
-                <div className="field-inline">
-                  <label>{t('chips.colour')}</label>
-                  <input
-                    type="color"
-                    value={d.color}
-                    onChange={(e) => dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { color: e.target.value } })}
-                    style={{
-                      width: 34,
-                      height: 30,
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 8,
-                      background: 'none',
-                      padding: 2,
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="denom-meta">
+            <div className="denom-head">
+              <span className="denom-value">{d.value || '–'}</span>
+              <span className="denom-meta">
                 {t('chips.eachTotal', {
                   each: fmtMoney(chipMoney, settings.currency),
                   total: fmtMoney(d.count * chipMoney, settings.currency),
                 })}
-              </div>
+              </span>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <div className="denom-toggle">
               <Toggle
                 on={d.enabled}
                 label={`${d.value}`}
                 onChange={() => dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { enabled: !d.enabled } })}
               />
+            </div>
+
+            {/* edit line: value · owned · colour · shape · delete */}
+            <div className="denom-fields">
+              <label className="field-inline denom-f-value">
+                <span>{t('chips.value')}</span>
+                <input
+                  className="mini-input"
+                  type="number"
+                  inputMode="numeric"
+                  value={d.value || ''}
+                  onChange={(e) =>
+                    dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { value: Math.max(0, +e.target.value) } })
+                  }
+                />
+              </label>
+              <label className="field-inline denom-f-count">
+                <span>{t('chips.owned')}</span>
+                <input
+                  className="mini-input"
+                  type="number"
+                  inputMode="numeric"
+                  value={d.count || ''}
+                  onChange={(e) =>
+                    dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { count: Math.max(0, +e.target.value) } })
+                  }
+                />
+              </label>
+              <label className="field-inline denom-f-colour">
+                <span>{t('chips.colour')}</span>
+                <input
+                  className="colour-input"
+                  type="color"
+                  value={d.color}
+                  onChange={(e) => dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { color: e.target.value } })}
+                />
+              </label>
+              <button
+                className={`shape-pill ${d.shape === 'plaque' ? 'on' : ''}`}
+                aria-pressed={d.shape === 'plaque'}
+                onClick={() => dispatch({ type: 'UPDATE_DENOM', id: d.id, patch: { shape: d.shape === 'plaque' ? 'chip' : 'plaque' } })}
+              >
+                {t(d.shape === 'plaque' ? 'chips.plaque' : 'chips.chip')}
+              </button>
               <button className="icon-btn danger" onClick={() => dispatch({ type: 'REMOVE_DENOM', id: d.id })} aria-label={t('common.delete')}>
-                <IconTrash size={17} />
+                <IconTrash size={18} />
               </button>
             </div>
           </div>
@@ -255,7 +251,7 @@ export default function ChipsScreen() {
         <IconPlus size={18} /> {t('chips.addDenom')}
       </button>
 
-      <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', marginTop: 16, lineHeight: 1.6 }}>
+      <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 16, lineHeight: 1.6 }}>
         {t('chips.toggleHint')}
         <br />
         {/* The bold word is placed by the translation, not by the layout: German

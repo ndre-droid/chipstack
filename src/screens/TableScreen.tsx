@@ -331,8 +331,8 @@ export default function TableScreen() {
                   {levelAlertsAvailable() && (
                   <div className="row break-at">
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.levelAlert')}</div>
-                      <div className="faint" style={{ fontSize: 12 }}>
+                      <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.levelAlert')}</div>
+                      <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
                         {alertDenied
                           ? t('table.levelAlertDenied')
                           : alerts && exactOk === false
@@ -393,7 +393,7 @@ export default function TableScreen() {
             <button className="btn btn-primary btn-block" style={{ marginTop: isHost ? 14 : 0 }} onClick={() => setTv(true)}>
               <IconExpand size={18} /> {t('table.bigScreen')}
             </button>
-            <p className="faint" style={{ fontSize: 12, textAlign: 'center', margin: '8px 8px 0' }}>
+            <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '8px 8px 0' }}>
               {isHost ? t('table.hostHint') : t('table.castHint')}
             </p>
 
@@ -411,7 +411,7 @@ export default function TableScreen() {
               <GameModeCard />
               <DealerAndSeats />
               {!isCash && (
-                <p className="faint" style={{ fontSize: 12, textAlign: 'center', marginTop: 6 }}>
+                <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 6 }}>
                   {t('table.ladderHint')}
                 </p>
               )}
@@ -500,14 +500,14 @@ const GameModeCard = memo(function GameModeCard() {
             {t('table.cashGame')}
           </button>
         </div>
-        <p className="faint" style={{ fontSize: 12.5, margin: '10px 2px 0', lineHeight: 1.55 }}>
+        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '10px 2px 0', lineHeight: 1.55 }}>
           {isCash ? t('table.gameModeCashDesc') : t('table.gameModeTournDesc')}
         </p>
         {isCash && (
           <div className="row" style={{ marginTop: 12 }}>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.cashUseTimer')}</div>
-              <div className="faint" style={{ fontSize: 12 }}>{t('table.cashUseTimerDesc')}</div>
+              <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.cashUseTimer')}</div>
+              <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('table.cashUseTimerDesc')}</div>
             </div>
             <div className="spacer" />
             <Toggle
@@ -524,8 +524,8 @@ const GameModeCard = memo(function GameModeCard() {
                 permanent home on the clock bar and the big screen. */}
             <div className="row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.lateReg')}</div>
-                <div className="faint" style={{ fontSize: 12 }}>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.lateReg')}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
                   {state.settings.lateRegLevels
                     ? t('table.lateRegLevels', { n: state.settings.lateRegLevels })
                     : t('table.lateRegHint')}
@@ -558,8 +558,8 @@ const GameModeCard = memo(function GameModeCard() {
             <div className="divider" style={{ margin: '12px 0' }} />
             <div className="row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>🎯 {t('table.bounty')}</div>
-                <div className="faint" style={{ fontSize: 12 }}>{t('table.bountyDesc')}</div>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>🎯 {t('table.bounty')}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('table.bountyDesc')}</div>
               </div>
               <div className="spacer" />
               <Toggle
@@ -570,7 +570,7 @@ const GameModeCard = memo(function GameModeCard() {
             </div>
             {state.settings.bountyMode && (
               <div className="row" style={{ marginTop: 10 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.bountyAmount')}</div>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.bountyAmount')}</div>
                 <div className="spacer" />
                 <div className="input-affix" style={{ maxWidth: 120 }}>
                   <span className="affix">{state.settings.currency}</span>
@@ -674,7 +674,7 @@ const DealerAndSeats = memo(function DealerAndSeats() {
               🂠 {cards ? t('table.drawAgain') : t('table.drawCards')}
             </button>
             {cards && dealerId && (
-              <p className="faint" style={{ fontSize: 12.5, textAlign: 'center', margin: '8px 0 0' }}>
+              <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '8px 0 0' }}>
                 {t('table.dealsFirst', { name: nameOf(dealerId) })}
               </p>
             )}

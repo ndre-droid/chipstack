@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconTv } from '../components/Icons';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
 import { IconChevron } from '../components/Icons';
@@ -235,7 +234,7 @@ export default function ConnectToTv() {
           aria-expanded={open}
         >
           <span>
-            <IconTv size={20} /> {t('connect.title')}
+            📺 {t('connect.title')}
             <span className="hint" style={{ marginLeft: 8 }}>{t('connect.collapsedHint')}</span>
           </span>
           <span className={`chevron ${open ? 'rot90' : ''}`}>
@@ -250,8 +249,8 @@ export default function ConnectToTv() {
             <div className="live-status">
               <span className={`live-dot ${online ? 'on' : tvSeen ? 'off' : 'wait'}`} />
               <div className="live-status-text">
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{statusLabel}</div>
-                <div className="faint" style={{ fontSize: 12.5 }}>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{statusLabel}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
                   {t('connect.code')} <b style={{ color: 'var(--color-accent)', letterSpacing: '0.12em' }}>{liveSessionCode}</b>
                 </div>
               </div>
@@ -278,11 +277,11 @@ export default function ConnectToTv() {
             >
               {sync.status === 'syncing' ? t('table.sending') : stuck ? t('connect.retryNow') : t('connect.pushNow')}
             </button>
-            <div className="faint" style={{ fontSize: 11.5, textAlign: 'center', marginTop: 6 }}>{t('connect.pushHint')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 6 }}>{t('connect.pushHint')}</div>
           </>
         ) : (
           <>
-            <p className="faint" style={{ fontSize: 13, margin: '0 0 12px', lineHeight: 1.6 }}>{t('connect.desc')}</p>
+            <p className="faint" style={{ fontSize: 'var(--text-label)', margin: '0 0 12px', lineHeight: 1.6 }}>{t('connect.desc')}</p>
             <div className="code-cells">
               {digits.map((d, i) => (
                 <input
@@ -302,7 +301,7 @@ export default function ConnectToTv() {
                 />
               ))}
             </div>
-            {err && <p style={{ color: 'var(--color-danger)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.5 }}>{err}</p>}
+            {err && <p style={{ color: 'var(--color-danger)', fontSize: 'var(--text-caption)', margin: '10px 0 0', lineHeight: 1.5 }}>{err}</p>}
             <button className="btn btn-primary btn-block mt12" onClick={connect} disabled={busy || code.length < LEN}>
               {busy ? t('connect.connecting') : t('connect.button')}
             </button>

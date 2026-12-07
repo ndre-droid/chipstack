@@ -53,8 +53,8 @@ export default function BreakAt({ clock, send }: { clock: ClockState; send: (c: 
   return (
     <div className="row break-at">
       <div>
-        <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.breakAt')}</div>
-        <div className="faint" style={{ fontSize: 12 }}>
+        <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.breakAt')}</div>
+        <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
           {breakAt ? t('table.breakAtSet', { time: breakAt }) : t('table.breakAtHint')}
         </div>
       </div>

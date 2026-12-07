@@ -216,7 +216,7 @@ export default function CashScreen() {
           </div>
 
           {!provisional && drift !== 0 && (
-            <div className="feas warn" style={{ fontSize: 12.5 }}>
+            <div className="feas warn" style={{ fontSize: 'var(--text-caption)' }}>
               {t('cash.offBy', { out: fmtMoney(totalOut, cur), in: fmtMoney(totalIn, cur), diff: fmtMoney(Math.abs(drift), cur) })}
             </div>
           )}

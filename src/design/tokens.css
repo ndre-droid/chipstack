@@ -47,6 +47,24 @@
   --blue-300: #8ab8ff;
   --blue-700: #2457b0;
 
+  /* space + neon (Sci-Fi style) */
+  --space-990: #03040b;
+  --space-950: #05060f;
+  --space-900: #0a0e1e;
+  --space-850: #0f1630;
+  --space-800: #172047;
+  --space-700: #223058;
+  --space-600: #34477d;
+  --space-300: #9fb3e2;
+  --space-100: #e7f1ff;
+  --space-glow: #0c1a4c;
+  --neon-cyan-300: #3fe6ff;
+  --neon-cyan-950: #04121a;
+  --neon-mint-300: #3ef2c8;
+  --neon-pink-300: #ff6f98;
+  --neon-blue-300: #8aa6ff;
+  --font-scifi-family: 'Orbitron', 'Barlow Condensed', system-ui, sans-serif;
+
   --white: #ffffff;
   --black: #000000;
 
@@ -68,6 +86,7 @@
   --size-32: 32px;
   --size-40: 40px;
   --size-48: 48px;
+  --size-56: 56px;
   --size-64: 64px;
   --size-88: 88px;
   --size-128: 128px;

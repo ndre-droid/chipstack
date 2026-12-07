@@ -165,16 +165,4 @@ export const IconClose = ({ size }: IProps) => (
   </svg>
 );
 
-export const IconTv = ({ size }: IProps) => (
-  <svg {...s(size)} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="5" width="18" height="12" rx="2" />
-    <path d="M8 21h8M12 17v4" />
-  </svg>
-);
 
-export const IconRuler = ({ size }: IProps) => (
-  <svg {...s(size)} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="7" y="2" width="10" height="20" rx="2" />
-    <path d="M7 6h4M7 10h3M7 14h4M7 18h3" />
-  </svg>
-);

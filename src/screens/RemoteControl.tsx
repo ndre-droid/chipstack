@@ -113,7 +113,7 @@ export default function RemoteControl({ clock, send }: { clock: ClockState; send
       {/* --- Break --- */}
       <div className="card">
         <div className="row">
-          <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.breakLength')}</div>
+          <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.breakLength')}</div>
           <div className="spacer" />
           <div className="stepper">
             <button onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { breakMinutes: Math.max(1, breakMinutes - 1) } })}>−</button>
@@ -124,8 +124,8 @@ export default function RemoteControl({ clock, send }: { clock: ClockState; send
         <div className="divider" />
         <div className="row">
           <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>{t('table.breakEvery')}</div>
-            <div className="faint" style={{ fontSize: 12 }}>{breakEvery === 0 ? t('table.breakEveryOff') : t('table.breakEveryOn', { n: breakEvery })}</div>
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('table.breakEvery')}</div>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{breakEvery === 0 ? t('table.breakEveryOff') : t('table.breakEveryOn', { n: breakEvery })}</div>
           </div>
           <div className="spacer" />
           <div className="stepper">

@@ -1035,7 +1035,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.tapCompare': 'tap to compare',
     'opt.warnDot': 'big chip, or not every bet can be paid exactly',
     'opt.deal': 'Deal out · option #{n}',
-    'opt.lockHint': 'lock = keep this count',
+    'opt.lockHint': '📌 = keep this count',
     'opt.thChip': 'Chip',
     'opt.thEach': 'each',
     'opt.thFor': 'for {n}',
@@ -1103,6 +1103,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.min': '{n} min',
     'opt.less': 'less',
     'opt.more': 'more',
+
+    'settings.scifiDarkOnly': 'Sci-Fi is always dark. The TV follows this style when it is set to “match”.',
 
   },
   de: {
@@ -2130,7 +2132,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.tapCompare': 'antippen zum Vergleichen',
     'opt.warnDot': 'großer Chip oder nicht alles wechselbar',
     'opt.deal': 'Austeilen · Option #{n}',
-    'opt.lockHint': 'Schloss = fixieren',
+    'opt.lockHint': '📌 = fixieren',
     'opt.thChip': 'Chip',
     'opt.thEach': 'pro Kopf',
     'opt.thFor': 'für {n}',
@@ -2198,6 +2200,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.min': '{n} Min.',
     'opt.less': 'weniger',
     'opt.more': 'mehr',
+
+    'settings.scifiDarkOnly': 'Sci-Fi ist immer dunkel. Der Fernseher übernimmt den Stil, wenn er auf „wie das Handy“ steht.',
 
   },
 };

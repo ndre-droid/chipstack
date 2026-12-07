@@ -81,6 +81,24 @@ export default function SettingsScreen() {
                     </div>
                   </div>
 
+                  <div className="section-label">{t('settings.style')}</div>
+                  <div className="card">
+                    <div className="segmented style-switch">
+                      {([['minimal', 'Filz & Gold'], ['scifi', 'Sci-Fi']] as const).map(([id, name]) => (
+                        <button
+                          key={id}
+                          className={(settings.skin === 'scifi' ? 'scifi' : 'minimal') === id ? 'active' : ''}
+                          aria-pressed={(settings.skin === 'scifi' ? 'scifi' : 'minimal') === id}
+                          onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { skin: id } })}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                    {settings.skin === 'scifi' && <p className="faint" style={{ margin: '12px 2px 0' }}>{t('settings.scifiDarkOnly')}</p>}
+                  </div>
+
+                  {settings.skin !== 'scifi' && (<>
                   <div className="section-label">{t('settings.appearance')}</div>
                   <div className="card">
                     <div className="segmented">
@@ -96,10 +114,11 @@ export default function SettingsScreen() {
                       ))}
                     </div>
                   </div>
+                  </>)}
 
                   <div className="section-label">{t('settings.showOnTv')}</div>
                   <div className="card">
-                    <p style={{ fontSize: 12.5, margin: 0, fontWeight: 600 }}>{t('settings.liveMovedToTable')}</p>
+                    <p style={{ fontSize: 'var(--text-caption)', margin: 0, fontWeight: 600 }}>{t('settings.liveMovedToTable')}</p>
                   </div>
 
                   <div className="section-label">{t('settings.chipStyle')}</div>
@@ -122,7 +141,7 @@ export default function SettingsScreen() {
                         {t('settings.chipStyleVector')}
                       </button>
                     </div>
-                    <p className="muted mt12" style={{ fontSize: 12.5, margin: '12px 0 0' }}>
+                    <p className="muted mt12" style={{ fontSize: 'var(--text-caption)', margin: '12px 0 0' }}>
                       {webgl ? t('settings.chipStyleNote') : t('settings.chipStyleNoWebgl')}
                     </p>
                   </div>
@@ -140,7 +159,7 @@ export default function SettingsScreen() {
                         </button>
                       ))}
                     </div>
-                    <p className="muted mt12" style={{ fontSize: 12.5, margin: '12px 0 0' }}>
+                    <p className="muted mt12" style={{ fontSize: 'var(--text-caption)', margin: '12px 0 0' }}>
                       {t('settings.chipAnimNote')}
                     </p>
                   </div>
@@ -168,7 +187,7 @@ export default function SettingsScreen() {
                     >
                       {t('settings.hapticsTest')}
                     </button>
-                    <p className="muted mt12" style={{ fontSize: 12.5, margin: '12px 0 0' }}>
+                    <p className="muted mt12" style={{ fontSize: 'var(--text-caption)', margin: '12px 0 0' }}>
                       {buzzPath
                         ? t(`settings.haptics.${buzzPath}` as 'settings.haptics.native')
                         : t('settings.hapticsNote')}
@@ -215,7 +234,7 @@ export default function SettingsScreen() {
                         </button>
                       ))}
                     </div>
-                    <p className="faint" style={{ fontSize: 12.5, marginTop: 12, marginBottom: 0 }}>
+                    <p className="faint" style={{ fontSize: 'var(--text-caption)', marginTop: 12, marginBottom: 0 }}>
                       A <b>25</b> chip is worth {fmtMoney(25 * settings.unitValue, settings.currency)} · a{' '}
                       <b>1000</b> chip is worth {fmtMoney(1000 * settings.unitValue, settings.currency)}.
                     </p>
@@ -246,7 +265,7 @@ export default function SettingsScreen() {
                       </div>
                     </div>
                     <div className="row mt12">
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{t('settings.minutesPerLevel')}</div>
+                      <div style={{ fontWeight: 700, fontSize: 'var(--text-label)' }}>{t('settings.minutesPerLevel')}</div>
                       <div className="spacer" />
                       <div className="stepper">
                         <button onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { minutesPerLevel: Math.max(1, settings.minutesPerLevel - 1) } })}>−</button>
@@ -254,7 +273,7 @@ export default function SettingsScreen() {
                         <button onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { minutesPerLevel: settings.minutesPerLevel + 1 } })}>+</button>
                       </div>
                     </div>
-                    <p className="faint" style={{ fontSize: 12.5, marginTop: 10, marginBottom: 0 }}>
+                    <p className="faint" style={{ fontSize: 'var(--text-caption)', marginTop: 10, marginBottom: 0 }}>
                       Default blinds start new sessions & the suggested ladder. The timer on the Table tab uses the minutes above.
                     </p>
                   </div>
@@ -276,7 +295,7 @@ export default function SettingsScreen() {
 
                   <div className="section-label">{t('settings.backup')}</div>
                   <div className="card">
-                    <p className="faint" style={{ fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.6 }}>{t('settings.backupDesc')}</p>
+                    <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 12px', lineHeight: 1.6 }}>{t('settings.backupDesc')}</p>
                     <div className="row" style={{ gap: 8 }}>
                       <button
                         className="btn btn-ghost btn-sm"
@@ -329,7 +348,7 @@ export default function SettingsScreen() {
                         });
                       }}
                     />
-                    {backupMsg && <p className="faint" style={{ fontSize: 12.5, margin: '10px 2px 0' }}>{backupMsg}</p>}
+                    {backupMsg && <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '10px 2px 0' }}>{backupMsg}</p>}
                   </div>
 
                   <div className="section-label">{t('settings.screen')}</div>
@@ -340,7 +359,7 @@ export default function SettingsScreen() {
                     <div className="flex-between">
                       <div>
                         <div style={{ fontWeight: 700 }}>{t('settings.resetEverything')}</div>
-                        <div className="faint" style={{ fontSize: 12.5 }}>{t('settings.resetDesc')}</div>
+                        <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('settings.resetDesc')}</div>
                       </div>
                       <button
                         className="btn btn-ghost btn-sm"
@@ -360,7 +379,7 @@ export default function SettingsScreen() {
 
       </>
 
-      <p className="faint" style={{ fontSize: 12, textAlign: 'center', marginTop: 20 }}>
+      <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', marginTop: 20 }}>
         {t('settings.footer')}
       </p>
       {confirm.node}
@@ -408,12 +427,12 @@ function ScreenCard() {
 
   return (
     <div className="card">
-      <p className="faint" style={{ fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.6 }}>
+      <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 12px', lineHeight: 1.6 }}>
         {t('settings.screenDesc')}
       </p>
       <div style={{ display: 'grid', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
         {lines.map(([k, v]) => (
-          <div key={k} className="flex-between" style={{ fontSize: 13 }}>
+          <div key={k} className="flex-between" style={{ fontSize: 'var(--text-label)' }}>
             <span className="faint">{k}</span>
             <span style={{ fontWeight: 700 }}>{v}</span>
           </div>
@@ -530,7 +549,7 @@ function BeforeTheNight() {
         <div className="flex-between">
           <div>
             <div style={{ fontWeight: 700 }}>{t('settings.wizard')}</div>
-            <div className="faint" style={{ fontSize: 12.5 }}>
+            <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
               {onboardedAt ? t('settings.wizardRan') : t('settings.wizardNever')}
             </div>
           </div>
@@ -538,14 +557,14 @@ function BeforeTheNight() {
             {t('settings.wizardRun')}
           </button>
         </div>
-        <p className="faint" style={{ fontSize: 12, margin: '10px 2px 0', lineHeight: 1.6 }}>
+        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '10px 2px 0', lineHeight: 1.6 }}>
           {t('settings.wizardDesc')}
         </p>
       </div>
 
       <div className="section-label">{t('settings.ruler')}</div>
       <div className="card">
-        <p className="faint" style={{ fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.6 }}>
+        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 12px', lineHeight: 1.6 }}>
           {t('settings.rulerDesc')}
         </p>
 
@@ -563,7 +582,7 @@ function BeforeTheNight() {
                   {t(slot.portrait ? 'settings.rulerUpright' : 'settings.rulerSide')}
                   {now && <span className="ruler-slot-now">{t('settings.rulerNow')}</span>}
                 </div>
-                <div className="faint" style={{ fontSize: 12 }}>{reading(slot)}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{reading(slot)}</div>
               </div>
               {now ? (
                 <div className="ruler-slot-actions">
@@ -597,20 +616,20 @@ function BeforeTheNight() {
                     {t(slot.portrait ? 'settings.rulerUpright' : 'settings.rulerSide')}
                     <span className="ruler-slot-glass">{slot.glass}</span>
                   </div>
-                  <div className="faint" style={{ fontSize: 12 }}>{reading(slot)}</div>
+                  <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{reading(slot)}</div>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={() => forget(slot)}>
                   {t('settings.rulerForget')}
                 </button>
               </div>
             ))}
-            <p className="faint" style={{ fontSize: 12, margin: '8px 2px 0', lineHeight: 1.6 }}>
+            <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '8px 2px 0', lineHeight: 1.6 }}>
               {t('settings.rulerUnfold')}
             </p>
           </>
         )}
 
-        <p className="faint" style={{ fontSize: 12, margin: '12px 2px 0', lineHeight: 1.6 }}>
+        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '12px 2px 0', lineHeight: 1.6 }}>
           {t('settings.rulerCaseHint')}
         </p>
       </div>

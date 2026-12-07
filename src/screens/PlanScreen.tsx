@@ -222,7 +222,7 @@ export default function PlanScreen() {
               <IconShare size={14} /> {t('plan.share')}
             </button>
             <div className="preset-list">
-              {presets.length === 0 && <span className="faint" style={{ fontSize: 12, fontWeight: 500 }}>{t('plan.noSavedSetups')}</span>}
+              {presets.length === 0 && <span className="faint" style={{ fontSize: 'var(--text-caption)', fontWeight: 500 }}>{t('plan.noSavedSetups')}</span>}
               {presets.map((p) => (
                 <div className="preset-chip" key={p.id}>
                   <button onClick={() => dispatch({ type: 'LOAD_PRESET', id: p.id })}>{p.name}</button>
@@ -339,7 +339,7 @@ export default function PlanScreen() {
                   </div>
                 );
               })}
-              <p className="faint" style={{ fontSize: 12, margin: '10px 2px 0' }}>
+              <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '10px 2px 0' }}>
                 {t('plan.missingBuy', { n: starting.shortfall.reduce((s2, sf) => s2 + sf.missing, 0) })}
               </p>
             </div>
@@ -441,7 +441,7 @@ export default function PlanScreen() {
                           <StageCard key={s.blind.id} blind={s.blind} level={startIdx + s.offset + 1} stack={s.stack} />
                         ))}
                       </div>
-                      <p className="faint" style={{ fontSize: 12, textAlign: 'center', margin: '6px 8px 0' }}>
+                      <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '6px 8px 0' }}>
                         Rebuys at higher blinds use fewer little chips and more high-value chips.
                       </p>
                     </>
@@ -488,7 +488,7 @@ export default function PlanScreen() {
                   })}
                 </div>
                       ))}
-                      <p className="faint" style={{ fontSize: 12, textAlign: 'center', margin: '6px 8px 0', lineHeight: 1.5 }}>
+                      <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '6px 8px 0', lineHeight: 1.5 }}>
                         The race: deal one card per leftover chip; the highest card rounds up to the next chip.
                       </p>
                     </>
@@ -511,7 +511,7 @@ export default function PlanScreen() {
             <div className="row">
               <div>
                 <div style={{ fontWeight: 600 }}>{t('plan.playersAtTable')}</div>
-                <div className="faint" style={{ fontSize: 12.5 }}>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
                   {rosterSeated ? t('plan.playersFromRoster') : t('plan.playersDesc')}
                 </div>
               </div>
@@ -561,8 +561,8 @@ export default function PlanScreen() {
             </div>
             <div className="row mt12">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('plan.earlyRebuys')}</div>
-                <div className="faint" style={{ fontSize: 12 }}>{t('plan.earlyRebuysHint', { amount: fmtMoney(buyIn, cur) })}</div>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('plan.earlyRebuys')}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('plan.earlyRebuysHint', { amount: fmtMoney(buyIn, cur) })}</div>
               </div>
               <div className="spacer" />
               <div className="stepper">
@@ -571,7 +571,7 @@ export default function PlanScreen() {
                 <button onClick={() => dispatch({ type: 'UPDATE_SESSION', patch: { earlyRebuys: earlyRebuys + 1 } })}>+</button>
               </div>
             </div>
-            <p className="faint" style={{ fontSize: 12, margin: '12px 2px 0' }}>
+            <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '12px 2px 0' }}>
               {t('plan.buyInSummary', {
                 amount: fmtMoney(buyIn, cur),
                 units: num(buyInUnits),
@@ -600,6 +600,7 @@ export default function PlanScreen() {
                     className="mini-input"
                     type="number"
                     value={b.smallBlind || ''}
+                    aria-label={`${t('stack.levelN', { n: i + 1 })}: Small Blind`}
                     onChange={(e) => dispatch({ type: 'UPDATE_BLIND', id: b.id, patch: { smallBlind: Math.max(0, +e.target.value) } })}
                   />
                   <span className="x">/</span>
@@ -607,6 +608,7 @@ export default function PlanScreen() {
                     className="mini-input"
                     type="number"
                     value={b.bigBlind || ''}
+                    aria-label={`${t('stack.levelN', { n: i + 1 })}: Big Blind`}
                     onChange={(e) => dispatch({ type: 'UPDATE_BLIND', id: b.id, patch: { bigBlind: Math.max(0, +e.target.value) } })}
                   />
                   {i === startIdx && <span className="badge-soft" style={{ marginLeft: 6 }}>{t('plan.startBadge')}</span>}
@@ -627,8 +629,8 @@ export default function PlanScreen() {
             {!isCash && (
               <div className="dur-row">
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{t('plan.forDuration')}</div>
-                  <div className="faint" style={{ fontSize: 12 }}>
+                  <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('plan.forDuration')}</div>
+                  <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
                     {durationPick
                       ? t('plan.durationResult', {
                           levels: blindLevels.length,
@@ -694,8 +696,8 @@ export default function PlanScreen() {
             <div className="divider" />
             <div className="row">
               <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{t('plan.useAllChips')}</div>
-                <div className="faint" style={{ fontSize: 12 }}>{t('plan.useAllDesc')}</div>
+                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('plan.useAllChips')}</div>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('plan.useAllDesc')}</div>
               </div>
               <div className="spacer" />
               <Toggle
@@ -708,8 +710,8 @@ export default function PlanScreen() {
             <div className="divider" />
             <div className="flex-between">
               <div>
-                <label style={{ fontSize: 13, fontWeight: 600 }}>{t('plan.upToTypes')}</label>
-                <div className="faint" style={{ fontSize: 12 }}>{t('plan.upToDesc')}</div>
+                <label style={{ fontSize: 'var(--text-label)', fontWeight: 600 }}>{t('plan.upToTypes')}</label>
+                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('plan.upToDesc')}</div>
               </div>
               <div className="stepper">
                 <button
@@ -722,7 +724,7 @@ export default function PlanScreen() {
                 >
                   −
                 </button>
-                <span className="val" style={{ fontSize: 15, minWidth: 46 }}>{maxDenoms === 0 ? 'All' : maxDenoms}</span>
+                <span className="val" style={{ fontSize: 'var(--text-body)', minWidth: 46 }}>{maxDenoms === 0 ? 'All' : maxDenoms}</span>
                 <button
                   onClick={() =>
                     dispatch({
@@ -856,7 +858,7 @@ function StageCard({ blind, level, stack }: { blind: BlindLevel; level: number; 
       </div>
       <div className="stage-rows">
         {stack.denomsUsed.length === 0 ? (
-          <div className="faint" style={{ fontSize: 12 }}>{t('plan.noStack')}</div>
+          <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('plan.noStack')}</div>
         ) : (
           stack.denomsUsed
             .slice()
