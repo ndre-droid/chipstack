@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource/orbitron/500.css';
 import '@fontsource/orbitron/700.css';
 import '@fontsource/orbitron/900.css';
-// Per-skin display fonts (latin subset to keep the bundle lean): casino = serif,
+// TV skins only (phase 2). Per-skin display fonts (latin subset to keep the bundle lean): casino = serif,
 // playful = rounded/chunky, pokernacht = condensed grotesk. Minimal keeps the
 // system sans, sci-fi keeps Orbitron.
 import '@fontsource/playfair-display/latin-600.css';
@@ -17,6 +17,14 @@ import '@fontsource/oswald/latin-400.css';
 import '@fontsource/oswald/latin-500.css';
 import '@fontsource/oswald/latin-600.css';
 import '@fontsource/oswald/latin-700.css';
+// App type: Barlow Condensed (numbers + headings, legible from 1 m) and Inter (body).
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import './design/tokens.css';
+import './design/legacy-aliases.css';
 import './styles.css';
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';

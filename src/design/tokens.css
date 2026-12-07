@@ -1,0 +1,303 @@
+/* ============================================================
+   ChipStack design system — "Filz & Gold"
+   Three layers, read top to bottom:
+     1. PRIMITIVES  raw values. Only this file may hold a hex code.
+     2. SEMANTIC    what a value is FOR (surface, text, accent …), per theme.
+     3. COMPONENT   one knob per component, built from semantic tokens.
+   Components use layer 3 (or 2) only — never a primitive, never a raw hex.
+
+   Context it was built for: a phone on a dim poker table, read by several
+   people from ~1 m. Hence dark by default, very large tabular numerals, a
+   warm accent (no cold blue light at night) and 48 px touch targets.
+   ============================================================ */
+
+/* ---------- 1. PRIMITIVES ---------- */
+:root {
+  /* felt: green-black neutrals (dark theme) */
+  --felt-950: #0b1412;
+  --felt-900: #101b18;
+  --felt-850: #13201c;
+  --felt-800: #1c2d27;
+  --felt-700: #2a3f37;
+  --felt-600: #3a5249;
+  --felt-400: #7d8f87;
+  --felt-300: #a9b5ae;
+  --felt-200: #c9d2cc;
+
+  /* paper: warm off-white neutrals (light theme + text) */
+  --paper-50: #fbf9f3;
+  --paper-100: #f3eedf;
+  --paper-200: #e9e3d2;
+  --paper-300: #d8d0bb;
+  --ink-900: #17201c;
+  --ink-700: #34423c;
+  --ink-500: #56645d;
+
+  /* gold accent */
+  --gold-300: #f2cf7a;
+  --gold-400: #e8b84a;
+  --gold-600: #8a6410;
+  --gold-950: #1a1405;
+
+  /* signal colours */
+  --green-300: #6fd39a;
+  --green-700: #1c7a46;
+  --red-300: #ff8a7a;
+  --red-700: #b8321f;
+  --blue-300: #8ab8ff;
+  --blue-700: #2457b0;
+
+  --white: #ffffff;
+  --black: #000000;
+
+  /* type */
+  --font-display-family: 'Barlow Condensed', 'Oswald', 'Roboto Condensed', system-ui, sans-serif;
+  --font-body-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono-family: ui-monospace, 'Roboto Mono', 'SF Mono', Menlo, monospace;
+
+  /* type scale (px, 1.25 ratio for text; display sizes for "read from 1 m") */
+  --size-12: 12px;  /* never body text — badges/legal only */
+  --size-13: 13px;
+  --size-14: 14px;
+  --size-16: 16px;
+  --size-18: 18px;
+  --size-20: 20px;
+  --size-24: 24px;
+  --size-32: 32px;
+  --size-40: 40px;
+  --size-48: 48px;
+  --size-64: 64px;
+  --size-88: 88px;
+  --size-128: 128px;
+
+  /* spacing, 4 px base */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* radii */
+  --rad-4: 4px;
+  --rad-8: 8px;
+  --rad-12: 12px;
+  --rad-14: 14px;
+  --rad-20: 20px;
+  --rad-full: 999px;
+
+  /* motion */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* ---------- 2. SEMANTIC ---------- */
+/* Dark is the default. Light only when the user picks it (data-theme="light"),
+   or when they pick "system" on a light phone. */
+:root,
+:root[data-theme='dark'] {
+  --color-bg: var(--felt-950);
+  --color-surface: var(--felt-850);
+  --color-surface-raised: var(--felt-800);
+  --color-surface-sunken: var(--felt-900);
+  --color-border: var(--felt-700);
+  --color-border-strong: var(--felt-600);
+  --color-text: var(--paper-100);
+  --color-text-muted: var(--felt-300);   /* 7.9:1 on surface */
+  --color-text-subtle: var(--felt-300);  /* kept ≥ 4.5:1 on every surface */
+  --color-accent: var(--gold-400);       /* 9.1:1 on surface */
+  --color-accent-strong: var(--gold-300);
+  --color-on-accent: var(--gold-950);    /* 9.9:1 on accent */
+  --color-accent-soft: color-mix(in srgb, var(--gold-400) 16%, transparent);
+  --color-accent-line: color-mix(in srgb, var(--gold-400) 40%, transparent);
+  --color-success: var(--green-300);
+  --color-danger: var(--red-300);
+  --color-info: var(--blue-300);
+  --color-focus: var(--gold-300);
+  --color-scrim: color-mix(in srgb, var(--black) 62%, transparent);
+  --shadow-raised: 0 1px 0 color-mix(in srgb, var(--white) 4%, transparent) inset, 0 6px 20px color-mix(in srgb, var(--black) 35%, transparent);
+  --shadow-overlay: 0 -8px 40px color-mix(in srgb, var(--black) 55%, transparent);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] {
+    --color-bg: var(--paper-50);
+    --color-surface: var(--white);
+    --color-surface-raised: var(--paper-100);
+    --color-surface-sunken: var(--paper-200);
+    --color-border: var(--paper-300);
+    --color-border-strong: var(--ink-500);
+    --color-text: var(--ink-900);
+    --color-text-muted: var(--ink-700);
+    --color-text-subtle: var(--ink-500);
+    --color-accent: var(--gold-600);
+    --color-accent-strong: var(--gold-600);
+    --color-on-accent: var(--white);
+    --color-accent-soft: color-mix(in srgb, var(--gold-600) 12%, transparent);
+    --color-accent-line: color-mix(in srgb, var(--gold-600) 40%, transparent);
+    --color-success: var(--green-700);
+    --color-danger: var(--red-700);
+    --color-info: var(--blue-700);
+    --color-focus: var(--gold-600);
+    --color-scrim: color-mix(in srgb, var(--ink-900) 45%, transparent);
+    --shadow-raised: 0 4px 14px color-mix(in srgb, var(--ink-900) 10%, transparent);
+    --shadow-overlay: 0 -8px 40px color-mix(in srgb, var(--ink-900) 20%, transparent);
+    color-scheme: light;
+  }
+}
+:root[data-theme='light'] {
+  --color-bg: var(--paper-50);
+  --color-surface: var(--white);
+  --color-surface-raised: var(--paper-100);
+  --color-surface-sunken: var(--paper-200);
+  --color-border: var(--paper-300);
+  --color-border-strong: var(--ink-500);
+  --color-text: var(--ink-900);
+  --color-text-muted: var(--ink-700);
+  --color-text-subtle: var(--ink-500);
+  --color-accent: var(--gold-600);
+  --color-accent-strong: var(--gold-600);
+  --color-on-accent: var(--white);
+  --color-accent-soft: color-mix(in srgb, var(--gold-600) 12%, transparent);
+  --color-accent-line: color-mix(in srgb, var(--gold-600) 40%, transparent);
+  --color-success: var(--green-700);
+  --color-danger: var(--red-700);
+  --color-info: var(--blue-700);
+  --color-focus: var(--gold-600);
+  --color-scrim: color-mix(in srgb, var(--ink-900) 45%, transparent);
+  --shadow-raised: 0 4px 14px color-mix(in srgb, var(--ink-900) 10%, transparent);
+  --shadow-overlay: 0 -8px 40px color-mix(in srgb, var(--ink-900) 20%, transparent);
+  color-scheme: light;
+}
+
+:root {
+  --font-display: var(--font-display-family);
+  --font-body: var(--font-body-family);
+  --font-numeric: var(--font-display-family);
+  --font-code: var(--font-mono-family);
+
+  --text-caption: var(--size-13);
+  --text-label: var(--size-14);
+  --text-body: var(--size-16);
+  --text-lead: var(--size-18);
+  --text-title: var(--size-20);
+  --text-heading: var(--size-24);
+  --num-sm: var(--size-24);
+  --num-md: var(--size-32);
+  --num-lg: var(--size-48);
+  --num-hero: var(--size-88);
+
+  --space-inline: var(--sp-2);
+  --space-stack: var(--sp-3);
+  --space-card: var(--sp-5);
+  --space-screen: var(--sp-4);
+  --space-section: var(--sp-6);
+
+  --radius-control: var(--rad-12);
+  --radius-card: var(--rad-14);
+  --radius-pill: var(--rad-full);
+
+  --touch-min: 48px;          /* ≥ 44 px rule, rounded up for a thumb at a table */
+
+  --motion-fast: var(--dur-fast);
+  --motion-base: var(--dur-base);
+  --motion-slow: var(--dur-slow);
+  --motion-ease: var(--ease-out);
+  --motion-ease-exit: var(--ease-in);
+  --motion-ease-bounce: var(--ease-spring);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 700px) {
+  :root { --num-hero: var(--size-128); --num-lg: var(--size-64); --space-screen: var(--sp-6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
+}
+
+/* ---------- 3. COMPONENT ---------- */
+:root {
+  /* app shell */
+  --header-height: 56px;
+  --header-bg: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  --nav-height: 68px;
+  --nav-bg: var(--color-surface);
+  --nav-fg: var(--color-text-muted);
+  --nav-fg-active: var(--color-accent);
+  --nav-pill-bg: var(--color-accent-soft);
+  --rail-width: 88px;
+
+  /* card */
+  --card-bg: var(--color-surface);
+  --card-border: var(--color-border);
+  --card-radius: var(--radius-card);
+  --card-padding: var(--space-card);
+
+  /* button */
+  --btn-height: var(--touch-min);
+  --btn-radius: var(--radius-control);
+  --btn-primary-bg: var(--color-accent);
+  --btn-primary-fg: var(--color-on-accent);
+  --btn-secondary-bg: var(--color-surface-raised);
+  --btn-secondary-fg: var(--color-text);
+  --btn-secondary-border: var(--color-border);
+  --btn-ghost-fg: var(--color-text);
+  --btn-danger-fg: var(--color-danger);
+
+  /* inputs */
+  --input-height: var(--touch-min);
+  --input-bg: var(--color-surface-sunken);
+  --input-border: var(--color-border);
+  --input-border-focus: var(--color-accent);
+  --input-radius: var(--radius-control);
+
+  /* segmented control */
+  --seg-bg: var(--color-surface-raised);
+  --seg-border: var(--color-border);
+  --seg-active-bg: var(--color-accent);
+  --seg-active-fg: var(--color-on-accent);
+
+  /* slider */
+  --slider-track-h: 8px;
+  --slider-track-bg: var(--color-surface-raised);
+  --slider-fill: var(--color-accent);
+  --slider-thumb: 36px;
+  --slider-thumb-bg: var(--color-text);
+  --slider-thumb-halo: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  --slider-hit: var(--touch-min);
+
+  /* toggle */
+  --toggle-w: 52px;
+  --toggle-h: 32px;
+  --toggle-off: var(--color-border-strong);
+  --toggle-on: var(--color-accent);
+  --toggle-knob: var(--color-text);
+
+  /* sheet / dialog */
+  --sheet-bg: var(--color-surface);
+  --sheet-radius: var(--rad-20);
+
+  /* hero numbers */
+  --hero-num-size: var(--num-hero);
+  --hero-num-font: var(--font-numeric);
+  --hero-side-size: var(--num-lg);
+
+  /* chip label (value printed under every chip so colour is never the only cue) */
+  --chip-count-size: var(--num-sm);
+  --chip-value-size: var(--text-caption);
+
+  /* focus */
+  --focus-ring: 0 0 0 3px var(--color-focus);
+}

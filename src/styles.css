@@ -1,10 +1,9 @@
 /* ============================================================
-   ChipStack — Modern minimal tool
+   ChipStack — feature styles (legacy, being rewritten)
    Token-driven design system · light + dark · one accent
    The UI stays quiet so the physical chips carry the colour.
    ============================================================ */
 
-/* ---- Accent hues (independent of theme) ---- */
 /* ---- The app's own emoji ----
    Google's Noto Color Emoji, COLRv1 (vector, not a bitmap sheet), subset by
    scripts/build-emoji-font.py to the ~260 codepoints this app can show.
@@ -28,224 +27,16 @@
   font-weight: 400;
 }
 
-:root { --acc-bright: #f0b429; --acc-deep: #a86a08; }           /* amber (default) */
-:root[data-accent='amber'],   .tv[data-tv-accent='amber']   { --acc-bright: #f0b429; --acc-deep: #a86a08; }
-:root[data-accent='gold'],    .tv[data-tv-accent='gold']    { --acc-bright: #e6c878; --acc-deep: #9a7b1e; }
-:root[data-accent='emerald'], .tv[data-tv-accent='emerald'] { --acc-bright: #34d399; --acc-deep: #0f7a52; }
-:root[data-accent='cyan'],    .tv[data-tv-accent='cyan']    { --acc-bright: #3fe6ff; --acc-deep: #0e7d99; }
-:root[data-accent='cobalt'],  .tv[data-tv-accent='cobalt']  { --acc-bright: #5aa0ff; --acc-deep: #1d5fd0; }
-:root[data-accent='violet'],  .tv[data-tv-accent='violet']  { --acc-bright: #b18cff; --acc-deep: #6a3fd0; }
-:root[data-accent='crimson'], .tv[data-tv-accent='crimson'] { --acc-bright: #ff6b6b; --acc-deep: #c4342f; }
-:root[data-accent='coral'],   .tv[data-tv-accent='coral']   { --acc-bright: #ff7a4d; --acc-deep: #d1381c; }
-
-/* ---- Neutral tokens: LIGHT is the base ---- */
-:root {
-  --bg: #faf9f6;
-  --surface: #ffffff;
-  --surface-2: #f4f2ec;
-  --surface-3: #ebe8e0;
-  --line: #e6e2d9;
-  --line-soft: #efece5;
-  --text: #1a1a1e;
-  --text-dim: #6b6a72;
-  /* Every --text-faint below is set to clear 4.5:1 against its own surface,
-     surface-2 and bg. It carries labels, hints and timestamps at 10-12px, which is
-     exactly the size where contrast matters most, and it used to sit at 2.6-2.9:1
-     in the minimal skins — legible on a desk, not on a phone on a lit poker table. */
-  --text-faint: #716f66;
-  --good: #1f9d55;
-  --bad: #d0402c;
-  --info: #2563c9;
-  --acc: var(--acc-deep);
-  --on-acc: #ffffff;
-  --acc-wash: color-mix(in srgb, var(--acc) 12%, transparent);
-  --acc-line: color-mix(in srgb, var(--acc) 34%, transparent);
-
-  --r: 16px;
-  --r-sm: 10px;
-  --r-lg: 20px;
-  --nav-h: 62px;
-  --header-h: 52px;
-  /* The scrollport's own top padding. A bar that sticks to the top of that
-     scrollport has to know it: `top: 0` pins BELOW the padding, and the page then
-     scrolls through the strip between the header and the bar. See `.table-sticky`. */
-  --screen-pt: 16px;
-  --safe-b: env(safe-area-inset-bottom, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
-
-  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', 'Segoe UI Mono', 'Menlo', monospace;
-  --font-display: var(--font);
-  /* Emoji get their own stack, and everything that shows one asks for it by name.
-     Without it a glyph is resolved through whatever font the element inherited —
-     on the big screen that is the skin's display font (Orbitron, Playfair, Fredoka),
-     none of which has emoji in it, so the browser falls back on its own and can land
-     on a flat monochrome outline instead of the full-colour one the device ships.
-     Naming the colour fonts first, plus `font-variant-emoji: emoji`, asks for the
-     detailed version explicitly. */
-  --font-emoji: 'ChipStack Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji',
-    'Twemoji Mozilla', 'Android Emoji', 'EmojiOne Color', 'Segoe UI Symbol', sans-serif;
-  --app-bg: var(--bg);
-
-  color-scheme: light;
-}
-
-/* ---- Dark tokens ---- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0d0d10;
-    --surface: #16161a;
-    --surface-2: #1c1c21;
-    --surface-3: #24242b;
-    --line: #26262d;
-    --line-soft: #1e1e24;
-    --text: #f2f1ee;
-    --text-dim: #9a99a1;
-    --text-faint: #84838b;
-    --good: #34c76a;
-    --bad: #f0604d;
-    --info: #5aa2ff;
-    --acc: var(--acc-bright);
-    --on-acc: #14120b;
-    color-scheme: dark;
-  }
-}
-:root[data-theme='dark'] {
-  --bg: #0d0d10;
-  --surface: #16161a;
-  --surface-2: #1c1c21;
-  --surface-3: #24242b;
-  --line: #26262d;
-  --line-soft: #1e1e24;
-  --text: #f2f1ee;
-  --text-dim: #9a99a1;
-  --text-faint: #84838b;
-  --good: #34c76a;
-  --bad: #f0604d;
-  --info: #5aa2ff;
-  --acc: var(--acc-bright);
-  --on-acc: #14120b;
-  color-scheme: dark;
-}
-:root[data-theme='light'] { color-scheme: light; }
-
-/* ---- Skin: Casino Felt (self-contained warm green + brass world) ---- */
-:root[data-skin='casino'] {
-  --bg: #0a1c12;
-  --surface: #143026;
-  --surface-2: #1a3a2c;
-  --surface-3: #214635;
-  --line: #2c5341;
-  --line-soft: #21402f;
-  --text: #f1e9d4;
-  --text-dim: #c4d2c0;
-  --text-faint: #88a28e;
-  --good: #86d493;
-  --bad: #f0958a;
-  --info: #a7c6e6;
-  --acc: var(--acc-bright);
-  --on-acc: #14120b;
-  --acc-wash: color-mix(in srgb, var(--acc) 15%, transparent);
-  --acc-line: color-mix(in srgb, var(--acc) 42%, transparent);
-  --app-bg: radial-gradient(135% 85% at 50% -12%, #275a3d 0%, #123a24 46%, #08170e 100%);
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  color-scheme: dark;
-}
-
-/* ---- Skin: Playful (self-contained bright cream + coral world) ---- */
-:root[data-skin='playful'] {
-  --bg: #fbe9c8;
-  --surface: #fff8ea;
-  --surface-2: #f6e6c3;
-  --surface-3: #efdcae;
-  --line: #e4d0a2;
-  --line-soft: #efe0bc;
-  --text: #201a12;
-  --text-dim: #6d5d3d;
-  --text-faint: #7d6434;
-  --good: #1f8a4c;
-  --bad: #c0142a;
-  --info: #2f6bd0;
-  --acc: #d1381c;
-  --on-acc: #ffffff;
-  --acc-wash: color-mix(in srgb, var(--acc) 14%, transparent);
-  --acc-line: color-mix(in srgb, var(--acc) 40%, transparent);
-  --app-bg: var(--bg);
-  --font-display: 'Fredoka', var(--font);
-  --r: 20px;
-  --r-lg: 24px;
-  color-scheme: light;
-}
-
-/* ---- Skin: Sci-Fi (deep space + neon accent) ---- */
-:root[data-skin='scifi'] {
-  --bg: #05060f;
-  --surface: #0a0e1e;
-  --surface-2: #0f1630;
-  --surface-3: #172047;
-  --line: #223058;
-  --line-soft: #162041;
-  --text: #e7f1ff;
-  --text-dim: #90a6d6;
-  --text-faint: #6c7fb6;
-  --good: #3ef2c8;
-  --bad: #ff5d8a;
-  --info: #6b8cff;
-  --acc: var(--acc-bright);
-  --on-acc: #04121a;
-  --acc-wash: color-mix(in srgb, var(--acc) 16%, transparent);
-  --acc-line: color-mix(in srgb, var(--acc) 46%, transparent);
-  --app-bg: radial-gradient(130% 80% at 50% -12%, #0c1a4c 0%, #060a20 55%, #04060f 100%);
-  --font-display: 'Orbitron', var(--font);
-  color-scheme: dark;
-}
-
-/* ---- Skin: Pokernacht (late-night broadcast — burgundy, gold, card-back damask) ----
-   Read off a German poker-show title card: a deep wine ground carrying the card-back
-   ornament faintly, ONE warm gold as the only accent, near-white for the figures.
-   The gold is a gradient on the few big things (wordmark, blinds, level) and flat
-   everywhere else — see the .gilt rules further down; metal on a 12px label just
-   turns into mud at TV distance. */
-:root[data-skin='pokernacht'] {
-  --bg: #140609;
-  --surface: #250c13;
-  --surface-2: #30111a;
-  --surface-3: #3e1722;
-  --line: #56232f;
-  --line-soft: #35141c;
-  --text: #fdf6e6;
-  --text-dim: #c9a49b;
-  --text-faint: #a8837c;
-  --good: #6ecf8d;
-  --bad: #ff6a5b;
-  --info: #a9bce8;
-  --acc: var(--acc-bright);
-  --on-acc: #1a0a05;
-  --acc-wash: color-mix(in srgb, var(--acc) 14%, transparent);
-  --acc-line: color-mix(in srgb, var(--acc) 44%, transparent);
-  /* damask first (it paints on top), wine gradient underneath */
-  --app-bg:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23e8bf72' stroke-opacity='.085' stroke-width='1.1'%3E%3Cpath d='M60 0 120 60 60 120 0 60Z'/%3E%3Cpath d='M60 22 98 60 60 98 22 60Z'/%3E%3Cpath d='M60 45 75 60 60 75 45 60Z'/%3E%3Ccircle cx='60' cy='60' r='3.4'/%3E%3Cpath d='M0 0 22 0 0 22Z'/%3E%3Cpath d='M120 0 98 0 120 22Z'/%3E%3Cpath d='M0 120 22 120 0 98Z'/%3E%3Cpath d='M120 120 98 120 120 98Z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 96px 96px,
-    radial-gradient(135% 85% at 50% -12%, #4b1321 0%, #26090f 46%, #120508 100%);
-  --font-display: 'Oswald', var(--font);
-  color-scheme: dark;
-}
-/* Oswald is a condensed broadcast face: it wants tighter tracking than the default
-   heading rule gives it, and it only reads as broadcast in capitals. */
-:root[data-skin='pokernacht'] h1,
-:root[data-skin='pokernacht'] h2,
-:root[data-skin='pokernacht'] h3,
-:root[data-skin='pokernacht'] h4 { letter-spacing: 0.02em; font-weight: 600; }
-:root[data-skin='pokernacht'] .app-header .wordmark { text-transform: uppercase; letter-spacing: 0.06em; }
-/* The shared 'gold' swatch is a pale champagne, mixed for green felt; on burgundy it
-   reads grey-beige, so this skin warms it up. Scoped to the skin, so the swatch keeps
-   its own colour everywhere else. */
-:root[data-skin='pokernacht'][data-accent='gold'] { --acc-bright: #f0b62f; --acc-deep: #a9740f; }
-/* Oswald carries the figures on the phone as well — its digits are even-width, so
-   the running clock does not shuffle sideways between seconds. */
-:root[data-skin='pokernacht'] .big-num,
-:root[data-skin='pokernacht'] .clock-time,
-:root[data-skin='pokernacht'] .clock-blinds { font-family: var(--font-display); letter-spacing: 0; }
+/* TV accent hues (phase 2 — TV keeps its own skins) */
+.tv { --acc-bright: #f0b429; --acc-deep: #a86a08; }
+.tv[data-tv-accent='amber'] { --acc-bright: #f0b429; --acc-deep: #a86a08; }
+.tv[data-tv-accent='gold'] { --acc-bright: #e6c878; --acc-deep: #9a7b1e; }
+.tv[data-tv-accent='emerald'] { --acc-bright: #34d399; --acc-deep: #0f7a52; }
+.tv[data-tv-accent='cyan'] { --acc-bright: #3fe6ff; --acc-deep: #0e7d99; }
+.tv[data-tv-accent='cobalt'] { --acc-bright: #5aa0ff; --acc-deep: #1d5fd0; }
+.tv[data-tv-accent='violet'] { --acc-bright: #b18cff; --acc-deep: #6a3fd0; }
+.tv[data-tv-accent='crimson'] { --acc-bright: #ff6b6b; --acc-deep: #c4342f; }
+.tv[data-tv-accent='coral'] { --acc-bright: #ff7a4d; --acc-deep: #d1381c; }
 
 /* ---- Reset ---- */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1314,52 +1105,30 @@ input[type='color'] { cursor: pointer; }
    ============================================================ */
 
 /* ---- Casino Felt: brass detailing, serif labels ---- */
-:root[data-skin='casino'] .result-hero {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 22%, transparent);
-}
-:root[data-skin='casino'] .section-label,
-:root[data-skin='casino'] .sheet-title { font-variant: small-caps; letter-spacing: 0.04em; font-size: 15px; }
-:root[data-skin='casino'] .hero-eyebrow { font-family: var(--font-display); font-variant: small-caps; letter-spacing: 0.08em; text-transform: none; font-size: 13px; color: var(--acc); }
-:root[data-skin='casino'] .app-header .wordmark b { color: var(--acc); }
-:root[data-skin='casino'] .clock-play,
-:root[data-skin='casino'] .btn-primary { box-shadow: 0 2px 10px color-mix(in srgb, var(--acc) 30%, transparent); }
+
+
+
+
+
 
 /* ---- Playful: chunky hero block, hard offset shadow, heavy type ---- */
-:root[data-skin='playful'] .result-hero {
-  border: 2.5px solid var(--text);
-  box-shadow: 6px 6px 0 var(--text);
-}
-:root[data-skin='playful'] .hero-eyebrow {
-  color: var(--acc); font-weight: 800; letter-spacing: 0.05em; font-family: var(--font);
-}
-:root[data-skin='playful'] .result-hero .big-num { font-weight: 900; letter-spacing: -0.05em; }
-:root[data-skin='playful'] .hero-depth .n { color: var(--acc); font-weight: 900; }
-:root[data-skin='playful'] .section-label { font-weight: 800; }
-:root[data-skin='playful'] .btn { font-weight: 700; }
-:root[data-skin='playful'] .btn-primary,
-:root[data-skin='playful'] .clock-play { box-shadow: 3px 3px 0 var(--text); }
-:root[data-skin='playful'] .badge-soft,
-:root[data-skin='playful'] .preset-save { font-weight: 700; }
+
+
+
+
+
+
+
+
 
 /* ---- Sci-Fi: neon glow (brief-driven) ---- */
-:root[data-skin='scifi'] .result-hero { border-color: color-mix(in srgb, var(--acc) 24%, transparent); }
-:root[data-skin='scifi'] .app-header .wordmark b,
-:root[data-skin='scifi'] .hero-depth .n,
-:root[data-skin='scifi'] .big-num { text-shadow: 0 0 16px color-mix(in srgb, var(--acc) 45%, transparent); }
-:root[data-skin='scifi'] .btn-primary,
-:root[data-skin='scifi'] .toggle.on,
-:root[data-skin='scifi'] .clock-play { box-shadow: 0 0 16px color-mix(in srgb, var(--acc) 42%, transparent); }
-:root[data-skin='scifi'] .nav-item.active::after {
-  content: ''; position: absolute; bottom: 8px; width: 22px; height: 2px;
-  border-radius: 2px; background: var(--acc); box-shadow: 0 0 8px var(--acc);
-}
-:root[data-skin='scifi'] .section-label { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; }
-:root[data-skin='scifi'] .hero-depth .n,
-:root[data-skin='scifi'] .clock-time,
-:root[data-skin='scifi'] .clock-blinds { font-family: var(--font-display); }
-:root[data-skin='scifi'] .big-num,
-:root[data-skin='scifi'] .clock-time,
-:root[data-skin='scifi'] .app-header .wordmark { letter-spacing: 0; }
+
+
+
+
+
+
+
 
 /* ============================================================
    TV MODE — big-screen dashboard (mirror/cast the phone)
@@ -1603,8 +1372,7 @@ input[type='color'] { cursor: pointer; }
 .tv[data-tv-skin='pokernacht'] .tv-level,
 .tv[data-tv-skin='pokernacht'] .tv-blinds { color: var(--acc); }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .tv[data-tv-skin='pokernacht'] .tv-blinds,
-  :root[data-skin='pokernacht'] .app-header .wordmark {
+  .tv[data-tv-skin='pokernacht'] .tv-blinds {
     /* A narrow ramp around the accent: the old one washed out to near-white at the
        top and fell into brown at the bottom, which is what made the gold look
        dirty rather than lit. */

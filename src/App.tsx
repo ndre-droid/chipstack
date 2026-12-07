@@ -13,7 +13,6 @@ import { useT } from './lib/i18n';
 import { useLiveHostSync } from './lib/useLiveHostSync';
 import { flushLiveSync, queueData } from './lib/liveSyncQueue';
 import { useNativeDeepLink, appSchemeUrl } from './lib/deepLink';
-import { customAccentVars } from './lib/color';
 import { runBackHandlers } from './lib/backHandler';
 import { isNative } from './lib/platform';
 import { warmChip3d } from './lib/chip3d';
@@ -117,9 +116,7 @@ function AppShell() {
   const { state, dispatch } = useStore();
   const [view, setView] = useState<View>(() => storedView() ?? (state.ledger.length > 0 ? 'table' : 'plan'));
   const lastTab = useRef<Tab>(view === 'settings' ? 'plan' : view);
-  const { skin, accents, appearance, deviceIsTv, customAccent, liveSessionCode, liveSessionRole } = state.settings;
-  const activeSkin = skin ?? 'minimal';
-  const activeAccent = accents?.[activeSkin] ?? 'amber';
+  const { appearance, deviceIsTv, liveSessionCode, liveSessionRole } = state.settings;
   const t = useT();
   useLiveHostSync();
   /* The live state, for the effects that must send it without depending on it. */
@@ -181,32 +178,17 @@ function AppShell() {
     }
   }, [bootBigScreen, deviceIsTv, dispatch]);
 
-  // apply skin + accent (+ appearance for minimal) to <html>.
-  // each skin carries its own accent; 'minimal' also honours light/dark, the other
-  // skins are self-contained colour worlds.
+  /* One design, light or dark (dark by default). The phone no longer has skins;
+     the TV keeps its own (phase 2), set on the .tv element, not on <html>. */
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-skin', activeSkin);
-    root.setAttribute('data-accent', activeAccent);
-    if (activeSkin === 'minimal' && appearance !== 'system') root.setAttribute('data-theme', appearance);
-    else root.removeAttribute('data-theme');
-    // free custom accent overrides the preset hues (all skins) when set
-    const custom = customAccent && /^#[0-9a-fA-F]{6}$/.test(customAccent) ? customAccentVars(customAccent) : null;
-    for (const key of ['--acc', '--acc-bright', '--acc-deep']) {
-      if (custom) root.style.setProperty(key, custom[key]);
-      else root.style.removeProperty(key);
-    }
-    /* The browser paints its own chrome (Android's status bar, the PWA title bar)
-       in `theme-color`, and that was nailed to near-black in index.html. The
-       playful skin is cream and the minimal skin follows the light/dark setting,
-       so the bar above the app read as a black stripe that belonged to some other
-       app. Take the colour from the skin that is actually on screen — `--bg` is a
-       flat colour in every skin, which `--app-bg` (a gradient in two of them) is
-       not. */
+    root.setAttribute('data-theme', appearance ?? 'dark');
+    /* The browser paints Android's status bar in `theme-color`; take it from the
+       background that is actually on screen. */
     const meta = document.querySelector('meta[name="theme-color"]');
-    const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+    const bg = getComputedStyle(root).getPropertyValue('--color-bg').trim();
     if (meta && bg) meta.setAttribute('content', bg);
-  }, [activeSkin, activeAccent, appearance, customAccent]);
+  }, [appearance]);
 
   /* The renderer and the chip model are code-split, so the first screen would
      otherwise wait on a download before it could draw a chip. Started at boot, on

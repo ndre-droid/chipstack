@@ -4,10 +4,9 @@ import { useT, useFmt } from '../lib/i18n';
 import { moneyToUnits } from '../lib/distribution';
 import { ladderForDuration } from '../lib/planning';
 import { CHIP_SET_PRESETS, denomsFromPreset } from '../lib/chipSetPresets';
-import { SKIN_STYLES, accentColor } from '../lib/skins';
 import { suggestUnitValue } from '../lib/unitValue';
 import MoneyInput from './MoneyInput';
-import type { Denomination, Skin } from '../types';
+import type { Denomination } from '../types';
 
 /**
  * First run: a handful of questions instead of a wall of options.
@@ -35,7 +34,7 @@ import type { Denomination, Skin } from '../types';
  * chip set by the time you pressed "skip" would be lying about what skipping means.
  */
 const HOURS = [2, 3, 4, 5];
-const STEPS = 5;
+const STEPS = 4;
 
 const newId = () => Math.random().toString(36).slice(2, 9);
 
@@ -54,7 +53,6 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
      "something else" is then a real alternative rather than the default dressed up
      as one. */
   const [setId, setSetId] = useState<string | null>('nash');
-  const [skin, setSkin] = useState<Skin>(state.settings.skin ?? 'minimal');
 
   /* Built once per choice and reused for BOTH the ladder preview and the dispatch at
      the end, ids and all — so the levels the user was shown are the levels they get,
@@ -92,14 +90,6 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
     [denoms, buyIn, unit, hours, state.settings.breakMinutes, state.settings.breakEvery],
   );
 
-  /* Applying a skin only writes a setting; the theming itself is CSS hanging off
-     <html>, so this is instant and free and there is nothing to undo. Previewing it
-     live is the whole point of asking. */
-  const pickSkin = (id: Skin) => {
-    setSkin(id);
-    dispatch({ type: 'UPDATE_SETTINGS', patch: { skin: id } });
-  };
-
   const finish = () => {
     /* The chosen box becomes this device's chip set, and the untouched default it
        replaces goes with it — one box, named after the one on the table, instead of
@@ -130,7 +120,6 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
           ? { defaultSmallBlind: plan.levels[0].smallBlind, defaultBigBlind: plan.levels[0].bigBlind }
           : {}),
         unitValue: unit,
-        skin,
         onboardedAt: Date.now(),
       },
     });
@@ -251,27 +240,6 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
           </div>
         )}
 
-        {step === 4 && (
-          <div className="onb-field">
-            <div className="onb-q">{t('onboard.look')}</div>
-            <div className="faint onb-sub">{t('onboard.lookSub')}</div>
-            <div className="style-grid onb-styles">
-              {SKIN_STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  className={`style-opt ${skin === s.id ? 'active' : ''}`}
-                  onClick={() => pickSkin(s.id)}
-                >
-                  <span className="style-swatch" style={{ background: s.bg }}>
-                    <span className="sw-dot" style={{ background: accentColor(state.settings.accents?.[s.id]) }} />
-                  </span>
-                  <span className="style-name">{s.name}</span>
-                </button>
-              ))}
-            </div>
-            <p className="faint onb-sub">{t('onboard.lookLater')}</p>
-          </div>
-        )}
       </div>
 
       <div className="onb-foot">

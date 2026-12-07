@@ -6,12 +6,11 @@ import { useStore } from '../store';
 import Chip from '../components/Chip';
 import { chip3dSupported, clearChipCache } from '../lib/chip3d';
 import { useT, useFmt } from '../lib/i18n';
-import type { Appearance, AccentId, ChipArt } from '../types';
+import type { Appearance, ChipArt } from '../types';
 import { useConfirm } from '../components/Confirm';
 import MoneyInput from '../components/MoneyInput';
 import { buildBackup, downloadBackup, parseBackup, restorePhotos } from '../lib/backup';
 import { haptic, hapticBackend } from '../lib/platform';
-import { ACCENT_SWATCHES, SKIN_STYLES, accentColor } from '../lib/skins';
 import Onboarding from '../components/Onboarding';
 import ChipRuler from '../components/ChipRuler';
 import { forgetCalibration, readScreenShape, rulerSlots, type RulerSlot } from '../lib/chipRuler';
@@ -24,7 +23,6 @@ const UNIT_PRESETS = [
   { label: '1 point = €1', value: 1 },
 ];
 
-const STYLES = SKIN_STYLES;
 
 const APPEARANCES: { id: Appearance; name: string }[] = [
   { id: 'system', name: 'System' },
@@ -32,7 +30,6 @@ const APPEARANCES: { id: Appearance; name: string }[] = [
   { id: 'dark', name: 'Dark' },
 ];
 
-const ACCENTS = ACCENT_SWATCHES;
 
 const CHIP_ARTS: { id: ChipArt; name: string }[] = [
   { id: 'deco', name: 'Art Deco' },
@@ -54,12 +51,6 @@ export default function SettingsScreen() {
   const [webgl] = useState(chip3dSupported);
   /** which path the last test buzz took — null until the button is pressed */
   const [buzzPath, setBuzzPath] = useState<'native' | 'web' | 'none' | null>(null);
-
-  const activeStyle = STYLES.find((s) => s.id === settings.skin) ?? STYLES[0];
-  const currentAccent = settings.accents?.[settings.skin] ?? 'amber';
-  // picking a preset clears any custom accent so the preset takes over
-  const setAccent = (id: AccentId) =>
-    dispatch({ type: 'UPDATE_SETTINGS', patch: { accents: { ...settings.accents, [settings.skin]: id }, customAccent: null } });
 
   return (
     <div>
@@ -90,79 +81,19 @@ export default function SettingsScreen() {
                     </div>
                   </div>
 
-                  <div className="section-label">{t('settings.style')}</div>
+                  <div className="section-label">{t('settings.appearance')}</div>
                   <div className="card">
-                    <div className="style-grid">
-                      {STYLES.map((s) => (
-                        <button
-                          key={s.id}
-                          className={`style-opt ${settings.skin === s.id ? 'active' : ''}`}
-                          onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { skin: s.id } })}
-                        >
-                          <span className="style-swatch" style={{ background: s.bg }}>
-                            <span className="sw-dot" style={{ background: accentColor(settings.accents?.[s.id] ?? 'amber') }} />
-                          </span>
-                          <span className="style-name">{s.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="faint" style={{ fontSize: 12.5, margin: '12px 2px 0' }}>{activeStyle.note}</p>
-                  </div>
-
-                  {settings.skin === 'minimal' && (
-                    <>
-                      <div className="section-label">{t('settings.appearance')}</div>
-                      <div className="card">
-                        <div className="segmented">
-                          {APPEARANCES.map((a) => (
-                            <button
-                              key={a.id}
-                              className={settings.appearance === a.id ? 'active' : ''}
-                              onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { appearance: a.id } })}
-                            >
-                              {a.name}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  <div className="section-label">
-                    {t('settings.accent')}
-                    <span className="hint">{activeStyle.name}</span>
-                  </div>
-                  <div className="card">
-                    <div className="accent-grid">
-                      {ACCENTS.map((a) => (
+                    <div className="segmented">
+                      {APPEARANCES.map((a) => (
                         <button
                           key={a.id}
-                          className={`accent-opt ${!settings.customAccent && currentAccent === a.id ? 'active' : ''}`}
-                          onClick={() => setAccent(a.id)}
+                          className={settings.appearance === a.id ? 'active' : ''}
+                          aria-pressed={settings.appearance === a.id}
+                          onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { appearance: a.id } })}
                         >
-                          <span className="dot" style={{ background: a.color }} />
                           {a.name}
                         </button>
                       ))}
-                    </div>
-                    <div className="divider" />
-                    <div className="row">
-                      <label className={`accent-opt custom-accent ${settings.customAccent ? 'active' : ''}`} style={{ cursor: 'pointer' }}>
-                        <span className="dot" style={{ background: settings.customAccent || 'conic-gradient(red,orange,yellow,green,cyan,blue,violet,red)' }} />
-                        {t('settings.customAccent')}
-                        <input
-                          type="color"
-                          value={settings.customAccent || '#f0b429'}
-                          onChange={(e) => dispatch({ type: 'UPDATE_SETTINGS', patch: { customAccent: e.target.value } })}
-                          style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }}
-                        />
-                      </label>
-                      <div className="spacer" />
-                      {settings.customAccent && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { customAccent: null } })}>
-                          {t('settings.usePreset')}
-                        </button>
-                      )}
                     </div>
                   </div>
 
