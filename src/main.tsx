@@ -31,7 +31,8 @@ import './design/plan.css';
 import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
 import './design/tv.css'; // phase 2: the big screen
 import './design/motion.css'; // morphs: table clock, level-up island, nav pill
-import './design/theme-scifi.css'; // second style, Settings → Stil
+import './design/theme-scifi.css'; // style: Sci-Fi (Settings → Stil)
+import './design/theme-casino.css'; // style: Casino Felt
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 

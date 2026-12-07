@@ -150,20 +150,26 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv.has-bg[data-tv-focus-v='bottom'] .tv-clock { align-self: start; }
 /* TV broadcast styles (chosen independently of the phone UI) */
 .tv[data-tv-skin='casino'] {
-  --tv-bg: radial-gradient(135% 90% at 50% -10%, #275a3d 0%, #123a24 46%, #08170e 100%);
-  --tv-bg-base: #123a24;
-  --tv-fg: #f1e9d4; --tv-dim: #c4d2c0; --tv-faint: #86a08c;
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  /* The whole board speaks serif — figures and the countdown included. Playfair's
-     latin subset ships NO tabular figures (digit advances range 0.38em–0.65em), so
-     the clock would shuffle sideways every second; the fixed-advance .tv-d cells
-     below are what make a proportional face safe on a ticking number. */
-  --tv-head: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --tv-body: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --tv-num: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --tv-digits: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  --tv-panel: rgba(217, 178, 98, 0.07); --tv-line: rgba(217, 178, 98, 0.22); --on-acc: #14120b;
+  /* same primitives as the phone's Casino style (design/theme-casino.css) */
+  --tv-bg:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--black) 6%, transparent) 0 1px, transparent 1px 3px),
+    radial-gradient(135% 90% at 50% -10%, var(--casino-glow) 0%, var(--casino-900) 46%, var(--casino-950) 100%);
+  --tv-bg-base: var(--casino-900);
+  --tv-fg: var(--cream-100); --tv-dim: var(--sage-300); --tv-faint: var(--sage-400);
+  --font-display: var(--font-casino-family);
+  /* Serif for labels, figures and the clock; Playfair ships no tabular figures,
+     so the countdown sits in the fixed-advance .tv-d cells below. Names and prose
+     in Inter, which reads from across the room. */
+  --tv-head: var(--font-casino-family);
+  --tv-body: var(--font-body-family);
+  --tv-num: var(--font-casino-family);
+  --tv-digits: var(--font-casino-family);
+  --tv-panel: color-mix(in srgb, var(--brass-400) 7%, transparent);
+  --tv-line: color-mix(in srgb, var(--brass-400) 24%, transparent);
+  --on-acc: var(--brass-950);
 }
+.tv[data-tv-skin='casino'][data-tv-accent='gold'] { --acc-bright: var(--brass-400); --acc-deep: var(--brass-300); }
+.tv[data-tv-skin='scifi'][data-tv-accent='cyan'] { --acc-bright: var(--neon-cyan-300); --acc-deep: var(--neon-cyan-300); }
 .tv[data-tv-skin='playful'] {
   --tv-bg: #fbe9c8; --tv-bg-base: #fbe9c8;
   --tv-fg: #201a12; --tv-dim: #6d5d3d; --tv-faint: #a58c5c;
@@ -177,22 +183,24 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   --acc: var(--acc-deep); --on-acc: #ffffff;
 }
 .tv[data-tv-skin='scifi'] {
-  --tv-bg: radial-gradient(130% 90% at 50% -10%, #0c1a4c 0%, #060a20 55%, #04060f 100%);
-  --tv-bg-base: #060a20;
-  --tv-fg: #e7f1ff; --tv-dim: #90a6d6; --tv-faint: #52659c;
-  --tv-panel: rgba(80, 140, 255, 0.06); --tv-line: rgba(80, 140, 255, 0.2); --on-acc: #04121a;
-  --font-display: 'Orbitron', var(--font-body);
-  /* Orbitron has even digit widths, so it can carry the clock too — which is the
-     whole reason to pick this skin. It carries the names as well; only the quip
-     ticker drops back to the system face (see below), because Orbitron is hard
-     work for a full sentence read from four metres away. */
-  --tv-head: 'Orbitron', var(--font-body);
-  --tv-body: 'Orbitron', var(--font-body);
-  --tv-num: 'Orbitron', var(--font-numeric);
-  --tv-digits: 'Orbitron', var(--font-numeric);
+  /* same primitives as the phone's Sci-Fi style (design/theme-scifi.css) */
+  --tv-bg:
+    linear-gradient(color-mix(in srgb, var(--neon-cyan-300) 4%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, color-mix(in srgb, var(--neon-cyan-300) 4%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    radial-gradient(130% 90% at 50% -10%, var(--space-glow) 0%, var(--space-950) 55%, var(--space-990) 100%);
+  --tv-bg-base: var(--space-950);
+  --tv-fg: var(--space-100); --tv-dim: var(--space-300); --tv-faint: var(--space-300);
+  --tv-panel: color-mix(in srgb, var(--neon-cyan-300) 6%, transparent);
+  --tv-line: color-mix(in srgb, var(--neon-cyan-300) 22%, transparent);
+  --on-acc: var(--neon-cyan-950);
+  --font-display: var(--font-scifi-family);
+  /* Orbitron has even digit widths, so it carries the clock and the figures;
+     names and the quip ticker are Inter, as on the phone. */
+  --tv-head: var(--font-scifi-family);
+  --tv-body: var(--font-body-family);
+  --tv-num: var(--font-scifi-family);
+  --tv-digits: var(--font-scifi-family);
 }
-.tv[data-tv-skin='scifi'] .tv-quip,
-.tv[data-tv-skin='scifi'] .tv-topmoment-v { font-family: var(--font-body); }
 /* A skin change repaints the WHOLE big screen, not just the blinds: labels, names,
    figures and the clock each pick up the role token for that skin (see --tv-head /
    --tv-body / --tv-num / --tv-digits above). */

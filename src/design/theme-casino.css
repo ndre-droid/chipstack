@@ -1,0 +1,78 @@
+/* ============================================================
+   Style: Casino Felt — the real table: bright green baize, brass
+   rails, serif figures. Third look next to Filz & Gold and Sci-Fi.
+   Dark only. Same rule as the other styles: re-points SEMANTIC and
+   COMPONENT tokens to the casino primitives; the structural touches
+   below use tokens too.
+   ============================================================ */
+:root[data-skin='casino'] {
+  --color-bg: var(--casino-950);
+  --color-surface: var(--casino-850);
+  --color-surface-raised: var(--casino-800);
+  --color-surface-sunken: var(--casino-900);
+  --color-border: var(--casino-700);
+  --color-border-strong: var(--casino-600);
+  --color-text: var(--cream-100);          /* 10.3:1 */
+  --color-text-muted: var(--sage-300);     /* 7.9:1 */
+  --color-text-subtle: var(--sage-400);    /* 6.4:1 */
+  --color-accent: var(--brass-400);        /* 7.0:1 */
+  --color-accent-strong: var(--brass-300);
+  --color-on-accent: var(--brass-950);     /* 9.3:1 */
+  --color-accent-soft: color-mix(in srgb, var(--brass-400) 15%, transparent);
+  --color-accent-line: color-mix(in srgb, var(--brass-400) 45%, transparent);
+  --color-success: var(--mint-300);
+  --color-danger: var(--coral-300);
+  --color-focus: var(--brass-300);
+  --color-scrim: color-mix(in srgb, var(--casino-990) 65%, transparent);
+  --shadow-raised: 0 1px 0 color-mix(in srgb, var(--brass-300) 10%, transparent) inset, 0 8px 22px color-mix(in srgb, var(--black) 45%, transparent);
+
+  /* serif for headings and still figures; the ticking clock keeps tabular
+     sans digits (Playfair has none) — see below */
+  --font-display: var(--font-casino-family);
+  --font-numeric: var(--font-casino-family);
+  --num-hero: var(--size-88);
+
+  --card-radius: var(--rad-14);
+  --nav-bg: color-mix(in srgb, var(--casino-900) 85%, transparent);
+  --nav-border: var(--color-accent-line);
+  --slider-thumb-bg: var(--brass-300);
+  color-scheme: dark;
+}
+
+/* baize: a warm pool of light on the felt, and a whisper of weave */
+:root[data-skin='casino'] body,
+:root[data-skin='casino'] .app {
+  background:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--black) 6%, transparent) 0 1px, transparent 1px 3px),
+    radial-gradient(135% 85% at 50% -12%, var(--casino-glow) 0%, var(--casino-900) 46%, var(--casino-950) 100%);
+  background-attachment: fixed;
+}
+
+/* cards sit inside a brass rail, like the padded edge of the table */
+:root[data-skin='casino'] .card,
+:root[data-skin='casino'] .result-hero,
+:root[data-skin='casino'] .denom-row {
+  border-color: var(--color-accent-line);
+  box-shadow: inset 0 0 0 3px var(--color-surface), inset 0 0 0 4px color-mix(in srgb, var(--brass-400) 22%, transparent), var(--shadow-raised);
+}
+
+/* headings in small caps, like a card room's signage */
+:root[data-skin='casino'] .section-label {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+:root[data-skin='casino'] .section-label .hint { font-variant: normal; letter-spacing: 0; }
+:root[data-skin='casino'] .hero-eyebrow { font-family: var(--font-display); font-variant: small-caps; letter-spacing: 0.06em; color: var(--color-accent); }
+
+/* the clock ticks every second: tabular sans digits so it never jitters */
+:root[data-skin='casino'] .ts-time,
+:root[data-skin='casino'] .cf-time { font-family: var(--font-body-family); font-weight: 700; letter-spacing: -0.02em; }
+
+:root[data-skin='casino'] .btn-primary,
+:root[data-skin='casino'] .clock-play,
+:root[data-skin='casino'] .cf-play { box-shadow: 0 2px 12px color-mix(in srgb, var(--brass-400) 35%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin='casino'] body, :root[data-skin='casino'] .app { background-attachment: scroll; }
+}

@@ -1104,12 +1104,13 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.less': 'less',
     'opt.more': 'more',
 
-    'settings.scifiDarkOnly': 'Sci-Fi is always dark. The TV follows this style when it is set to “match”.',
 
     'levelUp.title': 'Blinds up · level {n}',
     'levelUp.colourUp': 'Colour up {from} → {to}',
     'levelUp.tap': 'tap to close',
     'focus.mirror': 'Far side',
+
+    'settings.styleDarkOnly': 'Casino and Sci-Fi are always dark. The TV follows the style when it is set to “Match phone”.',
 
   },
   de: {
@@ -2206,12 +2207,13 @@ const dict: Record<Lang, Record<string, string>> = {
     'opt.less': 'weniger',
     'opt.more': 'mehr',
 
-    'settings.scifiDarkOnly': 'Sci-Fi ist immer dunkel. Der Fernseher übernimmt den Stil, wenn er auf „wie das Handy“ steht.',
 
     'levelUp.title': 'Blinds steigen · Stufe {n}',
     'levelUp.colourUp': 'Einfärben {from} → {to}',
     'levelUp.tap': 'Antippen zum Schließen',
     'focus.mirror': 'Gegenüber',
+
+    'settings.styleDarkOnly': 'Casino und Sci-Fi sind immer dunkel. Der Fernseher übernimmt den Stil, wenn er auf „Wie Handy“ steht.',
 
   },
 };

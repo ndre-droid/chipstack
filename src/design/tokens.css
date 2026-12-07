@@ -47,6 +47,25 @@
   --blue-300: #8ab8ff;
   --blue-700: #2457b0;
 
+  /* casino felt + brass (Casino style) */
+  --casino-990: #050f09;
+  --casino-950: #08170e;
+  --casino-900: #0f2a1b;
+  --casino-850: #143026;
+  --casino-800: #1a3a2c;
+  --casino-700: #2c5341;
+  --casino-600: #3e6b55;
+  --casino-glow: #275a3d;
+  --sage-300: #c4d2c0;
+  --sage-400: #a9bfad;
+  --cream-100: #f1e9d4;
+  --brass-300: #e2c88a;
+  --brass-400: #d4b26a;
+  --brass-950: #14120b;
+  --coral-300: #ff9b8a;
+  --mint-300: #8fe0a6;
+  --font-casino-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+
   /* space + neon (Sci-Fi style) */
   --space-990: #03040b;
   --space-950: #05060f;

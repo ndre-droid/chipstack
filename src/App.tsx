@@ -182,10 +182,11 @@ function AppShell() {
      the TV keeps its own (phase 2), set on the .tv element, not on <html>. */
   useEffect(() => {
     const root = document.documentElement;
-    // Two styles: Filz & Gold (light/dark) and Sci-Fi (always dark).
-    if (skin === 'scifi') root.setAttribute('data-skin', 'scifi');
+    // Three styles: Filz & Gold (light/dark), Casino Felt and Sci-Fi (both dark).
+    const styled = skin === 'scifi' || skin === 'casino';
+    if (styled) root.setAttribute('data-skin', skin);
     else root.removeAttribute('data-skin');
-    root.setAttribute('data-theme', skin === 'scifi' ? 'dark' : (appearance ?? 'dark'));
+    root.setAttribute('data-theme', styled ? 'dark' : (appearance ?? 'dark'));
     /* The browser paints Android's status bar in `theme-color`; take it from the
        background that is actually on screen. */
     const meta = document.querySelector('meta[name="theme-color"]');

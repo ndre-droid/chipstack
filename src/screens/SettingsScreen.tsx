@@ -52,6 +52,8 @@ export default function SettingsScreen() {
   /** which path the last test buzz took — null until the button is pressed */
   const [buzzPath, setBuzzPath] = useState<'native' | 'web' | 'none' | null>(null);
 
+  const phoneStyle = settings.skin === 'scifi' || settings.skin === 'casino' ? settings.skin : 'minimal';
+
   return (
     <div>
       <>
@@ -84,21 +86,21 @@ export default function SettingsScreen() {
                   <div className="section-label">{t('settings.style')}</div>
                   <div className="card">
                     <div className="segmented style-switch">
-                      {([['minimal', 'Filz & Gold'], ['scifi', 'Sci-Fi']] as const).map(([id, name]) => (
+                      {([['minimal', 'Filz & Gold'], ['casino', 'Casino'], ['scifi', 'Sci-Fi']] as const).map(([id, name]) => (
                         <button
                           key={id}
-                          className={(settings.skin === 'scifi' ? 'scifi' : 'minimal') === id ? 'active' : ''}
-                          aria-pressed={(settings.skin === 'scifi' ? 'scifi' : 'minimal') === id}
+                          className={phoneStyle === id ? 'active' : ''}
+                          aria-pressed={phoneStyle === id}
                           onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { skin: id } })}
                         >
                           {name}
                         </button>
                       ))}
                     </div>
-                    {settings.skin === 'scifi' && <p className="faint" style={{ margin: '12px 2px 0' }}>{t('settings.scifiDarkOnly')}</p>}
+                    {phoneStyle !== 'minimal' && <p className="faint" style={{ margin: '12px 2px 0' }}>{t('settings.styleDarkOnly')}</p>}
                   </div>
 
-                  {settings.skin !== 'scifi' && (<>
+                  {phoneStyle === 'minimal' && (<>
                   <div className="section-label">{t('settings.appearance')}</div>
                   <div className="card">
                     <div className="segmented">
