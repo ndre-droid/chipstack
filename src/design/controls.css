@@ -180,7 +180,7 @@
   transition: background var(--motion-base) var(--motion-ease);
 }
 /* invisible hit-area extension to 48 px */
-.toggle::before { content: ''; position: absolute; inset: -8px -2px; }
+.toggle::before { content: ''; position: absolute; inset: -8px 0; }
 .toggle::after {
   content: '';
   position: absolute;
