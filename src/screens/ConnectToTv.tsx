@@ -252,7 +252,7 @@ export default function ConnectToTv() {
               <div className="live-status-text">
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{statusLabel}</div>
                 <div className="faint" style={{ fontSize: 12.5 }}>
-                  {t('connect.code')} <b style={{ color: 'var(--acc)', letterSpacing: '0.12em' }}>{liveSessionCode}</b>
+                  {t('connect.code')} <b style={{ color: 'var(--color-accent)', letterSpacing: '0.12em' }}>{liveSessionCode}</b>
                 </div>
               </div>
               <div className="spacer" />
@@ -302,7 +302,7 @@ export default function ConnectToTv() {
                 />
               ))}
             </div>
-            {err && <p style={{ color: 'var(--bad)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.5 }}>{err}</p>}
+            {err && <p style={{ color: 'var(--color-danger)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.5 }}>{err}</p>}
             <button className="btn btn-primary btn-block mt12" onClick={connect} disabled={busy || code.length < LEN}>
               {busy ? t('connect.connecting') : t('connect.button')}
             </button>

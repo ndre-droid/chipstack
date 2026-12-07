@@ -1,8 +1,15 @@
+/* ============================================================
+   The big screen (TV mode) + the phone-side TV controls.
+   The TV keeps its own looks (data-tv-skin) and accent (data-tv-accent);
+   the default look is the app's Filz & Gold. Inside .tv, --acc/--on-acc are
+   the TV's own accent; outside it they fall back to the app accent.
+   ============================================================ */
+:root { --acc: var(--color-accent); --on-acc: var(--color-on-accent); }
 
 
 /* TV accent hues (phase 2 — TV keeps its own skins) */
-.tv { --acc-bright: #f0b429; --acc-deep: #a86a08; }
-.tv[data-tv-accent='amber'] { --acc-bright: #f0b429; --acc-deep: #a86a08; }
+.tv { --acc-bright: var(--gold-400); --acc-deep: var(--gold-600); }
+.tv[data-tv-accent='amber'] { --acc-bright: var(--gold-400); --acc-deep: var(--gold-600); }
 .tv[data-tv-accent='gold'] { --acc-bright: #e6c878; --acc-deep: #9a7b1e; }
 .tv[data-tv-accent='emerald'] { --acc-bright: #34d399; --acc-deep: #0f7a52; }
 .tv[data-tv-accent='cyan'] { --acc-bright: #3fe6ff; --acc-deep: #0e7d99; }
@@ -11,56 +18,27 @@
 .tv[data-tv-accent='crimson'] { --acc-bright: #ff6b6b; --acc-deep: #c4342f; }
 .tv[data-tv-accent='coral'] { --acc-bright: #ff7a4d; --acc-deep: #d1381c; }
 
-html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hidden; }
+html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overflow: hidden; }
 /* The big-screen link with its scan code beside it — a tablet playing the TV can
    read the code with its own camera instead of typing the URL. */
 .tv-url-qr { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.tv-url-qr img { width: 132px; height: 132px; flex: 0 0 auto; border-radius: var(--r-sm); background: #fff; padding: 6px; }
-
-/* ============================================================
-   SKIN — structural touches (beyond token swaps)
-   ============================================================ */
-
-/* ---- Casino Felt: brass detailing, serif labels ---- */
-
-
-
-
-
-
-/* ---- Playful: chunky hero block, hard offset shadow, heavy type ---- */
-
-
-
-
-
-
-
-
-
-/* ---- Sci-Fi: neon glow (brief-driven) ---- */
-
-
-
-
-
-
-
+.tv-url-qr img { width: 132px; height: 132px; flex: 0 0 auto; border-radius: var(--radius-control); background: var(--white); padding: 6px; }
 
 /* ============================================================
    TV MODE — big-screen dashboard (mirror/cast the phone)
    Sized in vmin so it scales up on a large display.
    ============================================================ */
 .tv {
-  --tv-bg: radial-gradient(120% 90% at 50% -10%, #15151c 0%, #0a0a0e 60%, #060608 100%);
-  --tv-bg-base: #0a0a0e;
-  --tv-fg: #f4f3ef;
-  --tv-dim: #9a9aa2;
-  --tv-faint: #85858d;
-  --tv-panel: rgba(255, 255, 255, 0.045);
-  --tv-line: rgba(255, 255, 255, 0.10);
+  /* Default look = the phone's Filz & Gold: green-black felt, paper text, gold. */
+  --tv-bg: radial-gradient(120% 90% at 50% -10%, var(--felt-800) 0%, var(--felt-900) 55%, var(--felt-950) 100%);
+  --tv-bg-base: var(--felt-950);
+  --tv-fg: var(--paper-100);
+  --tv-dim: var(--felt-200);
+  --tv-faint: var(--felt-300);
+  --tv-panel: color-mix(in srgb, var(--paper-100) 5%, transparent);
+  --tv-line: color-mix(in srgb, var(--paper-100) 12%, transparent);
   --acc: var(--acc-bright);
-  --on-acc: #0c0c10;
+  --on-acc: var(--gold-950);
   /* TV is themed independently of the phone's <html> skin, so it carries its OWN
      type ramp (per data-tv-skin below) rather than inheriting :root's. Four roles,
      because one font can't do all of them on a screen seen from four metres away:
@@ -69,11 +47,11 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
        --tv-num   figures that sit still (stacks, pot, payouts)
        --tv-digits the countdown, which repaints every second: needs even digit
                   widths or the whole screen twitches. */
-  --font-display: var(--font);
-  --tv-head: var(--font);
-  --tv-body: var(--font);
-  --tv-num: var(--mono);
-  --tv-digits: var(--mono);
+  --font-display: var(--font-display-family);
+  --tv-head: var(--font-display-family);
+  --tv-body: var(--font-body-family);
+  --tv-num: var(--font-display-family);
+  --tv-digits: var(--font-display-family);
   /* Display size. Everything below is sized in vmin, which is tuned for a TV seen
      from across the room. On a laptop standing in for the TV the same numbers are
      physically tiny, so the whole screen is laid out on a canvas of
@@ -189,12 +167,12 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 .tv[data-tv-skin='playful'] {
   --tv-bg: #fbe9c8; --tv-bg-base: #fbe9c8;
   --tv-fg: #201a12; --tv-dim: #6d5d3d; --tv-faint: #a58c5c;
-  --font-display: 'Fredoka', var(--font);
-  --tv-head: 'Fredoka', var(--font);
-  --tv-body: 'Fredoka', var(--font);
-  --tv-num: 'Fredoka', var(--mono);
+  --font-display: 'Fredoka', var(--font-body);
+  --tv-head: 'Fredoka', var(--font-body);
+  --tv-body: 'Fredoka', var(--font-body);
+  --tv-num: 'Fredoka', var(--font-numeric);
   /* Fredoka's figures are already tabular, so the clock can wear it too */
-  --tv-digits: 'Fredoka', var(--mono);
+  --tv-digits: 'Fredoka', var(--font-numeric);
   --tv-panel: rgba(32, 26, 18, 0.05); --tv-line: rgba(32, 26, 18, 0.15);
   --acc: var(--acc-deep); --on-acc: #ffffff;
 }
@@ -203,18 +181,18 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
   --tv-bg-base: #060a20;
   --tv-fg: #e7f1ff; --tv-dim: #90a6d6; --tv-faint: #52659c;
   --tv-panel: rgba(80, 140, 255, 0.06); --tv-line: rgba(80, 140, 255, 0.2); --on-acc: #04121a;
-  --font-display: 'Orbitron', var(--font);
+  --font-display: 'Orbitron', var(--font-body);
   /* Orbitron has even digit widths, so it can carry the clock too — which is the
      whole reason to pick this skin. It carries the names as well; only the quip
      ticker drops back to the system face (see below), because Orbitron is hard
      work for a full sentence read from four metres away. */
-  --tv-head: 'Orbitron', var(--font);
-  --tv-body: 'Orbitron', var(--font);
-  --tv-num: 'Orbitron', var(--mono);
-  --tv-digits: 'Orbitron', var(--mono);
+  --tv-head: 'Orbitron', var(--font-body);
+  --tv-body: 'Orbitron', var(--font-body);
+  --tv-num: 'Orbitron', var(--font-numeric);
+  --tv-digits: 'Orbitron', var(--font-numeric);
 }
 .tv[data-tv-skin='scifi'] .tv-quip,
-.tv[data-tv-skin='scifi'] .tv-topmoment-v { font-family: var(--font); }
+.tv[data-tv-skin='scifi'] .tv-topmoment-v { font-family: var(--font-body); }
 /* A skin change repaints the WHOLE big screen, not just the blinds: labels, names,
    figures and the clock each pick up the role token for that skin (see --tv-head /
    --tv-body / --tv-num / --tv-digits above). */
@@ -233,14 +211,14 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
   --tv-fg: #fdf6e6; --tv-dim: #c9a49b; --tv-faint: #9c7770;
   --tv-panel: rgba(232, 191, 114, 0.06); --tv-line: rgba(232, 191, 114, 0.22);
   --on-acc: #1a0a05;
-  --font-display: 'Oswald', var(--font);
+  --font-display: 'Oswald', var(--font-body);
   /* One face for all four roles: Oswald has even digit advances, so it can carry
      the countdown too — which is the reason to pick a condensed grotesk rather
      than the show's own display lettering. */
-  --tv-head: 'Oswald', var(--font);
-  --tv-body: 'Oswald', var(--font);
-  --tv-num: 'Oswald', var(--mono);
-  --tv-digits: 'Oswald', var(--mono);
+  --tv-head: 'Oswald', var(--font-body);
+  --tv-body: 'Oswald', var(--font-body);
+  --tv-num: 'Oswald', var(--font-numeric);
+  --tv-digits: 'Oswald', var(--font-numeric);
 }
 .tv[data-tv-skin='pokernacht'][data-tv-accent='gold'] { --acc-bright: #f0b62f; --acc-deep: #a9740f; }
 /* Broadcast furniture. All of it is scoped to this skin and touches only paint —
@@ -537,7 +515,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
    sideways on every tick. */
 .tv-d { display: inline-block; width: 1ch; text-align: center; font-style: normal; }
 .tv-d-sep { font-style: normal; }
-.tv-time.urgent { color: var(--bad); }
+.tv-time.urgent { color: var(--color-danger); }
 .tv-progress { width: min(84%, 64vmin); height: clamp(6px, 1vmin, 12px); background: var(--tv-line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
 .tv-progress i { display: block; width: 100%; height: 100%; background: var(--acc); border-radius: 999px; transform-origin: left; transition: transform 1s linear; }
 .tv-next { font-family: var(--tv-body); color: var(--tv-faint); font-size: calc(clamp(14px, 1.7vmin, 34px) * var(--tv-fs-level, 1)); margin-top: clamp(6px, 1.2vmin, 16px); }
@@ -642,7 +620,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 .tv-handout-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(6px, 1vmin, 14px); }
 .tv-handout-keys button {
   width: clamp(58px, 8vmin, 150px); height: clamp(48px, 6.4vmin, 120px);
-  border-radius: var(--r-sm); border: 1px solid var(--tv-line); background: var(--tv-panel);
+  border-radius: var(--radius-control); border: 1px solid var(--tv-line); background: var(--tv-panel);
   color: var(--tv-fg); font-family: var(--tv-num); font-weight: 700;
   font-size: clamp(20px, 3vmin, 60px); display: grid; place-items: center;
   transition: background 0.12s;
@@ -656,7 +634,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 }
 .tv-handout-chips .stack-viz { margin: 0; }
 .tv-handout-empty { color: var(--tv-faint); font-size: clamp(16px, 2.4vmin, 50px); text-align: center; }
-.tv-handout-short { color: var(--bad); font-weight: 700; font-size: clamp(13px, 1.9vmin, 40px); text-align: center; }
+.tv-handout-short { color: var(--color-danger); font-weight: 700; font-size: clamp(13px, 1.9vmin, 40px); text-align: center; }
 .tv-handout-for { color: var(--tv-dim); font-size: clamp(11px, 1.4vmin, 28px); text-align: center; letter-spacing: 0.04em; }
 .tv-handout-close {
   background: var(--tv-panel); border: 1px solid var(--tv-line); color: var(--acc);
@@ -724,11 +702,11 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
   color: var(--tv-dim); background: var(--tv-panel); border: 1px solid var(--tv-line);
   padding: clamp(6px, 1vmin, 12px) clamp(12px, 1.6vmin, 20px); border-radius: 999px;
 }
-.tv-connect-pill.live { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.tv-connect-pill.live { color: var(--color-success); border-color: color-mix(in srgb, var(--color-success) 45%, transparent); }
 .tv-connect-pill.host { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
 /* the session listener dropped and is re-opening — the screen is showing the last
    thing it received, so say so rather than letting it pass for live */
-.tv-connect-pill.lost { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.tv-connect-pill.lost { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 45%, transparent); }
 
 /* The pill sits in the flow, not over the picture. Floating it in the top-right
    corner put it on top of whichever panel is up there — on the default
@@ -745,7 +723,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
   font-family: var(--tv-num); font-weight: 700; letter-spacing: 0.3em;
   font-size: clamp(28px, 6vmin, 70px); color: var(--acc); margin: clamp(10px, 2vmin, 24px) 0;
 }
-.tv-join-error { color: var(--bad); font-size: clamp(12px, 1.6vmin, 20px); margin-bottom: 10px; }
+.tv-join-error { color: var(--color-danger); font-size: clamp(12px, 1.6vmin, 20px); margin-bottom: 10px; }
 .tv-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, 1.4vmin, 16px); width: min(88vmin, 420px); }
 .tv-key {
   aspect-ratio: 1.6; border-radius: 14px; background: var(--tv-panel); border: 1px solid var(--tv-line);
@@ -754,7 +732,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 }
 .tv-key:hover { background: var(--tv-line); }
 .tv-key.ok { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
-.tv-key.del { color: var(--bad); }
+.tv-key.del { color: var(--color-danger); }
 .tv-key:disabled { opacity: 0.5; }
 .tv-connect-pill.use-tv { cursor: pointer; }
 .tv-connect-pill.use-tv:hover { color: var(--tv-fg); border-color: var(--acc); }
@@ -874,7 +852,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 
 /* phone remote — players & prize-pool editor (host only) */
 .remote-players { display: flex; flex-direction: column; gap: 10px; }
-.remote-player { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.remote-player { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); }
 .remote-player:last-child { border-bottom: 0; padding-bottom: 0; }
 .remote-player.out .ledger-name { text-decoration: line-through; opacity: 0.6; }
 .remote-player-top { display: flex; align-items: center; gap: 8px; }
@@ -885,9 +863,9 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 .remote-player-actions .btn { white-space: nowrap; }
 
 .tv-bg-preview {
-  height: 110px; border-radius: var(--r-sm); margin-bottom: 10px;
+  height: 110px; border-radius: var(--radius-control); margin-bottom: 10px;
   background-size: cover; background-position: center;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border);
 }
 
 /* …and the amount it is showing chips FOR. Mid-game the same card answers "what do
@@ -913,20 +891,20 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 
 
 /* Departed-player profit/loss in the TV roster */
-.tv-players-row .tv-net.pos { color: var(--good); }
-.tv-players-row .tv-net.neg { color: var(--bad); }
+.tv-players-row .tv-net.pos { color: var(--color-success); }
+.tv-players-row .tv-net.neg { color: var(--color-danger); }
 
 /* Live stack value (money) with the running profit/loss tucked underneath */
 .tv-players-row .tv-stackcell { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .tv-players-row .tv-stack-money { color: var(--tv-fg); font-variant-numeric: tabular-nums; }
 .tv-players-row .tv-stack-net { font-size: 0.68em; font-variant-numeric: tabular-nums; }
-.tv-players-row .tv-stack-net.pos { color: var(--good); }
-.tv-players-row .tv-stack-net.neg { color: var(--bad); }
+.tv-players-row .tv-stack-net.pos { color: var(--color-success); }
+.tv-players-row .tv-stack-net.neg { color: var(--color-danger); }
 /* second line: how the money they put in MOST RECENTLY is doing, for players who
    bought in more than once — quieter than the honest net above it */
 .tv-players-row .tv-stack-since { font-size: 0.55em; opacity: 0.75; font-variant-numeric: tabular-nums; }
-.tv-players-row .tv-stack-since.pos { color: var(--good); }
-.tv-players-row .tv-stack-since.neg { color: var(--bad); }
+.tv-players-row .tv-stack-since.pos { color: var(--color-success); }
+.tv-players-row .tv-stack-since.neg { color: var(--color-danger); }
 
 /* A long table in ONE column: the roster is no longer allowed to spill into a
    second one, so the rows themselves have to give. The money cell is three stacked
@@ -1010,7 +988,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
 .tv-elim {
   position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: clamp(6px, 1.4vmin, 20px);
-  background: color-mix(in srgb, var(--bad) 82%, #000); color: #fff;
+  background: color-mix(in srgb, var(--color-danger) 82%, #000); color: #fff;
   animation: tv-flash 0.4s ease;
 }
 .tv-elim-lead { font-family: var(--tv-head); letter-spacing: 0.16em; font-size: clamp(18px, 3vmin, 70px); opacity: 0.9; }
@@ -1047,7 +1025,7 @@ html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hid
   background: color-mix(in srgb, var(--tv-panel) 88%, transparent); border: 1px solid var(--tv-line);
   color: var(--tv-fg); font-size: clamp(13px, 1.5vmin, 26px); }
 .tv-counting-step { color: var(--acc); font-variant-numeric: tabular-nums; font-weight: 700; }
-.tv-spark { color: var(--text-faint); flex: none; margin-left: .5em; }
+.tv-spark { color: var(--color-text-subtle); flex: none; margin-left: .5em; }
 
 /* late-reg window on the big screen */
 .tv-latereg { margin-top: clamp(6px, 1.1vmin, 16px); font-family: var(--tv-head);

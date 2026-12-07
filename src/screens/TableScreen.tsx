@@ -682,7 +682,7 @@ const DealerAndSeats = memo(function DealerAndSeats() {
               <IconDice size={18} /> {t('table.spin')}
             </button>
             {dealerId && (
-              <p style={{ textAlign: 'center', marginTop: 10, marginBottom: 0, fontWeight: 700, color: 'var(--acc)' }}>
+              <p style={{ textAlign: 'center', marginTop: 10, marginBottom: 0, fontWeight: 700, color: 'var(--color-accent)' }}>
                 {t('table.onTheButton', { name: nameOf(dealerId) })}
               </p>
             )}

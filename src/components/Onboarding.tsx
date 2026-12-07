@@ -189,7 +189,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
                 onClick={() => setSetId(null)}
               >
                 <span className="preset-set-swatches">
-                  <i style={{ background: 'transparent', borderColor: 'var(--line)' }} />
+                  <i style={{ background: 'transparent', borderColor: 'var(--color-border)' }} />
                 </span>
                 <span className="preset-set-text">
                   <b>{t('onboard.chipsOwn')}</b>

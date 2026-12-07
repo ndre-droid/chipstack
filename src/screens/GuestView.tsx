@@ -193,7 +193,7 @@ export default function GuestView({ onLeave }: { onLeave: () => void }) {
                   </p>
                 )}
                 {sendErr && (
-                  <p style={{ color: 'var(--bad)', fontSize: 12.5, textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
+                  <p style={{ color: 'var(--color-danger)', fontSize: 12.5, textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>
                     {sendErr}
                   </p>
                 )}

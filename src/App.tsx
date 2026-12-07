@@ -52,9 +52,9 @@ const SCREENS: Record<View, React.ReactNode> = {
 function LogoMark() {
   return (
     <svg className="logo-mark" viewBox="0 0 24 24" aria-hidden>
-      <rect width="24" height="24" rx="7" fill="var(--acc)" />
-      <circle cx="12" cy="12" r="6.2" fill="none" stroke="var(--on-acc)" strokeWidth="1.8" />
-      <circle cx="12" cy="12" r="2.1" fill="var(--on-acc)" />
+      <rect width="24" height="24" rx="7" fill="var(--color-accent)" />
+      <circle cx="12" cy="12" r="6.2" fill="none" stroke="var(--color-on-accent)" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="2.1" fill="var(--color-on-accent)" />
     </svg>
   );
 }

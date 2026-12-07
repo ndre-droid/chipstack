@@ -12,7 +12,7 @@ import type { AccentId, Skin } from '../types';
  * the .tv element and design/tv.css (the phone has one design since the Filz & Gold redesign).
  */
 export const SKIN_STYLES: { id: Skin; name: string; bg: string; note: string }[] = [
-  { id: 'minimal', name: 'Minimal', bg: '#16161a', note: 'Neutral canvas — also pick light / dark below.' },
+  { id: 'minimal', name: 'Filz & Gold', bg: '#0b1412', note: 'The app’s own look: felt green, paper, gold.' },
   { id: 'casino', name: 'Casino Felt', bg: 'radial-gradient(120% 90% at 50% 0%, #275a3d, #0a1c12)', note: 'Warm green felt & brass, with a serif touch.' },
   { id: 'playful', name: 'Playful', bg: '#fbe9c8', note: 'Bright, bold and chunky.' },
   { id: 'scifi', name: 'Sci-Fi', bg: 'radial-gradient(120% 90% at 50% 0%, #0c1a4c, #05060f)', note: 'Deep space with a neon glow.' },

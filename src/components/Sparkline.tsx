@@ -94,7 +94,7 @@ export default function Sparkline({
   const d = pts.map((v, i) => `${i === 0 ? 'M' : 'L'}${(i * stepX).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const last = pts[pts.length - 1];
   const up = last >= baseline;
-  const stroke = up ? 'var(--good)' : 'var(--bad)';
+  const stroke = up ? 'var(--color-success)' : 'var(--color-danger)';
   const lastY = y(last).toFixed(1);
   // A round-capped hairline segment, not a <circle>: under a stretched viewBox a
   // circle turns into an ellipse, while a cap drawn with a non-scaling stroke stays

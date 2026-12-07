@@ -161,7 +161,7 @@ export default function CashScreen() {
                 </div>
                 <div className="stat">
                   <div className="k">{t('cash.onTable')}</div>
-                  <div className="v" style={{ color: 'var(--acc)' }}>{fmtMoney(totalIn - totalOut, cur)}</div>
+                  <div className="v" style={{ color: 'var(--color-accent)' }}>{fmtMoney(totalIn - totalOut, cur)}</div>
                 </div>
               </div>
             </div>
@@ -266,7 +266,7 @@ export default function CashScreen() {
             {/* The nets no longer add up: a carried balance was paid off outside the app.
                 Say so rather than printing a payment list that cannot settle everyone. */}
             {imbalance !== 0 && anyMoney && (
-              <p className="tt-note" style={{ color: 'var(--bad)' }}>
+              <p className="tt-note" style={{ color: 'var(--color-danger)' }}>
                 {t('cash.offBy', { out: fmtMoney(totalOut, cur), in: fmtMoney(totalIn, cur), diff: fmtMoney(Math.abs(imbalance), cur) })}
               </p>
             )}

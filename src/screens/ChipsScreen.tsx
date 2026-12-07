@@ -220,7 +220,7 @@ export default function ChipsScreen() {
                     style={{
                       width: 34,
                       height: 30,
-                      border: '1px solid var(--line)',
+                      border: '1px solid var(--color-border)',
                       borderRadius: 8,
                       background: 'none',
                       padding: 2,

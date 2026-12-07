@@ -550,11 +550,11 @@ function TvBroadcast() {
               !photos.some((p) => p.url === settings.tvBackground) && (
                 <div className="tv-bg-preview" style={{ backgroundImage: `url("${settings.tvBackground}")` }} />
               )}
-            {bgError && <p style={{ color: 'var(--bad)', fontSize: 12, margin: '0 0 8px' }}>{bgError}</p>}
+            {bgError && <p style={{ color: 'var(--color-danger)', fontSize: 12, margin: '0 0 8px' }}>{bgError}</p>}
             {/* The photo was dropped to get the rest of the night saved — say so,
                 rather than letting it disappear on the next launch unexplained. */}
             {storageFull && (
-              <p style={{ color: 'var(--bad)', fontSize: 12, margin: '0 0 8px' }}>{t('settings.storageFull')}</p>
+              <p style={{ color: 'var(--color-danger)', fontSize: 12, margin: '0 0 8px' }}>{t('settings.storageFull')}</p>
             )}
             <div className="row" style={{ gap: 8 }}>
               <label className="btn btn-ghost btn-sm" style={{ flex: 1, cursor: 'pointer' }}>
