@@ -189,3 +189,84 @@
   .lvl-island, .lvl-island.is-closing, .lvl-island-body, .lvl-island-new, .lvl-island-fly > span { animation-duration: 1ms; }
   .cf-time.urgent { animation: none; }
 }
+
+/* ---------- Rolling figures (odometer) ---------- */
+.roll { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.roll-col { display: inline-block; height: 1em; line-height: 1; overflow: hidden; position: relative; vertical-align: baseline; }
+.roll-col::before { content: '0'; visibility: hidden; } /* reserves one digit's width */
+.roll-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--d, 0) * -1em));
+  transition: transform var(--motion-slow) var(--motion-ease-bounce);
+}
+.roll-strip > span { height: 1em; line-height: 1; text-align: center; }
+.roll-sep { display: inline-block; line-height: 1; }
+
+/* ---------- Clock strip -> island while scrolling (Fold closed) ---------- */
+.table-sticky {
+  transition:
+    max-width var(--motion-slow) var(--motion-ease-bounce),
+    margin var(--motion-slow) var(--motion-ease),
+    padding var(--motion-slow) var(--motion-ease),
+    border-radius var(--motion-slow) var(--motion-ease),
+    background var(--motion-base),
+    box-shadow var(--motion-base),
+    top var(--motion-slow) var(--motion-ease);
+  max-width: 1000px;
+}
+.table-sticky > * { transition: opacity var(--motion-base), max-width var(--motion-slow) var(--motion-ease); }
+.table-sticky.is-island {
+  top: calc(var(--sp-2) - var(--space-screen));
+  max-width: 300px;
+  margin-inline: auto;
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4);
+  border: 1px solid var(--color-accent-line);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+}
+.table-sticky.is-island .ts-level,
+.table-sticky.is-island .ts-latereg,
+.table-sticky.is-island .ts-stats,
+.table-sticky.is-island .ts-tv { opacity: 0; max-width: 0; max-height: 0; overflow: hidden; padding: 0; margin: 0; border-width: 0; pointer-events: none; }
+.table-sticky.is-island .ts-blinds { font-size: var(--text-title); }
+.table-sticky.is-island .ts-time { font-size: var(--text-heading); }
+.table-sticky.is-island .spacer { flex: 0 0 var(--sp-2); }
+.table-sticky .ts-level, .table-sticky .ts-latereg, .table-sticky .ts-stats, .table-sticky .ts-tv { max-width: 200px; max-height: 60px; }
+.table-sticky > *, .table-sticky .ts-level { transition: opacity var(--motion-base), max-width var(--motion-slow) var(--motion-ease), max-height var(--motion-slow) var(--motion-ease); }
+
+/* ---------- Sheets: pull down to close (lib/dragDismiss.ts) ---------- */
+.sheet-handle, .cr-head { touch-action: none; }
+.cr-sheet:not(.ruler-sheet) > .cr-head::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+  opacity: .7;
+}
+
+/* ---------- Optimizer: picking an option re-deals the table row by row ---------- */
+.opt-deal-rows tr { animation: row-in var(--motion-slow) var(--motion-ease) both; }
+.opt-deal-rows tr:nth-child(2) { animation-delay: 40ms; }
+.opt-deal-rows tr:nth-child(3) { animation-delay: 80ms; }
+.opt-deal-rows tr:nth-child(4) { animation-delay: 120ms; }
+.opt-deal-rows tr:nth-child(n+5) { animation-delay: 160ms; }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.opt-option { transition: border-color var(--motion-fast), background var(--motion-fast), transform var(--motion-base) var(--motion-ease-bounce); }
+.opt-option.is-picked { transform: translateY(-2px); }
+.opt-option:active { transform: scale(.97); }
+
+/* ---------- Player row -> player sheet (lib/morph.ts) ---------- */
+::view-transition-group(player-card) { animation-duration: var(--motion-slow); animation-timing-function: var(--motion-ease); }
+::view-transition-old(player-card), ::view-transition-new(player-card) { animation-duration: var(--motion-slow); height: 100%; overflow: clip; }

@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import RollingNumber from '../components/RollingNumber';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
 import {
@@ -320,11 +321,11 @@ export default function OptimizerScreen() {
                 </div>
                 <div className="hero-head">
                   <div className="big-num">
-                    {chosen.chips} <small>{t('plan.chips')}</small>
+                    <RollingNumber value={chosen.chips} /> <small>{t('plan.chips')}</small>
                   </div>
                   <div className="hero-depth">
                     <div className="n">
-                      {deStr(chosen.stackBB)}
+                      <RollingNumber value={deStr(chosen.stackBB)} />
                       <span> BB</span>
                     </div>
                     <div className="l">{feel(chosen.stackBB)}</div>
@@ -383,7 +384,7 @@ export default function OptimizerScreen() {
                         <th aria-label={t('opt.lock')} />
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody key={pickIdx} className="opt-deal-rows">
                       {chosen.lines.map((l) => {
                         const inv = denoms.find((d) => d.id === l.id)?.count ?? 0;
                         const locked = s.locks[l.id] !== undefined;

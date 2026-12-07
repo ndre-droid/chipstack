@@ -75,7 +75,7 @@
   color: var(--color-accent);
   font-variant-numeric: tabular-nums;
 }
-.hero-depth .n span { font-size: 0.45em; margin-left: 2px; }
+.hero-depth .n > span:not(.roll) { font-size: 0.45em; margin-left: 2px; }
 .hero-depth .l { font-size: var(--text-caption); color: var(--color-text-muted); }
 .hero-sub {
   margin-top: var(--sp-3);

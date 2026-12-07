@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { morph, morphBack } from '../lib/morph';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
 import { IconEdit, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
@@ -331,7 +332,7 @@ function PlayerRoster({
                 })();
                 const net = (p.cashOut || 0) - (p.buyIn || 0);
                 return (
-                  <div className={`pr-row ${gone ? 'is-out' : ''}`} key={p.id}>
+                  <div className={`pr-row ${gone ? 'is-out' : ''}`} key={p.id} data-pid={p.id}>
                     <div className="pr-top">
                       <button
                         type="button"
@@ -450,7 +451,7 @@ function PlayerRoster({
 
                     {menuId === p.id && (
                       <div className="pr-menu">
-                        <button className="btn btn-ghost btn-sm" onClick={() => { setEditId(p.id); closeRow(); }}>
+                        <button className="btn btn-ghost btn-sm" onClick={(e) => morph(() => { setEditId(p.id); closeRow(); }, e.currentTarget.closest('.pr-row'), 'player-card')}>
                           ✏️ {t('roster.edit')}
                         </button>
                         {/* Somebody who wandered in and got typed by hand — keep them
@@ -642,7 +643,7 @@ function PlayerRoster({
               </button>
               <button
                 className={`icon-btn ${tableMenu ? 'active' : ''}`}
-                style={{ flex: 'none', width: 36 }}
+                style={{ flex: 'none' }}
                 onClick={() => setTableMenu((v) => !v)}
                 aria-label={t('roster.tableActions')}
               >
@@ -756,7 +757,12 @@ function PlayerRoster({
         />
       )}
       {pickPeople && <PeoplePicker onClose={() => setPickPeople(false)} />}
-      {editId && <PlayerSheet playerId={editId} onClose={() => setEditId(null)} />}
+      {editId && (
+        <PlayerSheet
+          playerId={editId}
+          onClose={() => morphBack(() => setEditId(null), () => document.querySelector(`.pr-row[data-pid="${editId}"]`), 'player-card')}
+        />
+      )}
 
       {undo && (
         <div className="snackbar" role="status">

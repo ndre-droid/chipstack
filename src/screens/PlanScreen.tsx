@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import RollingNumber from '../components/RollingNumber';
 import { useStore } from '../store';
 import { computeStack, moneyToUnits, rebalance } from '../lib/distribution';
 import type { StackResult } from '../lib/distribution';
@@ -245,11 +246,11 @@ export default function PlanScreen() {
               </div>
               <div className="hero-head">
                 <div className="big-num">
-                  {heroChips} <small>{t('plan.chips')}</small>
+                  <RollingNumber value={heroChips} /> <small>{t('plan.chips')}</small>
                 </div>
                 <div className="hero-depth">
                   <div className="n">
-                    {bbCount}
+                    <RollingNumber value={bbCount} />
                     <span> BB</span>
                   </div>
                   <div className="l">{t('plan.bbDeep')}</div>

@@ -41,7 +41,7 @@ export default function PlayerSheet({ playerId, onClose }: { playerId: string; o
     patch({ chips: (player.chips || 0) + moneyToUnits(euros, unitValue) });
 
   return (
-    <div className="cr-sheet" role="dialog" aria-modal="true">
+    <div className="cr-sheet" role="dialog" aria-modal="true" style={{ viewTransitionName: 'player-card' }}>
       <div className="cr-head">
         <div className="cr-title">{t('sheet.title')}</div>
         <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>

@@ -18,6 +18,7 @@ import { isNative } from './lib/platform';
 import { warmChip3d } from './lib/chip3d';
 import { useVisualViewportHeight } from './lib/viewport';
 import { useWindowLayout } from './lib/windowLayout';
+import { installDragDismiss } from './lib/dragDismiss';
 import GuestView from './screens/GuestView';
 import { SupportSlot } from './components/Support';
 
@@ -124,6 +125,7 @@ function AppShell() {
   stateRef.current = state;
   useVisualViewportHeight();
   useWindowLayout();
+  useEffect(() => installDragDismiss(), []);
 
   /* A scanned code no longer means "take over the table". One person is running the
      game and everybody else is a player, so the code asks which one this phone is —

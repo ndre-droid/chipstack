@@ -1,5 +1,5 @@
-import { memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { morph, morphBack } from '../lib/morph';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store';
 import { IconPlay, IconPause, IconReset, IconChevron, IconDice, IconExpand } from '../components/Icons';
@@ -88,13 +88,31 @@ export default function TableScreen() {
   const [focus, setFocus] = useState(false);
   /* The time in the strip grows into the table clock: same element name on both
      sides of a view transition, so the browser morphs one into the other. */
-  const morph = (fn: () => void) => {
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
-    doc.startViewTransition(() => flushSync(fn));
-  };
-  const openFocus = () => morph(() => setFocus(true));
-  const closeFocus = () => morph(() => setFocus(false));
+  const openFocus = () => morph(() => setFocus(true), document.querySelector('.screen.is-active .ts-time-btn'), 'clock-time');
+
+  /* Scrolled down the roster, the strip folds into a pill at the top — blinds,
+     time, play — like an island; tapping the pill brings the page back up. */
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const [island, setIsland] = useState(false);
+  useEffect(() => {
+    const strip = stripRef.current;
+    const scroller = strip?.closest('.screen') as HTMLElement | null;
+    if (!strip || !scroller) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const inColumn = !!strip.closest('.screen-support');
+        setIsland(!inColumn && scroller.scrollTop > 160);
+      });
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+    };
+  });
+  const closeFocus = () => morphBack(() => setFocus(false), () => document.querySelector('.screen.is-active .ts-time-btn'), 'clock-time');
   const [tools, setTools] = useState(false);
   /* Bumped by the big screen's counting button. The round belongs to the roster card
      (it owns the undo offer and the snapshots), so this asks it to open rather than
@@ -233,7 +251,14 @@ export default function TableScreen() {
           being a strip. See components/Support.tsx. */}
       {showSticky && (
         <Support name="table">
-        <div className="table-sticky">
+        <div
+          className={`table-sticky ${island ? 'is-island' : ''}`}
+          ref={stripRef}
+          onClick={(e) => {
+            if (!island || (e.target as HTMLElement).closest('button')) return;
+            (stripRef.current?.closest('.screen') as HTMLElement | null)?.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        >
           <div className="ts-main">
             <span className="ts-level">
               {clock.onBreak ? t('tv.break') : `${t('plan.level')} ${levelIdx + 1}`}
@@ -259,7 +284,6 @@ export default function TableScreen() {
           <button
             className={`ts-time ts-time-btn ${running && seconds <= 30 ? 'urgent' : ''}`}
             onClick={openFocus}
-            style={{ viewTransitionName: focus ? 'none' : 'clock-time' }}
             aria-label={t('table.focusMode')}
           >
             {fmt(seconds)}

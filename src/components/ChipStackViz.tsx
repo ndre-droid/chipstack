@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import RollingNumber from './RollingNumber';
 import type { Denomination } from '../types';
 import { useT } from '../lib/i18n';
 import { useStore } from '../store';
@@ -130,7 +131,7 @@ function ChipStackViz({
               <div className="plaque-stack">
                 <Chip value={d.value} color={d.color} accent={d.accent} size={chipSize} shape="plaque" />
               </div>
-              <div className="cap" style={{ fontSize: capSize }}>×{n}</div>
+              <div className="cap" style={{ fontSize: capSize }}>×<RollingNumber value={n} /></div>
             <div className="cap-value">{t('viz.valueOf', { v: d.value })}</div>
             </div>
           );
@@ -148,7 +149,7 @@ function ChipStackViz({
               total={n}
               visit={visit}
             />
-            <div className="cap" style={{ fontSize: capSize }}>×{n}</div>
+            <div className="cap" style={{ fontSize: capSize }}>×<RollingNumber value={n} /></div>
             <div className="cap-value">{t('viz.valueOf', { v: d.value })}</div>
           </div>
         );
