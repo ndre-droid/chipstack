@@ -344,6 +344,12 @@
   --chip-count-size: var(--num-sm);
   --chip-value-size: var(--text-caption);
 
+  /* emoji (avatars, markers): sized to their box, not to the type scale */
+  --emoji-sm: 20px;
+  --emoji-md: 24px;
+  --emoji-lg: 28px;
+  --emoji-xl: 32px;
+
   /* focus */
   --focus-ring: 0 0 0 3px var(--color-focus);
 }

@@ -75,6 +75,8 @@
   font-weight: 600;
   transition: transform var(--motion-fast) var(--motion-ease), background var(--motion-fast), border-color var(--motion-fast);
 }
+.btn svg, .icon-btn svg, .link-btn svg { flex-shrink: 0; }
+.btn { line-height: 1.25; text-wrap: balance; text-align: center; }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.45; pointer-events: none; }
 .btn-primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
