@@ -48,7 +48,7 @@
   color: var(--color-text-muted);
   margin-bottom: var(--sp-1);
 }
-.hero-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-3); }
+.hero-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-1) var(--sp-3); min-width: 0; }
 .result-hero .big-num,
 .support-plan .big-num {
   font-family: var(--hero-num-font);
@@ -363,12 +363,14 @@
 }
 .race-warn { color: var(--color-danger); font-size: var(--text-caption); margin-top: var(--sp-1); }
 
-/* ---- the answer, pinned in the side column (Fold open) ---- */
-.support-plan .hero-head { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+/* ---- the answer, pinned in the side column (Fold open) ----
+   The column is 208–300 px wide and the styles' display faces differ a lot in
+   width (Barlow Condensed vs Playfair vs Orbitron), so the figures are sized to
+   the column itself (container units) and the depth always sits under the count. */
+.support-card { container-type: inline-size; }
+.support-plan .hero-head { flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
 .support-plan .hero-depth { text-align: left; }
-.support-plan .big-num { font-size: var(--size-64); }
+.support-plan .big-num { font-size: clamp(40px, 30cqi, 88px); }
+.support-plan .hero-depth .n { font-size: clamp(28px, 18cqi, 56px); }
 .support-plan .hero-sub { margin-top: var(--sp-2); line-height: 1.5; }
 .support-plan .stack-viz { margin-bottom: 0; }
-:root[data-side='wide'] .support-plan .hero-head { flex-direction: row; align-items: flex-end; gap: var(--sp-3); }
-:root[data-side='wide'] .support-plan .hero-depth { text-align: right; white-space: nowrap; }
-:root[data-side='wide'] .support-plan .big-num { font-size: var(--size-88); }

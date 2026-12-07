@@ -51,12 +51,15 @@
 /* cards sit inside a brass rail, like the padded edge of the table */
 :root[data-skin='casino'] .card,
 :root[data-skin='casino'] .result-hero,
-:root[data-skin='casino'] .denom-row {
+:root[data-skin='casino'] .denom-row,
+:root[data-skin='casino'] .support-card:not(.support-feas) {
   border-color: var(--color-accent-line);
   box-shadow: inset 0 0 0 3px var(--color-surface), inset 0 0 0 4px color-mix(in srgb, var(--brass-400) 22%, transparent), var(--shadow-raised);
 }
 
 /* headings in small caps, like a card room's signage */
+:root[data-skin='casino'] .support-card .card { box-shadow: none; }
+
 :root[data-skin='casino'] .section-label {
   font-variant: small-caps;
   letter-spacing: 0.04em;

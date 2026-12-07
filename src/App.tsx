@@ -334,6 +334,35 @@ function AppShell() {
 
   /* This phone belongs to somebody who is just playing: their own read-only view of
      the table, and the one thing they can do — put their name in. */
+  /* The active-tab pill is one element that glides to the active icon — along the
+     bottom bar on a phone, down the rail on an unfolded Fold. Measured, so it
+     follows whatever the layout puts where. */
+  const navRef = useRef<HTMLElement | null>(null);
+  const indicatorRef = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const nav = navRef.current;
+      const ind = indicatorRef.current;
+      if (!nav || !ind) return;
+      const tab = view === 'settings' ? lastTab.current : view;
+      const idx = TABS.findIndex((x) => x.id === tab);
+      const icon = nav.querySelectorAll('.nav-item')[idx]?.querySelector('svg');
+      if (!icon) return;
+      const n = nav.getBoundingClientRect();
+      const r = icon.getBoundingClientRect();
+      ind.style.setProperty('--ix', `${r.left + r.width / 2 - n.left - nav.clientLeft}px`);
+      ind.style.setProperty('--iy', `${r.top + r.height / 2 - n.top - nav.clientTop}px`);
+    };
+    place();
+    window.addEventListener('resize', place);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
+    if (ro && navRef.current) ro.observe(navRef.current);
+    return () => {
+      window.removeEventListener('resize', place);
+      ro?.disconnect();
+    };
+  }, [view]);
+
   if (liveSessionRole === 'guest' && liveSessionCode && !asTv) {
     return (
       <GuestView
@@ -439,16 +468,12 @@ function AppShell() {
           column with a job at each end instead of four items and a long empty
           strip — and the header's copies are hidden instead. Two elements, never
           two visible at once; see design/shell.css. */}
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" ref={navRef}>
         <span className="rail-logo" aria-hidden>
           <LogoMark />
         </span>
         <span className="rail-fill" aria-hidden />
-        <span
-          className={`nav-indicator ${view === 'settings' ? 'is-off' : ''}`}
-          style={{ ['--i' as string]: Math.max(0, TABS.findIndex((x) => x.id === (view === 'settings' ? lastTab.current : view))), ['--n' as string]: TABS.length }}
-          aria-hidden
-        />
+        <span className={`nav-indicator ${view === 'settings' ? 'is-off' : ''}`} ref={indicatorRef} aria-hidden />
         {TABS.map((tab) => {
           const Icon = tab.icon;
           return (

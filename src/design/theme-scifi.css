@@ -111,7 +111,7 @@
   background: var(--color-accent);
   box-shadow: 0 0 8px var(--color-accent);
 }
-:root[data-skin='scifi'][data-layout='wide'] .nav-item.active::after { bottom: auto; left: 0; top: 50%; width: 2px; height: 28px; transform: translateY(-50%); }
+:root[data-skin='scifi'][data-layout='wide'] .nav-item.active::after { bottom: auto; left: 2px; top: 50%; width: 2px; height: 28px; transform: translateY(-50%); }
 
 /* slider: thin glowing track */
 :root[data-skin='scifi'] .range::-webkit-slider-runnable-track { box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 30%, transparent); }

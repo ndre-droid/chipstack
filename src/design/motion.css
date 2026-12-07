@@ -158,53 +158,55 @@
 }
 .lvl-island-hint { margin-top: var(--sp-2); font-size: var(--text-caption); color: var(--color-text-subtle); }
 
-/* ---------- Bottom bar: the active pill slides between tabs ---------- */
-.nav-indicator { display: none; }
-:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-indicator {
-  display: block;
+/* ---------- Nav: one pill glides to the active icon (bar and rail) ---------- */
+.nav-indicator {
   position: absolute;
-  top: 50%;
-  left: var(--sp-1);
-  width: calc((100% - 2 * var(--sp-1)) / var(--n, 5));
-  height: 32px;
-  margin-top: -26px;
-  pointer-events: none;
-  transform: translateX(calc(var(--i, 0) * 100%));
-  transition: transform var(--motion-slow) var(--motion-ease-bounce), opacity var(--motion-base);
-}
-:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-indicator::before {
-  content: '';
-  position: absolute;
-  left: 50%;
+  left: 0;
+  top: 0;
   width: 56px;
   height: 32px;
-  margin-left: -28px;
   border-radius: var(--radius-pill);
   background: var(--nav-pill-bg);
+  pointer-events: none;
+  transform: translate(calc(var(--ix, -100px) - 50%), calc(var(--iy, -100px) - 50%));
+  transition: transform var(--motion-slow) var(--motion-ease-bounce), opacity var(--motion-base);
 }
-:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-indicator.is-off { opacity: 0; }
-:root:not([data-layout='wide']):not([data-skin='scifi']) .nav-item.active svg { background: none; }
+.nav-indicator.is-off { opacity: 0; }
+:root[data-skin='scifi'] .nav-indicator { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .lvl-island, .lvl-island.is-closing, .lvl-island-body, .lvl-island-new, .lvl-island-fly > span { animation-duration: 1ms; }
   .cf-time.urgent { animation: none; }
 }
 
-/* ---------- Rolling figures (odometer) ---------- */
-.roll { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
-.roll-col { display: inline-block; height: 1em; line-height: 1; overflow: hidden; position: relative; vertical-align: baseline; }
+/* ---------- Rolling figures (odometer) ----------
+   Each digit sits in a slot taller than 1em: display faces like Playfair draw
+   figures that reach past the em box, and a 1em slot let the neighbouring digit
+   peek in. The extra height is taken back with negative margins, so the line
+   box does not grow. */
+.roll { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums lining-nums; --roll-h: 1.3em; }
+.roll-col {
+  display: inline-block;
+  position: relative;
+  height: var(--roll-h);
+  margin-block: calc((1em - var(--roll-h)) / 2);
+  line-height: var(--roll-h);
+  overflow: hidden;
+  vertical-align: middle;
+}
 .roll-col::before { content: '0'; visibility: hidden; } /* reserves one digit's width */
 .roll-strip {
   position: absolute;
   left: 0;
+  right: 0;
   top: 0;
   display: flex;
   flex-direction: column;
-  transform: translateY(calc(var(--d, 0) * -1em));
+  transform: translateY(calc(var(--d, 0) * -1 * var(--roll-h)));
   transition: transform var(--motion-slow) var(--motion-ease-bounce);
 }
-.roll-strip > span { height: 1em; line-height: 1; text-align: center; }
-.roll-sep { display: inline-block; line-height: 1; }
+.roll-strip > span { height: var(--roll-h); line-height: var(--roll-h); text-align: center; }
+.roll-sep { display: inline-block; }
 
 /* ---------- Clock strip -> island while scrolling (Fold closed) ---------- */
 .table-sticky {

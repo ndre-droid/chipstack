@@ -116,14 +116,13 @@
 }
 .nav-item:active svg { transform: scale(0.9); }
 .nav-item.active { color: var(--nav-fg-active); }
-.nav-item.active svg { background: var(--nav-pill-bg); }
 .rail-logo, .rail-fill, .rail-gear { display: none; }
 
 /* ---- Fold open: rail + page column ---- */
 :root[data-layout='wide'] .app {
   max-width: 960px;
   display: grid;
-  grid-template-columns: calc(var(--rail-width) + env(safe-area-inset-left, 0px)) minmax(0, 1fr);
+  grid-template-columns: calc(var(--rail-width) + var(--sp-3) + env(safe-area-inset-left, 0px)) minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas:
     'banner banner'
@@ -139,34 +138,41 @@
 :root[data-layout='wide'] .screen > div { max-width: 760px; margin-inline: auto; }
 :root[data-layout='wide'] .screen > div .table-sticky { margin-inline: calc(var(--sp-6) * -1); }
 
+/* The rail: the phone's floating bar stood on its end — same pill shape,
+   blur, border and gliding indicator, inset from the screen edge. */
 :root[data-layout='wide'] .bottom-nav {
   grid-area: rail;
-  position: static;
+  position: relative;
   transform: none;
+  left: auto;
+  bottom: auto;
   width: auto;
   max-width: none;
   height: auto;
+  align-self: stretch;
+  margin: var(--sp-3) 0 calc(var(--sp-3) + var(--safe-bottom)) calc(var(--sp-3) + env(safe-area-inset-left, 0px));
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-2) calc(var(--sp-3) + var(--safe-bottom)) calc(var(--sp-2) + env(safe-area-inset-left, 0px));
-  border: none;
-  border-right: 1px solid var(--color-border);
-  border-radius: 0;
-  box-shadow: none;
-  background: var(--color-surface);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-1);
+  border: 1px solid var(--nav-border);
+  border-radius: 32px;
+  background: var(--nav-bg);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow: var(--nav-shadow);
 }
 :root[data-layout='wide'] .nav-item {
   flex: 0 0 auto;
   height: auto;
-  min-height: 72px;
-  font-size: var(--text-caption);
+  min-height: 68px;
+  gap: var(--sp-1);
+  font-size: var(--size-12);
 }
-:root[data-layout='wide'] .rail-logo { display: grid; place-items: center; padding: var(--sp-1) 0 var(--sp-3); }
-:root[data-layout='wide'] .rail-logo .logo-mark { width: 32px; height: 32px; }
+:root[data-layout='wide'] .nav-item svg { padding: 4px 16px; }
+:root[data-layout='wide'] .rail-logo { display: grid; place-items: center; padding: var(--sp-1) 0 var(--sp-2); }
+:root[data-layout='wide'] .rail-logo .logo-mark { width: 36px; height: 36px; border-radius: var(--rad-12); }
 :root[data-layout='wide'] .rail-fill { display: block; flex: 1 1 auto; }
 :root[data-layout='wide'] .rail-gear {
   display: grid;
@@ -174,12 +180,12 @@
   width: var(--touch-min);
   height: var(--touch-min);
   margin: var(--sp-1) auto 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-  transition: color var(--motion-fast), background var(--motion-fast);
+  transition: color var(--motion-fast), background var(--motion-fast), transform var(--motion-base) var(--motion-ease-bounce);
 }
 :root[data-layout='wide'] .rail-gear:hover { color: var(--color-text); background: var(--color-surface-raised); }
-:root[data-layout='wide'] .rail-gear.on { color: var(--color-accent); background: var(--color-accent-soft); }
+:root[data-layout='wide'] .rail-gear.on { color: var(--color-accent); background: var(--color-accent-soft); transform: rotate(45deg); }
 :root[data-layout='wide'] .app-header .logo-mark,
 :root[data-layout='wide'] .app-header .header-gear { display: none; }
 :root[data-layout='wide'] .snackbar { bottom: calc(var(--sp-6) + var(--safe-bottom)); }
