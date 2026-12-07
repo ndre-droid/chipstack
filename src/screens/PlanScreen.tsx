@@ -613,7 +613,7 @@ export default function PlanScreen() {
                 </div>
                 <button
                   className="icon-btn danger"
-                  style={{ width: 32, height: 32 }}
+                  aria-label={t('plan.removeLevel', { n: i + 1 })}
                   onClick={(e) => {
                     e.stopPropagation();
                     dispatch({ type: 'REMOVE_BLIND', id: b.id });
@@ -916,17 +916,36 @@ function ChipMixSlider({ value, onChange }: { value: number; onChange: (v: numbe
         <span>{t('plan.chipMix')}</span>
         <span className="badge-soft">{t('plan.pctSmall', { n: Math.round(shown * 100) })}</span>
       </div>
-      <input
-        type="range"
-        className="range"
-        min={0}
-        max={1}
-        step={0.05}
-        value={shown}
-        style={{ ['--pct' as string]: `${shown * 100}%` }}
-        onChange={(e) => move(+e.target.value)}
-        aria-label={t('plan.smallEmphasis')}
-      />
+      <div className="slider-row">
+        <button
+          className="slider-step"
+          onClick={() => move(Math.max(0, Math.round((shown - 0.05) * 20) / 20))}
+          disabled={shown <= 0}
+          aria-label={t('plan.fewerBigger')}
+        >
+          −
+        </button>
+        <input
+          type="range"
+          className="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={shown}
+          style={{ ['--pct' as string]: `${shown * 100}%` }}
+          onChange={(e) => move(+e.target.value)}
+          aria-label={t('plan.smallEmphasis')}
+          aria-valuetext={t('plan.pctSmall', { n: Math.round(shown * 100) })}
+        />
+        <button
+          className="slider-step"
+          onClick={() => move(Math.min(1, Math.round((shown + 0.05) * 20) / 20))}
+          disabled={shown >= 1}
+          aria-label={t('plan.moreSmall')}
+        >
+          +
+        </button>
+      </div>
       <div className="slider-ends">
         <span>{t('plan.fewerBigger')}</span>
         <span>{t('plan.moreSmall')}</span>

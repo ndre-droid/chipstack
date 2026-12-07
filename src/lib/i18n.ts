@@ -1002,6 +1002,13 @@ const dict: Record<Lang, Record<string, string>> = {
     'settings.bgVideoWrongType': 'That file isn\'t a video.',
     'settings.bgVideoErr': 'That video couldn\'t be read.',
 
+    'viz.valueOf': 'value {v}',
+    'settings.appearanceSystem': 'System',
+    'settings.appearanceLight': 'Light',
+    'settings.appearanceDark': 'Dark',
+
+    'plan.removeLevel': 'Remove level {n}',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -1994,6 +2001,13 @@ const dict: Record<Lang, Record<string, string>> = {
     'settings.bgVideoTooBig': 'Das Video ist über {mb} MB groß. Nimm ein kürzeres.',
     'settings.bgVideoWrongType': 'Diese Datei ist kein Video.',
     'settings.bgVideoErr': 'Das Video konnte nicht gelesen werden.',
+
+    'viz.valueOf': 'Wert {v}',
+    'settings.appearanceSystem': 'System',
+    'settings.appearanceLight': 'Hell',
+    'settings.appearanceDark': 'Dunkel',
+
+    'plan.removeLevel': 'Level {n} entfernen',
 
   },
 };

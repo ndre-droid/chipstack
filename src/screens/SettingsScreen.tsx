@@ -25,9 +25,9 @@ const UNIT_PRESETS = [
 
 
 const APPEARANCES: { id: Appearance; name: string }[] = [
-  { id: 'system', name: 'System' },
-  { id: 'light', name: 'Light' },
-  { id: 'dark', name: 'Dark' },
+  { id: 'dark', name: 'settings.appearanceDark' },
+  { id: 'light', name: 'settings.appearanceLight' },
+  { id: 'system', name: 'settings.appearanceSystem' },
 ];
 
 
@@ -91,7 +91,7 @@ export default function SettingsScreen() {
                           aria-pressed={settings.appearance === a.id}
                           onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { appearance: a.id } })}
                         >
-                          {a.name}
+                          {t(a.name)}
                         </button>
                       ))}
                     </div>

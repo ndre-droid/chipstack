@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { IconEdit, IconReset } from './Icons';
 import { useStore } from '../store';
 import { handoutAmountOf, handoutLevelOf } from '../lib/startingStack';
 import MoneyInput from './MoneyInput';
@@ -90,7 +91,7 @@ export default function StackTuner({ levelIdx }: Props) {
           onClick={() => setCustom((v) => !v)}
           aria-label={t('table.handoutAmount')}
         >
-          ✎ {t('table.handoutCustom')}
+          <IconEdit size={16} /> {t('table.handoutCustom')}
         </button>
       </div>
       {custom && (
@@ -129,7 +130,7 @@ export default function StackTuner({ levelIdx }: Props) {
 
       {tuned && (
         <button className="btn btn-ghost btn-block btn-sm mt8" onClick={reset}>
-          ↺ {t('table.handoutBack')}
+          <IconReset size={16} /> {t('table.handoutBack')}
         </button>
       )}
     </div>

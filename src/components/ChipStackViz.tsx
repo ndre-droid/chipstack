@@ -131,6 +131,7 @@ function ChipStackViz({
                 <Chip value={d.value} color={d.color} accent={d.accent} size={chipSize} shape="plaque" />
               </div>
               <div className="cap" style={{ fontSize: capSize }}>×{n}</div>
+            <div className="cap-value">{t('viz.valueOf', { v: d.value })}</div>
             </div>
           );
         }
@@ -148,6 +149,7 @@ function ChipStackViz({
               visit={visit}
             />
             <div className="cap" style={{ fontSize: capSize }}>×{n}</div>
+            <div className="cap-value">{t('viz.valueOf', { v: d.value })}</div>
           </div>
         );
       })}

@@ -18,6 +18,7 @@ import {
   type OptResult,
 } from '../lib/chipOptimizer';
 import ChipStackViz from '../components/ChipStackViz';
+import { IconAlert, IconLock, IconPlus } from '../components/Icons';
 import type { Denomination } from '../types';
 import './optimizer.css';
 
@@ -276,8 +277,8 @@ export default function OptimizerScreen() {
         {/* ================= LEFT / TOP: the answer ================= */}
         <div className="opt-col-main">
           {result?.warnings.map((w) => (
-            <div key={w} className="opt-note opt-o1">
-              ⚠ {w}
+            <div key={w} className="opt-note opt-warn opt-o1">
+              <IconAlert size={18} /> {w}
             </div>
           ))}
 
@@ -361,7 +362,7 @@ export default function OptimizerScreen() {
               <div className="opt-o4">
                 <div className="section-label">
                   Austeilen · Option #{pickIdx + 1}
-                  <span className="hint">📌 = fixieren</span>
+                  <span className="hint">Schloss = fixieren</span>
                 </div>
                 <div className="card">
                   <table className="opt-table opt-table-tight opt-deal">
@@ -393,7 +394,7 @@ export default function OptimizerScreen() {
                                 aria-pressed={locked}
                                 aria-label={locked ? `${l.value} lösen` : `${l.count}× ${l.value} fixieren`}
                               >
-                                📌
+                                <IconLock size={18} />
                               </button>
                             </td>
                           </tr>
@@ -499,7 +500,7 @@ export default function OptimizerScreen() {
                 ))}
                 {naming === null ? (
                   <button className="opt-saved-add" onClick={() => setNaming('')}>
-                    ＋ Aktuelles speichern
+                    <IconPlus size={16} /> Aktuelles speichern
                   </button>
                 ) : (
                   <form
@@ -731,13 +732,13 @@ function Slider(props: {
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
   return (
     <div className="opt-slider">
-      <div className="flex-between">
+      <div className="opt-slider-head">
         <span className="opt-field-label">{label}</span>
-        <span className="badge-soft">{display ?? value}</span>
+        <span className="opt-slider-value" aria-live="polite">{display ?? value}</span>
       </div>
-      <div className="opt-slider-row">
+      <div className={stepper ? 'slider-row' : undefined}>
         {stepper && (
-          <button className="opt-step" onClick={() => onChange(clamp(value - step))} disabled={value <= min} aria-label={`${label} weniger`}>
+          <button className="slider-step" onClick={() => onChange(clamp(value - step))} disabled={value <= min} aria-label={`${label} weniger`}>
             −
           </button>
         )}
@@ -751,9 +752,10 @@ function Slider(props: {
           style={{ ['--pct' as string]: `${pct}%` }}
           onChange={(e) => onChange(+e.target.value)}
           aria-label={label}
+          aria-valuetext={display ?? String(value)}
         />
         {stepper && (
-          <button className="opt-step" onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={`${label} mehr`}>
+          <button className="slider-step" onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={`${label} mehr`}>
             +
           </button>
         )}

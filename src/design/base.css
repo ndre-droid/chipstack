@@ -1,0 +1,73 @@
+/* ============================================================
+   Base — reset, type, focus, utilities. Tokens only (see tokens.css).
+   ============================================================ */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+}
+button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+input, textarea, select { font: inherit; color: inherit; }
+a { color: inherit; }
+h1, h2, h3, h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  line-height: 1.15;
+}
+
+/* One focus ring for everything. `:where` = zero specificity, so a control
+   that draws a better indicator of its own still wins. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--rad-8);
+}
+
+/* Motion: tokens already go to 0 ms under reduced motion; this catches
+   keyframe animations that are not token-timed. The 3D chip drop keeps its
+   own reduced-motion handling (see ChipStackViz). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* numbers always line up */
+.num, .mono {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* layout helpers that the markup relies on */
+.row { display: flex; align-items: center; gap: var(--sp-3); }
+.flex-between { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.spacer, .grow { flex: 1; }
+.divider { height: 1px; background: var(--color-border); margin: var(--sp-4) 0; }
+.mt8 { margin-top: var(--sp-2); }
+.mt12 { margin-top: var(--sp-3); }
+.mt16 { margin-top: var(--sp-4); }
+.faint { color: var(--color-text-subtle); }
+.muted { color: var(--color-text-muted); }
+.empty { color: var(--color-text-subtle); font-size: var(--text-label); text-align: center; padding: var(--sp-1) 0; }
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type='number'] { -moz-appearance: textfield; }
+
+/* Folding / unfolding: a cross-fade of the whole screen (lib/windowLayout.ts) */
+::view-transition-old(root) { animation: vt-out var(--motion-base) var(--motion-ease-exit) both; }
+::view-transition-new(root) { animation: vt-in var(--motion-slow) var(--motion-ease) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

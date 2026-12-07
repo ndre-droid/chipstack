@@ -38,480 +38,7 @@
 .tv[data-tv-accent='crimson'] { --acc-bright: #ff6b6b; --acc-deep: #c4342f; }
 .tv[data-tv-accent='coral'] { --acc-bright: #ff7a4d; --acc-deep: #d1381c; }
 
-/* ---- Reset ---- */
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body, #root { height: 100%; margin: 0; }
-/* While the big screen is up, the PAGE is painted in its ground, not the phone
-   app's. `.tv` is fixed at 100% of the viewport, but a TV browser's viewport and
-   what you can actually see are not always the same rectangle (a collapsing
-   toolbar, a rounding error on a panel that scales 4K to 1080p), and whatever
-   showed through was the app background — near-white in the light skins, which is
-   the pale strip across the top of the TV. Now any such sliver is invisible. */
 html[data-tv-full], html[data-tv-full] body { background: #06060a; overflow: hidden; }
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 15px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  overscroll-behavior-y: none;
-}
-button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
-input, textarea, select { font: inherit; }
-h1, h2, h3, h4 { margin: 0; font-weight: 650; letter-spacing: -0.02em; font-family: var(--font-display); }
-a { color: inherit; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-}
-
-/* numbers everywhere line up */
-.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-
-/* ============================================================
-   App shell
-   ============================================================ */
-.app {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  max-width: 520px;
-  margin: 0 auto;
-  position: relative;
-  background: var(--app-bg);
-}
-
-.app-header {
-  height: calc(var(--header-h) + var(--safe-t));
-  padding: var(--safe-t) 16px 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border-bottom: 1px solid var(--line-soft);
-}
-/* ---- Keyboard focus, everywhere ----
-   Six controls out of three hundred and fifty had a focus ring, which meant a
-   keyboard — a Fold with its cover closed and a Bluetooth keyboard, a switch
-   device, anyone who simply tabs — moved through this app invisibly.
-
-   `:where()` so the whole thing has ZERO specificity: every hand-written focus
-   rule in this stylesheet still wins over it, and so does every `:focus` that
-   replaces the ring with something better (the inputs light their border). This
-   is the floor, not a decision about any particular control.
-
-   `:focus-visible`, not `:focus`: a ring on a mouse click is noise, and it was
-   the reason rings got switched off one at a time in the first place. */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
-.app-header .logo-mark { width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; }
-.app-header .wordmark { font-size: 16px; font-weight: 680; letter-spacing: -0.03em; font-family: var(--font-display); }
-.app-header .wordmark b { color: var(--acc); font-weight: 680; }
-.app-header .header-sub {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--text-dim);
-  letter-spacing: 0.02em;
-}
-.header-gear {
-  width: 36px; height: 36px; margin-right: -6px;
-  display: grid; place-items: center;
-  color: var(--text-dim); border-radius: 10px;
-  transition: color .15s, background .15s;
-}
-.header-gear:hover, .header-gear.on { color: var(--text); background: var(--surface-2); }
-.header-gear.on { color: var(--acc); }
-
-.screen {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: var(--screen-pt) 16px calc(var(--nav-h) + var(--safe-b) + 28px);
-  -webkit-overflow-scrolling: touch;
-}
-
-/* ---- Bottom nav (4 items) ---- */
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 520px;
-  height: calc(var(--nav-h) + var(--safe-b));
-  padding-bottom: var(--safe-b);
-  display: flex;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border-top: 1px solid var(--line);
-  z-index: 30;
-}
-.nav-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--text-faint);
-  font-size: 10.5px;
-  font-weight: 550;
-  letter-spacing: 0.01em;
-  transition: color 0.16s;
-}
-.nav-item svg { width: 22px; height: 22px; stroke-width: 1.9; }
-/* The rail's own two pieces — the mark at its head and the gear at its foot. They
-   are in the markup at every width and simply absent on a phone, where the header
-   carries both (see the wide block at the end of this file). */
-.rail-logo, .rail-fill, .rail-gear { display: none; }
-
-.nav-item.active { color: var(--acc); }
-.nav-item.active svg { stroke-width: 2.1; }
-
-/* ============================================================
-   Primitives
-   ============================================================ */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  padding: 16px;
-  margin-bottom: 12px;
-}
-.card.flush { padding: 0; overflow: hidden; }
-
-.section-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  margin: 20px 4px 9px;
-  font-family: var(--font-display);
-}
-.section-label svg { color: var(--acc); }
-.section-label .hint {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-weight: 400;
-  font-size: 11px;
-  letter-spacing: 0;
-  color: var(--text-faint);
-}
-
-.row { display: flex; align-items: center; gap: 12px; }
-.flex-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.spacer, .grow { flex: 1; }
-.divider { height: 1px; background: var(--line-soft); margin: 14px 0; }
-.mt8 { margin-top: 8px; } .mt12 { margin-top: 12px; } .mt16 { margin-top: 16px; }
-
-.faint { color: var(--text-faint); }
-.muted { color: var(--text-dim); }
-.empty { color: var(--text-faint); font-size: 13px; text-align: center; padding: 4px 0; }
-
-.badge-soft {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--acc);
-  background: var(--acc-wash);
-  border: 1px solid var(--acc-line);
-  padding: 2px 8px;
-  border-radius: 999px;
-  letter-spacing: 0;
-}
-
-/* ---- Buttons ---- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  padding: 11px 16px;
-  border-radius: var(--r-sm);
-  transition: transform .12s, background .15s, border-color .15s, opacity .15s;
-  border: 1px solid transparent;
-}
-.btn:active { transform: scale(0.98); }
-.btn:disabled { opacity: 0.45; pointer-events: none; }
-.btn-primary { background: var(--acc); color: var(--on-acc); }
-.btn-primary:hover { background: color-mix(in srgb, var(--acc) 88%, var(--text)); }
-.btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--line); }
-.btn-ghost:hover { background: var(--surface-3); }
-.btn-sm { padding: 8px 12px; font-size: 13px; }
-.btn-block { width: 100%; }
-
-.link-btn { color: var(--acc); font-weight: 600; font-size: 13px; }
-.link-btn:hover { text-decoration: underline; }
-
-.icon-btn {
-  width: 36px; height: 36px; flex-shrink: 0;
-  display: grid; place-items: center;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--text-dim);
-  transition: background .15s, color .15s, border-color .15s;
-}
-.icon-btn:hover { background: var(--surface-3); color: var(--text); }
-.icon-btn.danger { color: var(--bad); background: transparent; border-color: transparent; }
-.icon-btn.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
-
-/* ---- Stepper ---- */
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 2px;
-}
-.stepper button {
-  width: 34px; height: 32px;
-  display: grid; place-items: center;
-  color: var(--text-dim);
-  font-size: 20px; font-weight: 400; line-height: 1;
-  border-radius: 8px;
-  transition: background .12s, color .12s;
-}
-.stepper button:hover { background: var(--surface-3); color: var(--text); }
-.stepper .val {
-  min-width: 34px; text-align: center;
-  font-family: var(--mono); font-weight: 600; font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.stepper.sm button { width: 30px; height: 28px; font-size: 17px; }
-.stepper.sm .val { min-width: 26px; font-size: 14px; }
-
-.min-stepper {
-  display: inline-flex; align-items: center; gap: 1px;
-  background: var(--surface-2); border: 1px solid var(--line);
-  border-radius: 8px; padding: 1px;
-}
-.min-stepper button { width: 26px; height: 24px; color: var(--text-dim); font-size: 15px; border-radius: 6px; }
-.min-stepper button:hover { background: var(--surface-3); color: var(--text); }
-.min-stepper span { min-width: 22px; text-align: center; font-family: var(--mono); font-weight: 600; font-size: 13px; }
-
-/* ---- Toggle switch ---- */
-.toggle {
-  width: 44px; height: 26px; border-radius: 999px;
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  position: relative; cursor: pointer; flex-shrink: 0;
-  padding: 0; appearance: none; -webkit-appearance: none;
-  transition: background .18s, border-color .18s;
-}
-/* it is a real <button> now, so it can be tabbed to — make that visible */
-.toggle:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.toggle::after {
-  content: ''; position: absolute; top: 2px; left: 2px;
-  width: 20px; height: 20px; border-radius: 50%;
-  background: var(--text-faint);
-  transition: transform .18s, background .18s;
-}
-.toggle.on { background: var(--acc); border-color: var(--acc); }
-.toggle.on::after { transform: translateX(18px); background: var(--on-acc); }
-
-/* ---- Fields / inputs ---- */
-.field { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.field > label { font-size: 12px; font-weight: 600; color: var(--text-dim); }
-.field-inline { display: flex; flex-direction: column; gap: 4px; }
-.field-inline > label { font-size: 10.5px; font-weight: 600; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.04em; }
-
-.input {
-  width: 100%;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 11px 13px;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-  transition: border-color .15s, background .15s;
-}
-.input:focus { outline: none; border-color: var(--acc); background: var(--surface); }
-.input::placeholder { color: var(--text-faint); }
-
-.input-affix { display: flex; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); transition: border-color .15s; }
-.input-affix:focus-within { border-color: var(--acc); background: var(--surface); }
-.input-affix .affix { padding: 0 4px 0 13px; color: var(--text-dim); font-family: var(--mono); font-size: 15px; }
-.input-affix .input { background: none; border: none; padding-left: 4px; }
-.input-affix .input:focus { background: none; }
-
-.mini-input {
-  width: 100%;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 9px 8px;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 15px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  transition: border-color .15s, background .15s;
-}
-.mini-input:focus { outline: none; border-color: var(--acc); background: var(--surface); }
-
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-input[type='number'] { -moz-appearance: textfield; }
-
-/* ---- Segmented control ---- */
-.segmented {
-  display: flex;
-  gap: 3px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 3px;
-}
-.segmented button {
-  flex: 1;
-  padding: 8px 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-dim);
-  border-radius: 8px;
-  transition: background .15s, color .15s;
-}
-.segmented button:hover { color: var(--text); }
-.segmented button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
-:root[data-theme='dark'] .segmented button.active,
-:root:not([data-theme='light']) .segmented button.active { background: var(--surface-3); }
-
-/* ---- Range slider ---- */
-.slider-wrap { padding: 2px; }
-.range {
-  -webkit-appearance: none; appearance: none;
-  width: 100%; height: 6px; border-radius: 999px;
-  background: linear-gradient(90deg, var(--acc) var(--pct, 50%), var(--surface-3) var(--pct, 50%));
-  outline: none;
-}
-.range::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none;
-  width: 22px; height: 22px; border-radius: 50%;
-  background: var(--surface); border: 2px solid var(--acc);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.25); cursor: pointer;
-}
-.range::-moz-range-thumb {
-  width: 22px; height: 22px; border-radius: 50%;
-  background: var(--surface); border: 2px solid var(--acc); cursor: pointer;
-}
-.slider-ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--text-faint); }
-
-/* collapsible toggles */
-.mins-toggle {
-  width: 100%;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 4px 0;
-  font-size: 14px; font-weight: 600; color: var(--text);
-}
-.chevron { color: var(--text-faint); display: inline-flex; transition: transform .2s; }
-.chevron.rot90 { transform: rotate(90deg); }
-
-/* ============================================================
-   PLAN — top bar / presets
-   ============================================================ */
-.preset-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
-.preset-save {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12.5px; font-weight: 600;
-  color: var(--acc);
-  background: var(--acc-wash);
-  border: 1px solid var(--acc-line);
-  padding: 7px 11px; border-radius: 999px;
-  transition: background .15s;
-}
-.preset-save:hover { background: color-mix(in srgb, var(--acc) 18%, transparent); }
-.preset-list { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; }
-.preset-list::-webkit-scrollbar { display: none; }
-.preset-chip {
-  display: inline-flex; align-items: center; flex-shrink: 0;
-  background: var(--surface-2); border: 1px solid var(--line);
-  border-radius: 999px; overflow: hidden;
-}
-.preset-chip button { padding: 6px 4px 6px 11px; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
-.preset-chip .preset-x { padding: 6px 9px 6px 3px; color: var(--text-faint); font-size: 15px; }
-.preset-chip .preset-x:hover { color: var(--bad); }
-
-/* ============================================================
-   PLAN — the result hero (the answer)
-   ============================================================ */
-.result-hero {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 18px 18px 16px;
-  margin-bottom: 12px;
-}
-.hero-eyebrow {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  margin-bottom: 10px;
-}
-.result-hero .big-num {
-  font-size: 40px; font-weight: 680; line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  font-family: var(--font-display);
-}
-.result-hero .big-num small { font-size: 16px; font-weight: 600; color: var(--text-dim); letter-spacing: -0.01em; }
-.hero-depth { text-align: right; }
-.hero-depth .n {
-  font-size: 26px; font-weight: 700; color: var(--acc);
-  letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
-}
-.hero-depth .n span { font-size: 14px; }
-.hero-depth .l {
-  font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em;
-  text-transform: uppercase; color: var(--text-faint);
-}
-.hero-sub { font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin-top: 5px; font-variant-numeric: tabular-nums; }
-/* The count and the depth, side by side on their baselines. Its own class rather
-   than the generic `.flex-between` because it has a second arrangement — stacked,
-   in the side column, where 208px will not hold both on one line. */
-.hero-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-
-/* value composition bar */
-.valbar { display: flex; height: 7px; gap: 2px; margin: 14px 0 4px; }
-.valbar > i { display: block; height: 100%; border-radius: 2px; min-width: 3px; }
-
-/* blind-check line */
-.blind-check {
-  display: flex; align-items: center; gap: 11px;
-  margin-top: 14px; padding-top: 14px;
-  border-top: 1px solid var(--line-soft);
-  font-size: 12.5px; line-height: 1.4;
-}
-.blind-check b { font-weight: 650; }
-.blind-check span { color: var(--text-dim); }
-.blind-check > svg:last-child { margin-left: auto; flex-shrink: 0; }
-.blind-check.ok > svg:last-child { color: var(--good); }
-.blind-check.bad > svg:last-child { color: var(--bad); }
-.blind-check.bad b { color: var(--bad); }
 
 /* ---- Chip stack viz (3D cylinders) ---- */
 /* The row leaves room above for a chip to fall through — the component sets it from
@@ -686,169 +213,6 @@ input[type='number'] { -moz-appearance: textfield; }
   68% { transform: translate3d(0, calc(var(--jolt, 1.5px) * -0.07), 0) scaleY(1); }
   100% { transform: translate3d(0, 0, 0) scaleY(1); }
 }
-.stack-col .cap { font-family: var(--mono); color: var(--text-dim); margin-top: 7px; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* ---- small-chip slider inside the hero ---- */
-.hero-slider { margin: 8px 0 2px; }
-.hero-slider-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
-.hero-slider-head > span:first-child { font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
-
-/* ---- collapsible section header ---- */
-.collapsible-head { width: 100%; background: none; text-align: left; cursor: pointer; }
-.collapsible-head:hover { color: var(--acc); }
-
-/* ---- feasibility banners ---- */
-.feas {
-  display: flex; align-items: center; gap: 9px;
-  font-size: 13px; font-weight: 500;
-  padding: 11px 14px; border-radius: var(--r-sm);
-  margin-bottom: 12px;
-}
-.feas svg { flex-shrink: 0; }
-.feas.ok { color: var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); border: 1px solid color-mix(in srgb, var(--good) 26%, transparent); }
-.feas.warn { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 26%, transparent); }
-
-.warn-list, .note-list { margin: -4px 0 12px; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
-.warn-list { color: var(--bad); }
-.note-list { color: var(--text-dim); }
-.warn-list li, .note-list li { margin-bottom: 3px; }
-
-/* ============================================================
-   PLAN — session config list
-   ============================================================ */
-.setup-value { font-family: var(--mono); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
-.setup-value b { color: var(--acc); font-weight: 600; }
-
-/* blind ladder rows */
-.blind-row {
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px; border-radius: var(--r-sm);
-  border: 1px solid transparent;
-  transition: background .15s, border-color .15s;
-  cursor: pointer; margin-bottom: 4px;
-}
-.blind-row:hover { background: var(--surface-2); }
-.blind-row.start { background: var(--acc-wash); border-color: var(--acc-line); }
-.lvl-badge {
-  width: 30px; height: 30px; flex-shrink: 0;
-  display: grid; place-items: center;
-  border-radius: 9px; background: var(--surface-3);
-  font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--text-dim);
-}
-.blind-row.start .lvl-badge { background: var(--acc); color: var(--on-acc); }
-.blind-inputs { display: flex; align-items: center; gap: 6px; flex: 1; }
-.blind-inputs .mini-input { width: 62px; flex: none; }
-.blind-inputs .x { color: var(--text-faint); font-family: var(--mono); }
-
-/* chips-to-use quick toggles */
-.chip-toggle-row { display: flex; flex-wrap: wrap; gap: 7px; }
-.chip-toggle {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 11px 6px 7px; border-radius: 999px;
-  background: var(--surface-2); border: 1px solid var(--line);
-  font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--text);
-  transition: opacity .15s, background .15s;
-}
-.chip-toggle.off { opacity: 0.4; }
-.chip-toggle:hover { background: var(--surface-3); }
-
-/* per-chip limits */
-.limits-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.limit-row { display: flex; align-items: center; gap: 10px; }
-.limit-name { display: flex; flex-direction: column; min-width: 46px; }
-.limit-name b { font-family: var(--mono); font-size: 14px; font-weight: 700; }
-.limit-name small { font-size: 10.5px; color: var(--text-faint); }
-.limit-ctl { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.limit-ctl > label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); font-weight: 600; }
-
-/* ============================================================
-   PLAN — fine-tune editor
-   ============================================================ */
-.adjust-card { padding: 8px; }
-.adjust-row {
-  display: flex; align-items: center; gap: 10px;
-  padding: 7px 8px; border-radius: var(--r-sm);
-  transition: background .15s;
-}
-.adjust-row:hover { background: var(--surface-2); }
-.adjust-row.locked { background: var(--acc-wash); }
-.adjust-row.zero { opacity: 0.5; }
-.adjust-val { font-family: var(--mono); font-weight: 700; font-size: 15px; }
-.lock-btn {
-  width: 30px; height: 30px; flex-shrink: 0;
-  display: grid; place-items: center; border-radius: 8px;
-  color: var(--text-faint); background: var(--surface-2); border: 1px solid var(--line);
-  transition: color .15s, background .15s;
-}
-.lock-btn:hover { color: var(--text-dim); }
-.lock-btn.on { color: var(--on-acc); background: var(--acc); border-color: var(--acc); }
-.adjust-foot {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 8px 4px; margin-top: 4px;
-  border-top: 1px solid var(--line-soft); font-size: 13px;
-}
-.bal-ok { color: var(--good); font-weight: 600; }
-.bal-bad { color: var(--bad); font-weight: 600; font-family: var(--mono); font-size: 12.5px; }
-
-/* ============================================================
-   PLAN — breakdown table
-   ============================================================ */
-.dist-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.dist-table th {
-  text-align: right; font-family: var(--mono); font-size: 10px; font-weight: 500;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint);
-  padding: 0 0 10px; border-bottom: 1px solid var(--line);
-}
-.dist-table th:first-child { text-align: left; }
-.dist-table td { padding: 9px 0; border-bottom: 1px solid var(--line-soft); text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.dist-table td:first-child { text-align: left; }
-.denom-cell { display: flex; align-items: center; gap: 9px; }
-.denom-cell span { font-weight: 700; }
-.pill-count {
-  display: inline-block; min-width: 26px; text-align: center;
-  background: var(--surface-2); border: 1px solid var(--line);
-  border-radius: 7px; padding: 2px 7px; font-weight: 600;
-}
-.dist-table tfoot td { border-bottom: none; font-weight: 700; color: var(--text); padding-top: 12px; }
-.dist-table tfoot td:first-child { color: var(--text-dim); font-family: var(--font); font-weight: 600; }
-
-/* ============================================================
-   PLAN — later stages / colour-up
-   ============================================================ */
-.stage-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
-.stage-scroll::-webkit-scrollbar { display: none; }
-.stage-card {
-  flex: 0 0 auto; width: 150px;
-  background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--r); padding: 12px;
-}
-.stage-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
-.stage-head .lvl { font-size: 12px; font-weight: 600; color: var(--text-dim); }
-.stage-head .blinds { font-family: var(--mono); font-size: 12px; color: var(--acc); font-weight: 600; }
-.stage-rows { display: flex; flex-direction: column; gap: 6px; }
-.mini-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.mini-row span:first-of-type { font-family: var(--mono); font-weight: 600; }
-.mini-row .m-count { margin-left: auto; font-family: var(--mono); color: var(--text-dim); }
-.stage-total { font-weight: 700; padding-top: 8px; }
-.stage-total span:first-child { font-size: 12px; color: var(--text-dim); }
-
-.colorup-card { }
-.colorup-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
-.colorup-head .lvl { font-weight: 650; }
-.colorup-head .blinds { font-family: var(--mono); font-size: 12.5px; color: var(--text-dim); }
-.retire-row { display: flex; gap: 12px; padding: 10px 0; }
-.retire-row + .retire-row { border-top: 1px solid var(--line-soft); }
-.retire-trade { display: flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--text-faint); }
-.retire-text { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
-.retire-text b { font-weight: 650; font-size: 13.5px; }
-.retire-text > span { color: var(--text-dim); }
-.retire-nums { font-family: var(--mono); font-size: 12px; margin-top: 3px; color: var(--text); }
-.retire-nums b { color: var(--acc); }
-.race-tag {
-  margin-left: 6px; font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
-  background: var(--acc-wash); color: var(--acc); border: 1px solid var(--acc-line);
-}
-.race-warn { color: var(--bad); font-size: 11.5px; margin-top: 3px; }
 
 /* ============================================================
    CHIPS screen
@@ -2072,50 +1436,24 @@ input[type='color'] { cursor: pointer; }
 /* …and the amount it is showing chips FOR. Mid-game the same card answers "what do
    I push across for a €40 rebuy", so the amount is a row of one-tap buttons rather
    than a trip back to the Plan tab to rewrite the buy-in. */
-.handout-picks {
-  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px;
-}
-.handout-pick {
-  flex: 1 1 0; min-width: 64px; padding: 7px 6px 6px;
-  display: flex; flex-direction: column; align-items: center; gap: 1px;
-  border: 1px solid var(--line); border-radius: 10px;
-  background: var(--surface-2); color: var(--text);
-  font-family: var(--mono); font-size: 13px; font-weight: 600;
-  font-variant-numeric: tabular-nums; cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
-}
-.handout-pick small { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
-.handout-pick.active {
-  border-color: var(--acc-line); background: var(--acc-wash); color: var(--acc);
-}
-.handout-pick.active small { color: var(--acc); }
-.handout-amount { margin-top: 8px; text-align: center; font-family: var(--mono); }
-.handout-level {
-  margin-top: 8px; text-align: center; font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
+
+
+
+
+
+
+
 
 /* …and WHICH blinds it is built for. One card, two tabs: the Plan tab has no clock
    to answer this, so the level is a stepper there; the Table tab starts it at the
    level being played and can only go up from there (see `handoutLevelOf`). */
-.stack-tuner { display: block; }
-.handout-level-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-top: 10px;
-}
-.handout-level-k {
-  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--text-dim); font-weight: 600;
-}
-.handout-level-row .stepper .val { min-width: 8.5em; font-size: 12.5px; }
-.handout-level-row .stepper .val small { color: var(--text-dim); font-weight: 600; }
+
+
+
+
+
 /* The Plan tab, while the card is tuned to something other than the plan itself. */
-.tuned-note {
-  margin: 10px 2px 0; padding: 9px 12px;
-  border: 1px solid var(--acc-line); border-radius: 12px;
-  background: var(--acc-wash); color: var(--acc);
-  font-size: 12.5px; line-height: 1.45;
-}
+
 
 /* Departed-player profit/loss in the TV roster */
 .tv-players-row .tv-net.pos { color: var(--good); }
@@ -2918,9 +2256,9 @@ input[type='color'] { cursor: pointer; }
 }
 
 /* the player count when the roster owns it: a figure, not a control */
-.plan-count-locked { display: inline-flex; align-items: baseline; gap: 6px; }
-.plan-count-locked b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.plan-count-locked span { font-size: 12px; color: var(--text-faint); }
+
+
+
 
 /* --- TV background picker: the ones drawn for this style, then your own photos --- */
 .bg-preset.matches { outline: 1px solid var(--acc-line); outline-offset: -1px; }
@@ -3090,11 +2428,10 @@ input[type='color'] { cursor: pointer; }
 .preset-set-text span { font-size: 12px; color: var(--text-faint); }
 
 /* --- "What you are short of": a shopping list, not just a red warning --- */
-.missing-card { border-color: var(--warn-line, var(--line)); margin-top: 12px; }
-.missing-row { display: flex; align-items: center; gap: 10px; padding: 6px 0;
-  border-bottom: 1px solid var(--line-soft); }
-.missing-txt { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
-.missing-have { font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+
+
+
 
 /* --- Tonight, in order --- */
 .tl-list { display: flex; flex-direction: column; }
@@ -3242,94 +2579,46 @@ input[type='color'] { cursor: pointer; }
    buys here instead: the tabs leave the bottom edge, the column gets wider, and
    the grids of choices that were two-across open out.
    ============================================================ */
-:root[data-layout='wide'] {
-  --rail-w: 80px;
-}
 
 /* Header across the top, tabs down the left edge, the rail the full height of
    the shell. The banner row is for the "open this in the app" strip and stays
    0px high on the nights it is not there — an auto row with no item in it takes
    no space, and every direct child of the shell has to be placed by name or the
    grid invents a row for it underneath everything else. */
-:root[data-layout='wide'] .app {
-  max-width: 880px;
-  display: grid;
-  grid-template-columns: calc(var(--rail-w) + env(safe-area-inset-left, 0px)) minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas:
-    'banner banner'
-    'rail   header'
-    'rail   screen';
-}
-:root[data-layout='wide'] .openapp-banner { grid-area: banner; }
-:root[data-layout='wide'] .app-header { grid-area: header; }
-:root[data-layout='wide'] { --screen-pt: 18px; }
-:root[data-layout='wide'] .screen {
-  grid-area: screen;
-  padding: var(--screen-pt) 24px calc(24px + var(--safe-b));
-}
+
+
+
+
 /* Wider, but still a column — a card stretched across 800px stops being
    readable long before it stops fitting. */
-:root[data-layout='wide'] .screen > div {
-  max-width: 720px;
-  margin-inline: auto;
-}
+
 /* the clock band still bleeds into the page's own padding, as on the phone */
 /* `> div` so this reaches the bar on the PAGE and not the copy that moved
    into the side column, which has a card of its own to sit inside. */
-:root[data-layout='wide'] .screen > div .table-sticky { margin-inline: -24px; }
+
 
 /* The bottom bar, stood on its end. Same four buttons — only the axis, the
    pressed state and the edge it borders change. */
-:root[data-layout='wide'] .bottom-nav {
-  grid-area: rail;
-  position: static;
-  transform: none;
-  width: auto;
-  max-width: none;
-  height: auto;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 4px;
-  padding: 12px 8px calc(10px + var(--safe-b)) calc(8px + env(safe-area-inset-left, 0px));
-  border-top: none;
-  border-right: 1px solid var(--line);
-}
-:root[data-layout='wide'] .nav-item {
-  flex: 0 0 auto;
-  padding: 10px 2px;
-  border-radius: 14px;
-  font-size: 10.5px;
-  transition: color 0.16s, background 0.16s;
-}
+
+
 
 /* …and the column gets a job at both ends. Four items pinned to the top of a
    full-height strip is what made the rail look unfinished. The mark now sits at
    its head, the tabs float in the middle, and the gear is anchored at its foot —
    where a thumb reaches on a phone held open, rather than in the far top corner.
    The header gives up its copies of both in exchange. */
-:root[data-layout='wide'] .rail-logo { display: grid; place-items: center; padding-bottom: 6px; }
-:root[data-layout='wide'] .rail-logo .logo-mark { width: 26px; height: 26px; }
-:root[data-layout='wide'] .rail-fill { display: block; flex: 1 1 auto; }
-:root[data-layout='wide'] .rail-gear {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin: 2px auto 0;
-  border-radius: 12px;
-  color: var(--text-dim);
-  transition: color 0.15s, background 0.15s;
-}
-:root[data-layout='wide'] .rail-gear:hover { color: var(--text); background: var(--surface-2); }
-:root[data-layout='wide'] .rail-gear.on { color: var(--acc); background: var(--acc-wash); }
-:root[data-layout='wide'] .rail-gear:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-:root[data-layout='wide'] .app-header .logo-mark,
+
+
+
+
+
+
+
 :root[data-layout='wide'] .app-header .header-gear { display: none; }
-:root[data-layout='wide'] .nav-item.active { background: var(--acc-wash); }
+
 
 /* The toast sat above the tab bar; there is no tab bar down there any more. */
-:root[data-layout='wide'] .snackbar { bottom: calc(22px + var(--safe-b)); }
+
 
 /* A sheet glued to the bottom edge of a big screen is a long way from the hand
    holding it — centre it and let it be the dialog it already was. */
@@ -3463,27 +2752,20 @@ input[type='color'] { cursor: pointer; }
    a second copy. A screen that fills nothing leaves the aside empty, `:empty`
    takes it out of the layout, and `:has()` keeps that screen on one column.
    See components/Support.tsx and lib/windowLayout.ts (`useSideColumn`). */
-:root { --support-w: 208px; }
 /* Lying landscape — a Fold 8 held normally (~932x700dp), a Fold 7 on its side —
    the column grows. 932 less the rail (80), padding (48), gutter (20) and 300
    leaves a ~484px page: still about a phone's width, which is the point. The
    extra width buys the column a second block (the Table's starting stack) and
    lets the clock read from across the table. */
-:root[data-side='wide'] { --support-w: 300px; }
 
-.screen-support:empty { display: none; }
+
 
 /* Off the column, the wrapper is not in the layout at all — the phone's box tree
    is the one it always was. */
-.support-inline { display: contents; }
+
 
 /* On it, the moved block has left its card behind and needs one of its own. */
-.support-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 14px;
-}
+
 
 /* ---- Plan: the answer ----
    208px will not hold "43 chips" and "100 BB" on one line, so the pair stacks and
@@ -3491,11 +2773,11 @@ input[type='color'] { cursor: pointer; }
    left-aligned number reads as two unrelated facts. The count also comes down a
    step: at 40px it is the loudest thing on the screen, which is right when it
    sits at the top of the page and wrong when it is pinned beside it. */
-.support-plan .hero-head { flex-direction: column; align-items: stretch; gap: 10px; }
-.support-plan .hero-depth { text-align: left; }
-.support-plan .big-num { font-size: 34px; }
-.support-plan .hero-sub { margin-top: 8px; line-height: 1.5; }
-.support-plan .stack-viz { margin-bottom: 0; }
+
+
+
+
+
 
 /* ---- Table: the clock, stood up ----
    The strip is a phone's answer to "where does a clock go in a 412px column":
@@ -3575,29 +2857,29 @@ input[type='color'] { cursor: pointer; }
 
 /* Several blocks can share the column; portals append in MOUNT order, so the
    column states its own: the clock first, then what everyone started with. */
-.screen-support > .support-table { order: 0; }
-.screen-support > .support-stack { order: 1; }
-.screen-support > .support-plan { order: 0; }
-.screen-support > .support-feas { order: 1; }
-.screen-support > .support-chips { order: 0; }
-.screen-support > .support-chipset { order: 1; }
+
+
+
+
+
+
 
 /* ---- Plan, landscape: the answer on one line again ----
    The 208px column stacks "43 chips" over "100 BB"; 270px holds them side by
    side, which is how the phone reads them — count on the left, depth on the
    right. */
-:root[data-side='wide'] .support-plan .hero-head { flex-direction: row; align-items: flex-end; gap: 12px; }
-:root[data-side='wide'] .support-plan .hero-depth { text-align: right; }
+
+
 /* ...and the check that the box can deal it, straight under the answer. It is
    its own card in the column, so the status strip drops its page margins. */
-.support-card.support-feas { padding: 0; border: none; background: none; }
-.support-feas .feas { margin: 0; }
-.support-feas .warn-list, .support-feas .note-list { margin: 8px 0 0; }
+
+
+.support-feas .note-list { margin: 8px 0 0; }
 
 /* ---- Settings, landscape: the index ----
    The column is a table of contents for a page of ~20 sections. Quiet rows, the
    current one lit in the accent the rail uses for the current tab. */
-.support-card.support-index { padding: 8px; }
+
 .settings-index { display: flex; flex-direction: column; gap: 2px; }
 .settings-index button {
   text-align: left; padding: 9px 12px; min-height: 40px; border-radius: 10px;
@@ -3623,21 +2905,12 @@ input[type='color'] { cursor: pointer; }
 /* `.is-active` is not decoration here: every screen the user has opened stays
    mounted and is hidden with `display: none`, so a bare `.screen` selector setting
    `display: grid` un-hides all four of them on top of each other. */
-:root[data-layout='wide'] .screen.is-active:has(> .screen-support:not(:empty)) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--support-w);
-  column-gap: 20px;
-  /* Without this the aside stretches to the height of a 2500px page and its
-     sticky box has nothing left to slide inside. */
-  align-items: start;
-}
+
 
 /* The page itself is already capped for reading width; inside the main track the
    cap no longer binds, and the auto margins would only re-centre it against the
    aside. Left-aligned so the column keeps a straight edge with the rail. */
-:root[data-layout='wide'] .screen.is-active:has(> .screen-support:not(:empty)) > div {
-  margin-inline: 0;
-}
+
 
 /* A full-bleed bar belongs to the PAGE, and the page is now one column of two —
    so it bleeds into the screen's own padding on the outside only, and stops at
@@ -3646,29 +2919,9 @@ input[type='color'] { cursor: pointer; }
    The `> div` matters: the side column is a SIBLING of the page, and the clock
    strip is the element that moves into it — without it this rule reaches the copy
    in the column and pulls it 24px out through its own card. */
-:root[data-layout='wide'] .screen.is-active:has(> .screen-support:not(:empty)) > div .table-sticky {
-  margin-inline: -24px 0;
-}
 
-:root[data-layout='wide'] .screen > .screen-support {
-  position: sticky;
-  top: 0;
-  /* Its own scrollbar rather than a cap it can overflow: the column holds the
-     answer, and an answer whose last line cannot be reached is not one. Measured
-     against `--vvh`, the VISIBLE window, so a keyboard shortens it instead of
-     hiding its bottom. */
-  max-height: calc(
-    var(--vvh, 100dvh) - var(--header-h) - var(--safe-t) - var(--safe-b) - var(--screen-pt) - 24px
-  );
-  overflow-y: auto;
-  /* `overflow-y` alone computes the other axis to `auto` too, which puts a
-     sideways scrollbar under a column whose contents are never wider than it. */
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+
+
 
 /* ---- Opening and shutting the phone ----
    The tab bar does not travel to the left edge: it stops existing and a rail
@@ -3680,26 +2933,6 @@ input[type='color'] { cursor: pointer; }
    412x62 bar makes the browser stretch one snapshot into the shape of the
    other, and a stretched bar smears across the middle of the screen for the
    length of the animation. A dissolve in place is the honest move. */
-::view-transition-old(root) {
-  animation: vt-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
-}
-::view-transition-new(root) {
-  animation: vt-in 300ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-@keyframes vt-out {
-  to { opacity: 0; }
-}
-@keyframes vt-in {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none !important; }
-}
-
 /* ============================================================
    CRASH SCREEN — the app failed to draw (components/ErrorBoundary)
    ============================================================
