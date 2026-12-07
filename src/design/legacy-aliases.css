@@ -29,7 +29,7 @@
   --r: var(--radius-card);
   --r-sm: var(--radius-control);
   --r-lg: var(--sheet-radius);
-  --nav-h: var(--nav-height);
+  --nav-h: calc(var(--nav-height) + var(--nav-float-gap) + var(--safe-bottom));
   --header-h: var(--header-height);
   --screen-pt: var(--space-screen);
   --safe-b: var(--safe-bottom);

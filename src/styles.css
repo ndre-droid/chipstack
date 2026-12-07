@@ -2245,13 +2245,8 @@ input[type='color'] { cursor: pointer; }
    what `display: contents` leaves them as. */
 .ts-actions { display: contents; }
 
-/* ---- Landscape on a phone: the chrome gets out of the way ---- */
+/* ---- Landscape on a phone (shell part lives in design/shell.css) ---- */
 @media (orientation: landscape) and (max-height: 540px) {
-  :root { --header-h: 44px; --nav-h: 50px; --screen-pt: 12px; }
-  .app { max-width: 820px; }
-  .screen { padding: var(--screen-pt) 14px calc(var(--nav-h) + var(--safe-b) + 18px); }
-  .app-header .header-sub { display: none; }
-  .nav-item { flex-direction: row; gap: 7px; font-size: 12px; }
   .table-sticky { margin-inline: -14px; margin-bottom: 10px; padding: 7px 14px; }
 }
 

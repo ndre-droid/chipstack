@@ -232,8 +232,12 @@
   /* app shell */
   --header-height: 56px;
   --header-bg: color-mix(in srgb, var(--color-bg) 88%, transparent);
-  --nav-height: 68px;
-  --nav-bg: var(--color-surface);
+  --nav-height: 64px;
+  --nav-float-gap: var(--sp-3);            /* floating bar: distance to the screen edges */
+  --nav-radius: var(--radius-pill);
+  --nav-bg: color-mix(in srgb, var(--color-surface-raised) 82%, transparent);
+  --nav-border: color-mix(in srgb, var(--color-text) 10%, transparent);
+  --nav-shadow: 0 10px 30px color-mix(in srgb, var(--black) 45%, transparent);
   --nav-fg: var(--color-text-muted);
   --nav-fg-active: var(--color-accent);
   --nav-pill-bg: var(--color-accent-soft);
