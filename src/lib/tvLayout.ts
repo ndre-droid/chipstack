@@ -128,7 +128,7 @@ export function isDefaultTvTextScale(scale: TvTextScale): boolean {
   return TV_TEXT_ROLES.every((r) => scale[r] === 1);
 }
 
-/** The custom properties `.tv` reads — see the `--tv-fs-*` uses in styles.css. */
+/** The custom properties `.tv` reads — see the `--tv-fs-*` uses in design/tv.css. */
 export function tvTextVars(scale: TvTextScale): Record<string, string> {
   const out: Record<string, string> = {};
   for (const role of TV_TEXT_ROLES) out[`--tv-fs-${role}`] = String(scale[role]);

@@ -16,7 +16,9 @@
 
 .section-label {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: var(--sp-1);
   gap: var(--sp-2);
   font-family: var(--font-display);
   font-size: var(--text-title);
@@ -34,6 +36,7 @@
   letter-spacing: 0;
   color: var(--color-text-subtle);
   text-align: right;
+  max-width: 60%;
 }
 .collapsible-head {
   width: calc(100% - var(--sp-2));

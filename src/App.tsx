@@ -432,7 +432,7 @@ function AppShell() {
           gear as it always has; once the window is wide the rail takes both — a
           column with a job at each end instead of four items and a long empty
           strip — and the header's copies are hidden instead. Two elements, never
-          two visible at once; see the wide block in styles.css. */}
+          two visible at once; see design/shell.css. */}
       <nav className="bottom-nav">
         <span className="rail-logo" aria-hidden>
           <LogoMark />

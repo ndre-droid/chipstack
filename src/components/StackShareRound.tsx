@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { IconClose } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
@@ -160,7 +161,7 @@ export default function StackShareRound({
         <div className="cr-step">{t('count.onTable')}</div>
         <div className="cr-title">{money(total * unitValue, currency)}</div>
         <div className="cr-prev">{t('count.shareHint')}</div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
 
       <div className="cr-body">

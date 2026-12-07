@@ -164,9 +164,9 @@
 .handout-pick.active { background: var(--seg-active-bg); color: var(--seg-active-fg); border-color: var(--seg-active-bg); }
 .handout-pick.active small { color: var(--seg-active-fg); }
 .handout-amount { margin-top: var(--sp-2); text-align: center; }
-.handout-level-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-3); }
+.handout-level-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-3); }
 .handout-level-k { font-size: var(--text-label); font-weight: 600; color: var(--color-text-muted); white-space: nowrap; }
-.handout-level-row .stepper .val { min-width: 7.5em; font-size: var(--text-lead); }
+.handout-level-row .stepper .val { min-width: 0; padding: 0 var(--sp-1); white-space: nowrap; font-size: var(--text-lead); }
 .handout-level-row .stepper .val small { color: var(--color-text-muted); font-weight: 600; }
 
 /* ---- what the box is short of ---- */

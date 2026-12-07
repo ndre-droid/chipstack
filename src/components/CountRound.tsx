@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { IconClose } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
@@ -67,7 +68,7 @@ export default function CountRound({
     <div className="cr-sheet" role="dialog" aria-modal="true">
       <div className="cr-head">
         <div className="cr-title">{t('count.styleTitle')}</div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
 
       <div className="cr-body">

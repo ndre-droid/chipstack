@@ -4,7 +4,7 @@ import { useT } from '../lib/i18n';
 import { useBackHandler } from '../lib/backHandler';
 import { useConfirm } from './Confirm';
 import { EmojiPicker } from './EmojiPicker';
-import { IconPlus, IconTrash } from './Icons';
+import { IconClose, IconPlus, IconTrash } from './Icons';
 
 /**
  * Seat the regulars.
@@ -56,7 +56,7 @@ export default function PeoplePicker({ onClose }: { onClose: () => void }) {
       <div className="cr-head">
         <div className="cr-title">{t('people.title')}</div>
         <div className="cr-prev">{t('people.hint')}</div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
 
       <div className="cr-body">

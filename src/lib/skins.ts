@@ -9,7 +9,7 @@ import type { AccentId, Skin } from '../types';
  * two copies of a swatch list is how a new skin ends up half-added.
  *
  * `bg` is only ever a preview swatch. The real theming is CSS: `data-skin` on
- * <html> and the token blocks in styles.css.
+ * the .tv element and design/tv.css (the phone has one design since the Filz & Gold redesign).
  */
 export const SKIN_STYLES: { id: Skin; name: string; bg: string; note: string }[] = [
   { id: 'minimal', name: 'Minimal', bg: '#16161a', note: 'Neutral canvas — also pick light / dark below.' },

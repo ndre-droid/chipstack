@@ -171,7 +171,7 @@ export default function RemoteControl({ clock, send }: { clock: ClockState; send
               </div>
               <button
                 className="icon-btn danger"
-                style={{ width: 32, height: 32 }}
+               
                 onClick={() => dispatch({ type: 'REMOVE_BLIND', id: b.id })}
                 aria-label={t('table.removeLevel')}
               >
@@ -224,7 +224,7 @@ export default function RemoteControl({ clock, send }: { clock: ClockState; send
             {state.moments.map((m) => (
               <div className="moment-row" key={m.id}>
                 <span className="moment-txt">📸 {m.text}</span>
-                <button className="icon-btn danger" style={{ width: 30, height: 30 }} onClick={() => dispatch({ type: 'MOMENT_REMOVE', id: m.id })} aria-label={t('common.remove')}>
+                <button className="icon-btn danger" onClick={() => dispatch({ type: 'MOMENT_REMOVE', id: m.id })} aria-label={t('common.remove')}>
                   <IconTrash size={13} />
                 </button>
               </div>

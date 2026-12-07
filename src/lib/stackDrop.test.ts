@@ -127,7 +127,7 @@ console.log('\nthe stylesheet still lands the chip where the code says it does')
   // frame is moved without moving IMPACT_AT, the pile reacts before or after the chip
   // arrives — which is exactly the kind of drift nobody notices for weeks.
   // the working copy is CRLF on Windows; compare against one shape of newline
-  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const css = readFileSync(new URL('../design/features.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const drop = css.slice(css.indexOf('@keyframes chip-drop-in'));
   const body = drop.slice(0, drop.indexOf('}\n}') + 3);
   const touchdown = body.match(/(\d+)% \{ transform: translate3d\(0, 0, 0\); \}/);

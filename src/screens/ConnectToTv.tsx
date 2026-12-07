@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { IconTv } from '../components/Icons';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
 import { IconChevron } from '../components/Icons';
@@ -234,7 +235,7 @@ export default function ConnectToTv() {
           aria-expanded={open}
         >
           <span>
-            📺 {t('connect.title')}
+            <IconTv size={20} /> {t('connect.title')}
             <span className="hint" style={{ marginLeft: 8 }}>{t('connect.collapsedHint')}</span>
           </span>
           <span className={`chevron ${open ? 'rot90' : ''}`}>

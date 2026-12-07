@@ -25,11 +25,12 @@ import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import './design/tokens.css';
 import './design/legacy-aliases.css';
-import './styles.css'; // legacy feature styles — shrinking, section by section
 import './design/base.css';
 import './design/shell.css';
 import './design/controls.css';
 import './design/plan.css';
+import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
+import './design/tv.css'; // phase 2: the big screen
 import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 

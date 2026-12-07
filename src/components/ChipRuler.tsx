@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { IconClose } from './Icons';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
@@ -518,7 +519,7 @@ export default function ChipRuler({
               ⋯
             </button>
           )}
-          <button className="icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
           {calibrating ? (
             <button className="btn btn-primary ruler-go" disabled={!touched} onClick={nextCalStep}>
               {t(taken(calDrags).length + 1 >= calCounts.length ? 'ruler.calibrateSaveShort' : 'ruler.calibrateNext')}

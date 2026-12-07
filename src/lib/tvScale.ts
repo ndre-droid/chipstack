@@ -4,7 +4,7 @@
  * The TV layout is sized in `vmin`, tuned for a 55–65" screen seen from across
  * the room. A laptop standing in for the TV has roughly the same pixel count but
  * a quarter of the physical size, so the same layout comes out small and cramped.
- * `--tv-scale` (see `.tv` in styles.css) zooms the whole screen by one factor.
+ * `--tv-scale` (see `.tv` in design/tv.css) zooms the whole screen by one factor.
  *
  * The user can set it by hand (Settings.tvScale, per-device); `autoTvScale()` is
  * only the starting point when they haven't.

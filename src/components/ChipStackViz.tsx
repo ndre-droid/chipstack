@@ -358,7 +358,7 @@ function useTabEntries(ref: React.RefObject<HTMLElement | null>): number {
 
 /* ---------------- one chip's motion, as CSS ---------------- */
 
-/** The numbers styles.css animates with, handed over from the one place they live. */
+/** The numbers design/features.css animates with, handed over from the one place they live. */
 function motionVars(drop: number): React.CSSProperties {
   return {
     ['--drop' as string]: `${drop}px`,

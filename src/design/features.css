@@ -1,0 +1,1923 @@
+/* ============================================================
+   ChipStack — feature styles: Chips, Table, Cash, Settings, sheets,
+   counting round, chip ruler, roster … (stage 2)
+   Semantic/component tokens only (design/tokens.css). Base controls live in
+   controls.css; this file only adds what a feature needs on top.
+   ============================================================ */
+
+/* ---- The app's own emoji ----
+   Google's Noto Color Emoji, COLRv1 (vector, not a bitmap sheet), subset by
+   scripts/build-emoji-font.py to the ~260 codepoints this app can show.
+
+   It is shipped rather than borrowed because an emoji here is a person — the
+   avatar next to a name, the crown on the leader, the row on the big screen —
+   and the device's own font is not a constant: an older Android draws flat
+   two-tone shapes where a current one draws a modelled glyph, and a TV browser
+   often has no colour emoji at all, so the same table looked different on the
+   phone and on the screen behind it.
+
+   `swap` on purpose. These are decorative next to a name that is already
+   readable; blocking the first paint of a roster on a 220 KB download to avoid
+   one frame of the system emoji would be the wrong trade. Anything outside the
+   subset simply falls through to the rest of the stack, as it always did. */
+@font-face {
+  font-family: 'ChipStack Emoji';
+  src: url('../assets/chipstack-emoji.woff2') format('woff2');
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+}
+
+/* ---- Chip stack viz (3D cylinders) ---- */
+/* The row leaves room above for a chip to fall through — the component sets it from
+   the chip size, so a big-screen spread gets a big-screen drop. */
+.stack-viz { display: flex; align-items: flex-end; justify-content: center; width: 100%; margin: 0 0 6px; }
+/* The gap lives on the columns, not the row: a pile folding away has to take its
+   share of the spacing with it, or the row twitches when it finally goes. */
+.stack-col { display: flex; flex-direction: column; align-items: center; }
+/* A whole denomination arriving or leaving the plan: quick, and it carries its own
+   width, so the rest of the row slides over instead of jumping. */
+.stack-col.col-in { animation: col-in var(--motion-base) cubic-bezier(0.2, 0.7, 0.3, 1) backwards; }
+.stack-col.col-out { animation: col-out var(--motion-base) cubic-bezier(0.4, 0, 0.7, 0.4) forwards; pointer-events: none; }
+
+@keyframes col-in {
+  0% { width: 0; padding-inline: 0; opacity: 0; transform: translateY(6px) scale(0.86); }
+  55% { opacity: 1; }
+  100% { width: var(--col-w); padding-inline: var(--col-pad); opacity: 1; transform: none; }
+}
+@keyframes col-out {
+  0% { width: var(--col-w); padding-inline: var(--col-pad); opacity: 1; transform: none; }
+  45% { opacity: 0.35; }
+  100% { width: 0; padding-inline: 0; opacity: 0; transform: translateY(4px) scale(0.8); }
+}
+.chip-stack-svg { display: block; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); }
+
+/* ---- 3D chip: a rendered bitmap with the value laid over its face ---- */
+.chip3d { position: relative; display: block; line-height: 0; }
+.chip3d img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4)); }
+.chip3d-value {
+  position: absolute; font-weight: 800; letter-spacing: -0.03em; line-height: 1;
+  font-family: var(--font-body); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); pointer-events: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+.plaque-stack { filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35)); line-height: 0; }
+/* Waiting for the first render: a dim disc in the chip's own colour, NOT the vector
+   chip. Standing the drawn design in for the rendered one means the app comes up in
+   one chip design and swaps to another a moment later, which reads as a glitch
+   rather than as loading. This reads as a chip that hasn't arrived yet. */
+.chip-ph {
+  display: block; border-radius: 50%;
+  background: var(--chip-ph, currentColor);
+  opacity: 0.26;
+  animation: chip-ph-pulse 1.4s ease-in-out infinite;
+}
+@keyframes chip-ph-pulse { 0%, 100% { opacity: 0.26; } 50% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .chip-ph { animation: none; } }
+
+/* ---- a stack built out of one layer per chip, so chips can drop into it ----
+   Every layer is the same picture size seen through the same camera (3D) or the
+   same disc offset by one thickness (vector), stacked bottom-up in DOM order.
+   The shadow sits on the pile, not on each chip: eleven drop-shadow filters per
+   column is a repaint a phone can't afford while something is moving. */
+.stack-layers {
+  position: relative; line-height: 0; overflow: visible;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35));
+  transition: height var(--motion-base) cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+.stack-layers .chip-stack-svg { filter: none; }
+/* The drawn pile standing in for a rendered one that hasn't arrived: same shape and
+   colour, faces off (from JSX), dimmed — a shadow of the pile rather than a second
+   chip design. The real one fades in over it once its bitmaps are ready. */
+.stack-layers.is-ghost { opacity: 0.3; }
+.stack-layers.is-render { animation: chip-render-in var(--motion-base) ease both; }
+@keyframes chip-render-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .stack-layers.is-render { animation: none; } }
+/* A chip sits at its own small angle, a touch off centre — no two chips in a real
+   pile line up. These are separate CSS properties, not `transform`, so the fall and
+   the knock can animate on top of them without wiping them out. */
+.stack-disc {
+  position: absolute; left: 0; bottom: 0; width: 100%; line-height: 0;
+  rotate: var(--tilt, 0deg);
+  translate: var(--shift, 0) 0;
+}
+.stack-disc-hit { display: block; line-height: 0; transform-origin: 50% 88%; }
+.stack-disc img { display: block; width: 100%; height: 100%; }
+.stack-disc.in,
+.stack-disc.out { will-change: transform, opacity; }
+
+/* Out of thin air, then a fall that gathers speed, a touchdown, and two shrinking
+   bounces on the rim below. Three animations, one property each: the fall moves it,
+   the fade brings it into being, the turn settles its angle. */
+.stack-disc.in {
+  animation:
+    chip-drop-in var(--fall, 420ms) linear backwards,
+    chip-appear calc(var(--fall, 420ms) * 0.28) linear backwards,
+    chip-turn-in var(--fall, 420ms) linear backwards,
+    chip-slide-in var(--fall, 420ms) linear backwards;
+}
+/* Pinched off the top: away fast, then coasting, and only fading once it is clear of
+   the pile — a chip leaving should be readable, not a blink. */
+.stack-disc.out {
+  animation:
+    chip-lift-out var(--lift, 520ms) cubic-bezier(0.1, 0.62, 0.24, 1) forwards,
+    chip-fade-out var(--lift, 520ms) linear forwards,
+    chip-turn-out var(--lift, 520ms) cubic-bezier(0.15, 0.5, 0.3, 1) forwards,
+    chip-slide-out var(--lift, 520ms) cubic-bezier(0.15, 0.5, 0.3, 1) forwards;
+}
+/* The chip that just landed, and the chips underneath taking the knock. */
+.stack-disc.in > .stack-disc-hit,
+.stack-disc.struck > .stack-disc-hit {
+  animation: chip-impact var(--motion-slow) linear backwards;
+}
+
+/* The fall is one ballistic timeline, not an eased slide: the frames below are a
+   parabola sampled in time (y = drop x (1 - u^2) as it falls), then two bounces at the
+   restitution ceramic actually has — each rises to e^2 of the last height and hangs
+   for 2e of the time, which is why they arrive so much closer together than they look
+   like they should. Timing stays linear because the curve is in the numbers. */
+@keyframes chip-drop-in {
+  0% { transform: translate3d(0, calc(var(--drop, 30px) * -1), 0); }
+  26% { transform: translate3d(0, calc(var(--drop, 30px) * -0.798), 0); }
+  40% { transform: translate3d(0, calc(var(--drop, 30px) * -0.51), 0); }
+  49% { transform: translate3d(0, calc(var(--drop, 30px) * -0.243), 0); }
+  /* touchdown — lib/stackDrop.ts calls this moment IMPACT_AT */
+  57% { transform: translate3d(0, 0, 0); }
+  65% { transform: translate3d(0, calc(var(--drop, 30px) * -0.058), 0); }
+  73% { transform: translate3d(0, calc(var(--drop, 30px) * -0.078), 0); }
+  81% { transform: translate3d(0, calc(var(--drop, 30px) * -0.058), 0); }
+  /* second touchdown, a fifth of the height and a third of the time */
+  89% { transform: translate3d(0, 0, 0); }
+  93% { transform: translate3d(0, calc(var(--drop, 30px) * -0.0062), 0); }
+  97% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes chip-appear {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+/* Turning into its resting angle: it swings a little past on the way down, is stopped
+   flat by the touchdown, and rocks back over the two bounces. */
+@keyframes chip-turn-in {
+  0% { rotate: var(--tilt-from, 0deg); }
+  57% { rotate: calc(var(--tilt, 0deg) * 1.55); }
+  73% { rotate: calc(var(--tilt, 0deg) * 0.82); }
+  89% { rotate: calc(var(--tilt, 0deg) * 1.08); }
+  100% { rotate: var(--tilt, 0deg); }
+}
+/* Chips are not dropped down a chimney: it drifts in from the side and settles. */
+@keyframes chip-slide-in {
+  0% { translate: calc(var(--shift, 0px) * 3.4) 0; }
+  57% { translate: calc(var(--shift, 0px) * 1.25) 0; }
+  100% { translate: var(--shift, 0px) 0; }
+}
+@keyframes chip-lift-out {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, calc(var(--drop, 30px) * -1.35), 0); }
+}
+/* Full opacity while it clears the pile, gone by the top of the lift. */
+@keyframes chip-fade-out {
+  0% { opacity: 1; }
+  34% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes chip-turn-out {
+  0% { rotate: var(--tilt, 0deg); }
+  100% { rotate: calc(var(--tilt, 0deg) * 4.5); }
+}
+@keyframes chip-slide-out {
+  0% { translate: var(--shift, 0px) 0; }
+  100% { translate: calc(var(--shift, 0px) * 5) 0; }
+}
+/* One chip's weight arriving on the one below: a shove down, a slight squash, a small
+   overshoot back — and then the lighter second tap, when the chip that bounced comes
+   down again. Weaker the further down the pile it is felt. */
+@keyframes chip-impact {
+  0% { transform: translate3d(0, 0, 0) scaleY(1); }
+  9% { transform: translate3d(0, var(--jolt, 1.5px), 0) scaleY(var(--squash, 0.96)); }
+  26% { transform: translate3d(0, calc(var(--jolt, 1.5px) * -0.2), 0) scaleY(calc(1 + (1 - var(--squash, 0.96)) * 0.28)); }
+  44% { transform: translate3d(0, 0, 0) scaleY(1); }
+  52% { transform: translate3d(0, calc(var(--jolt, 1.5px) * 0.34), 0) scaleY(calc(1 - (1 - var(--squash, 0.96)) * 0.34)); }
+  68% { transform: translate3d(0, calc(var(--jolt, 1.5px) * -0.07), 0) scaleY(1); }
+  100% { transform: translate3d(0, 0, 0) scaleY(1); }
+}
+
+/* ============================================================
+   CHIPS screen
+   ============================================================ */
+.denom-row {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-card); padding: 12px; margin-bottom: 10px;
+  transition: opacity var(--motion-fast);
+}
+.denom-row.disabled { opacity: 0.5; }
+.shape-pill {
+  font-size: var(--text-caption); font-weight: 600; padding: 3px 9px; border-radius: var(--sheet-radius);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted);
+}
+.shape-pill.on { background: var(--color-accent-soft); border-color: var(--color-accent-line); color: var(--color-accent); }
+.denom-meta { font-family: var(--font-numeric); font-size: var(--text-caption); color: var(--color-text-subtle); margin-top: 8px; font-variant-numeric: tabular-nums; }
+input[type='color'] { cursor: pointer; }
+
+/* ============================================================
+   TABLE — blind clock
+   ============================================================ */
+.clock-card { display: flex; flex-direction: column; align-items: center; padding: 22px 16px 16px; }
+.clock-face { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.clock-level { font-family: var(--font-numeric); font-size: var(--text-caption); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-muted); }
+.clock-blinds { font-family: var(--font-numeric); font-size: var(--num-md); font-weight: 700; color: var(--color-accent); letter-spacing: -0.01em; }
+.clock-ante { font-size: var(--text-label); color: var(--color-text-muted); font-weight: 500; }
+.clock-time {
+  font-family: var(--font-numeric); font-size: var(--size-88); font-weight: 700;
+  letter-spacing: 0; line-height: 1.05; font-variant-numeric: tabular-nums;
+  margin: 4px 0;
+}
+.clock-time.urgent { color: var(--color-danger); }
+.clock-next { font-family: var(--font-numeric); font-size: var(--text-caption); color: var(--color-text-subtle); }
+.clock-controls { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.clock-play {
+  width: 60px; height: 60px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--color-accent); color: var(--color-on-accent);
+  transition: transform var(--motion-fast);
+}
+.clock-play:active { transform: scale(0.94); }
+.clock-play.big { width: 84px; height: 84px; }
+.clock-adjust {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 18px; width: 100%;
+}
+.clock-adjust button {
+  min-width: 44px; padding: 8px 10px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  font-family: var(--font-numeric); font-weight: 600; font-size: var(--text-label); color: var(--color-text-muted);
+}
+.clock-adjust button:hover { background: var(--color-border); color: var(--color-text); }
+.mpl-center { display: flex; flex-direction: column; align-items: center; min-width: 88px; }
+.mpl-center b { font-family: var(--font-numeric); font-size: var(--text-title); font-weight: 700; }
+.mpl-center small { font-size: var(--text-caption); color: var(--color-text-subtle); }
+
+/* table mode (fullscreen) */
+
+
+
+
+
+
+
+
+
+/* dealer + seats */
+.dealer-list { display: flex; flex-direction: column; gap: 6px; }
+.dealer-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+}
+.dealer-row.is-dealer { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.seat-badge {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; flex-shrink: 0;
+  background: var(--color-accent); color: var(--color-on-accent);
+  font-family: var(--font-numeric); font-weight: 700; font-size: var(--text-caption);
+}
+.ledger-name {
+  flex: 1; background: none; border: none; color: var(--color-text);
+  font-size: var(--text-label); font-weight: 600; padding: 4px 0;
+}
+/* It is a button drawn as a plain name, so it has no border to light up the way
+   the number fields beside it do — it takes the ring. */
+.ledger-name:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--rad-8); }
+.seat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.seat {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 12px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+}
+.seat-no { font-family: var(--font-numeric); font-size: var(--text-caption); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-subtle); }
+.seat-player { font-weight: 650; }
+
+/* ============================================================
+   CASH — ledger
+   ============================================================ */
+.stat-row { display: flex; }
+/* the chip count and how many denominations are in play, beside the box's value */
+.box-total-side { text-align: right; }
+.stat { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.stat + .stat { border-left: 1px solid var(--color-border); padding-left: 14px; }
+.stat:not(:last-child) { padding-right: 14px; }
+.stat .k { font-family: var(--font-numeric); font-size: var(--text-caption); letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-subtle); }
+.stat .v { font-family: var(--font-numeric); font-size: var(--text-title); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+.ledger-card { display: flex; flex-direction: column; gap: 12px; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.transfer-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 0; border-bottom: 1px solid var(--color-border);
+}
+.transfer-row:last-child { border-bottom: none; }
+.t-from { font-weight: 650; }
+.t-arrow { font-size: var(--text-caption); color: var(--color-text-subtle); }
+.t-to { font-weight: 650; color: var(--color-accent); }
+.t-amt { margin-left: auto; font-family: var(--font-numeric); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+
+.accent-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.accent-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 12px 4px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  font-size: var(--text-caption); font-weight: 600; color: var(--color-text-muted);
+  transition: border-color var(--motion-fast), color var(--motion-fast);
+}
+.accent-opt .dot { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--white) 22%, transparent); }
+.accent-opt.active { border-color: var(--color-accent); color: var(--color-text); }
+
+.chip-art-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.chip-art-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 9px;
+  padding: 16px 8px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  font-size: var(--text-caption); font-weight: 600; color: var(--color-text-muted);
+  transition: border-color var(--motion-fast), color var(--motion-fast);
+}
+.chip-art-opt.active { border-color: var(--color-accent); color: var(--color-text); }
+
+/* legacy theme grid (kept if referenced) */
+
+
+
+
+
+
+
+
+/* ============================================================
+   Share sheet (modal)
+   ============================================================ */
+.sheet-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--color-scrim);
+  backdrop-filter: blur(3px);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: fade var(--motion-base) ease-out;
+}
+.sheet {
+  width: 100%; max-width: 520px;
+  max-height: 92vh; overflow-y: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  padding: 10px 18px calc(24px + var(--safe-bottom));
+  box-shadow: var(--shadow-overlay);
+  animation: slideup var(--motion-slow) cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-handle { width: 40px; height: 4px; border-radius: var(--sheet-radius); background: var(--color-border); margin: 4px auto 14px; }
+.sheet-title { text-align: center; font-size: var(--text-lead); margin-bottom: 14px; }
+.share-img { width: 100%; border-radius: var(--radius-control); border: 1px solid var(--color-border); display: block; }
+.code-box {
+  font-family: var(--font-numeric); font-size: var(--text-caption); word-break: break-all; line-height: 1.5;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  border-radius: var(--radius-control); padding: 12px; color: var(--color-text-muted);
+}
+/* single-line URL display (the "Show on TV" web address) — wraps cleanly, never
+   scrambled. Distinct from .code-cell (the 4-digit connect boxes). */
+.url-box {
+  font-family: var(--font-numeric); font-size: var(--text-label); line-height: 1.5; text-align: center;
+  overflow-wrap: anywhere; background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  border-radius: var(--radius-control); padding: 12px 14px; color: var(--color-text);
+}
+.qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 16px; }
+.qr-wrap img { width: 160px; height: 160px; border-radius: var(--radius-control); background: var(--white); padding: 8px; }
+.import-box {
+  width: 100%; min-height: 64px; resize: vertical;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  border-radius: var(--radius-control); padding: 11px; color: var(--color-text);
+  font-family: var(--font-numeric); font-size: var(--text-caption);
+}
+.import-box:focus { outline: none; border-color: var(--color-accent); }
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideup { from { transform: translateY(24px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+
+/* screen enter — only the visible screen animates. Every screen the user has
+   opened stays mounted (see App.tsx) so tab switching keeps its state; the
+   inactive ones are simply not displayed. */
+.screen { display: none; }
+.screen.is-active { display: block; }
+.screen.is-active > div { animation: screen-in var(--motion-base) ease-out; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.chip-svg { display: block; }
+
+
+
+
+.openapp-banner { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-label); font-weight: 600; }
+.openapp-txt { flex: 1; line-height: 1.25; }
+.openapp-banner .btn { flex-shrink: 0; }
+.openapp-x { flex-shrink: 0; width: 26px; height: 26px; border: none; background: transparent; color: var(--color-on-accent); font-size: var(--text-title); line-height: 1; cursor: pointer; opacity: 0.85; }
+@keyframes quip-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* phone: live TV connection status (heartbeat) on the Connect-to-TV card */
+.live-status { display: flex; align-items: center; gap: 11px; }
+.live-status-text { min-width: 0; }
+.live-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; background: var(--color-text-subtle); }
+.live-dot.on { background: var(--color-success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 22%, transparent); animation: live-pulse 2s ease-in-out infinite; }
+.live-dot.off { background: var(--color-danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-danger) 20%, transparent); }
+.live-dot.wait { background: var(--color-text-subtle); animation: live-pulse 1.4s ease-in-out infinite; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* phone: the OUTBOUND half of the live link — whether what you changed here has
+   actually reached the cloud. The heartbeat dot above answers "is the TV there?",
+   this one answers "did my change get out?". */
+.sync-line {
+  display: flex; align-items: center; gap: 9px;
+  margin-top: 12px; padding: 9px 11px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  font-size: var(--text-caption); line-height: 1.45; color: var(--color-text-subtle);
+}
+.sync-line.warn { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); color: var(--color-text); }
+.sync-line.off { border-color: color-mix(in srgb, var(--color-danger) 45%, var(--color-border)); color: var(--color-text); }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--color-text-subtle); }
+.sync-dot.on { background: var(--color-success); }
+.sync-dot.wait { background: var(--color-accent); animation: live-pulse 1.1s ease-in-out infinite; }
+.sync-dot.warn { background: var(--color-accent); animation: live-pulse 1.1s ease-in-out infinite; }
+.sync-dot.off { background: var(--color-danger); }
+/* the raw reason a push failed — small, selectable, wraps rather than truncates,
+   because the whole point is that it can be read out or copied */
+.sync-why {
+  margin: 6px 2px 0; padding: 6px 9px;
+  border-radius: var(--radius-control); background: var(--color-surface-raised);
+  font-family: var(--font-numeric); font-size: var(--text-caption); line-height: 1.5;
+  color: var(--color-text-subtle); word-break: break-word; user-select: text;
+}
+
+/* phone: 4-digit "Connect to TV" code entry.
+   NOTE: named .code-cell (not .code-box) on purpose — .code-box is the multi-line
+   URL / share-code display (see near .qr-wrap); reusing that name here clobbered it
+   and scrambled the "Show on TV" link into a tiny 68px box. Keep them separate. */
+.code-cells { display: flex; gap: 10px; justify-content: center; }
+.code-cell {
+  flex: 1; min-width: 0; max-width: 68px; height: 58px; text-align: center;
+  font-family: var(--font-numeric); font-weight: 700; font-size: var(--num-md); color: var(--color-text);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-control);
+  transition: border-color var(--motion-fast);
+}
+.code-cell:focus { outline: none; border-color: var(--color-accent); }
+
+/* Live Session code shown on the Table tab */
+
+
+/* ============================================================
+   SETTINGS — style picker
+   ============================================================ */
+.style-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.style-opt {
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  padding: 8px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  transition: border-color var(--motion-fast);
+}
+.style-opt.active { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.style-swatch {
+  height: 54px; border-radius: var(--radius-control); overflow: hidden; position: relative;
+  display: flex; align-items: flex-end; padding: 7px;
+}
+.style-swatch .sw-dot { width: 16px; height: 16px; border-radius: 50%; }
+.style-name { font-size: var(--text-caption); font-weight: 600; color: var(--color-text); text-align: center; }
+.style-opt:not(.active) .style-name { color: var(--color-text-muted); }
+
+/* Starting-stack card (Table tab) — the stack everyone gets for the buy-in */
+.start-stack-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
+  gap: 6px; margin-top: 10px; font-family: var(--font-numeric); font-size: var(--text-label);
+  font-variant-numeric: tabular-nums; color: var(--color-text);
+}
+.start-stack-meta b { color: var(--color-accent); font-size: var(--text-body); }
+
+/* TV background preset swatches (Table → TV broadcast) */
+.bg-preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.bg-preset {
+  position: relative; height: 54px; border-radius: var(--radius-control); overflow: hidden;
+  background-size: cover; background-position: center; border: 2px solid transparent;
+}
+.bg-preset.active { border-color: var(--color-accent); }
+.bg-preset span {
+  position: absolute; left: 6px; bottom: 4px; font-size: var(--text-caption); font-weight: 700; color: var(--white);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.75); letter-spacing: 0.01em;
+}
+
+/* ---- background folders: one collapsible row per mood ----
+   Three dozen presets in one grid is a wall of thumbnails you have to scroll past
+   to reach anything else on the tab; folded away it is seven rows. */
+.bg-folders { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.bg-folder { border: 1px solid var(--color-border); border-radius: var(--radius-control); overflow: hidden; }
+.bg-folder.open { border-color: var(--color-accent-line); }
+.bg-folder-h {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 9px 10px; background: var(--color-surface-raised);
+  font-size: var(--text-label); font-weight: 600; color: inherit; text-align: left;
+}
+.bg-folder-caret { display: inline-flex; transform: rotate(90deg); transition: transform var(--motion-fast) var(--motion-ease); opacity: 0.7; }
+.bg-folder.open .bg-folder-caret { transform: rotate(-90deg); }
+.bg-folder-name { flex: 1; min-width: 0; }
+/* the folder holding the background that is actually in use */
+.bg-folder-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent); flex-shrink: 0; }
+.bg-folder-n { font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.bg-folder .bg-preset-grid { padding: 8px; margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .bg-folder-caret { transition: none; } }
+
+/* ============================================================
+   Feature pack: bounty, league, moments, penalties, emojis,
+   custom accent, + TV crown / color-up / elimination / confetti
+   ============================================================ */
+
+/* --- player emoji picker (remote) --- */
+
+/* A few hundred emojis in labelled groups: the SCROLLER is the whole picker now, so
+   a group heading scrolls with its own grid instead of every grid scrolling alone. */
+.emoji-picker {
+  margin: 8px 0 4px; max-height: 288px; overflow-y: auto; padding-right: 2px;
+  overscroll-behavior: contain;
+}
+.emoji-group-label {
+  position: sticky; top: 0; z-index: 1; padding: 4px 0 3px; background: var(--color-surface);
+  font-size: var(--text-caption); font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.emoji-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px;
+  margin-bottom: 8px;
+}
+.emoji-opt {
+  width: 100%; aspect-ratio: 1; border-radius: var(--radius-control); font-size: var(--num-md); background: var(--color-surface-raised);
+  border: 1px solid var(--color-border); display: grid; place-items: center;
+}
+.emoji-opt.active { border-color: var(--color-accent); background: var(--color-accent-soft); }
+
+/* --- knockout-bounty attribution (remote) --- */
+.ko-pick { margin-top: 8px; padding: 10px; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.ko-pick-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ko-pick-grid .ko-skip { color: var(--color-text-subtle); }
+
+/* --- hand-of-the-night moments (remote) --- */
+.moment-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.moment-row { display: flex; align-items: center; gap: 8px; }
+.moment-txt { flex: 1; font-size: var(--text-label); line-height: 1.4; }
+
+/* --- generic removable pill list (penalties / house rules) --- */
+.chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-list-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 11px;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--sheet-radius);
+  font-size: var(--text-caption); line-height: 1.3;
+}
+.chip-list-item button { width: 20px; height: 20px; border-radius: 50%; background: var(--color-border); color: var(--color-text-muted); font-size: var(--text-body); line-height: 1; }
+.chip-list-item button:hover { color: var(--color-danger); }
+
+/* --- season league table (Cash tab) --- */
+.league-table { display: flex; flex-direction: column; }
+.league-h, .league-row {
+  display: grid; grid-template-columns: 2.2em 1fr 3em 5.5em 4em; gap: 6px; align-items: center;
+  padding: 8px 2px;
+}
+.league-h { border-bottom: 1px solid var(--color-border); font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-subtle); }
+.league-row { border-bottom: 1px solid var(--color-border); }
+.league-row:last-child { border-bottom: none; }
+.league-c-rank { text-align: center; font-weight: 700; }
+.league-c-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.league-c-num { text-align: right; font-family: var(--font-numeric); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.league-c-num.pos { color: var(--color-success); }
+.league-c-num.neg { color: var(--color-danger); }
+.league-history { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.league-game-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--text-caption); color: var(--color-text-muted); }
+
+/* --- custom accent swatch --- */
+.accent-opt.custom-accent .dot { background-size: cover; }
+@keyframes colorup-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes confetti-fall {
+  0% { transform: translateY(-14vh) rotate(0deg); }
+  100% { transform: translateY(120vh) rotate(760deg); }
+}
+
+/* --- Player roster (Table tab): the one place players are managed --- */
+.pr-list { display: flex; flex-direction: column; }
+.pr-row { padding: 10px 0; border-top: 1px solid var(--color-border); }
+.pr-row:first-child { border-top: 0; padding-top: 2px; }
+.pr-row.is-out { opacity: .58; }
+.pr-top { display: flex; align-items: center; gap: 8px; }
+.pr-emoji { width: 36px; height: 36px; flex: none; border-radius: var(--radius-control); font-size: var(--num-md); line-height: 1;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit; }
+.pr-name { flex: 1; min-width: 0; font-weight: 600; }
+.pr-more { width: 44px; height: 44px; flex: none; font-size: var(--text-lead); }
+.pr-more.active { color: var(--color-accent); }
+.pr-stats { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 6px;
+  font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.pr-k { color: var(--color-text-subtle); }
+.pr-v { font-weight: 600; }
+.pr-rebuy { padding: 3px 9px; }
+.pr-stack { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit;
+  font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.pr-stack b { font-weight: 700; }
+.pr-stack.active { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent) inset; }
+.pr-count-ic { opacity: .6; }
+/* Typing the stack as money — the primary path, so it gets the accent frame. */
+.pr-stackedit { margin-top: 8px; padding: 9px 10px; border-radius: var(--radius-control);
+  background: var(--color-accent-soft); border: 1px solid var(--color-accent-line); }
+.pr-stackedit .input { font-size: var(--text-lead); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* the two exact paths out of a typed estimate: tally it, or measure it */
+.pr-exact { display: flex; gap: 8px; margin-top: 8px; }
+.pr-exact .btn { flex: 1; min-width: 0; white-space: nowrap; }
+.quick-chip.is-set { border-color: var(--color-accent-line); color: var(--color-accent); }
+.pr-menu { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.pr-cashout { margin-top: 8px; }
+.pr-actions { display: flex; gap: 8px; margin-top: 12px; }
+.pr-actions .btn { flex: 1; }
+.pr-totals { display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px;
+  font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.pr-stats .pos, .pr-totals .pos { color: var(--color-success); font-weight: 600; }
+.pr-stats .neg, .pr-totals .neg { color: var(--color-danger); font-weight: 600; }
+.dealer-name { flex: 1; font-weight: 500; }
+
+/* --- Counting round: tally each stack by colour, player by player --- */
+/* Sized to the VISIBLE viewport, not the window: where the keyboard does not resize
+   the webview, `inset: 0` would leave the numpad and the confirm bar underneath it.
+   See lib/viewport.ts. */
+.cr-sheet { position: fixed; inset: 0 0 auto 0; height: var(--vvh, 100%);
+  z-index: 60; display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text); }
+.cr-head { position: relative; padding: 16px 54px 12px 16px; border-bottom: 1px solid var(--color-border); }
+.cr-step { font-size: var(--text-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-subtle); }
+.cr-title { font-size: var(--text-heading); font-weight: 700; font-family: var(--font-display); }
+.cr-prev { margin-top: 2px; font-size: var(--text-caption); color: var(--color-text-muted); }
+.cr-x { position: absolute; right: 10px; top: 14px; width: 34px; height: 34px; }
+.cr-body { flex: 1; overflow: auto; padding: 12px 16px 16px; }
+/* Counting round: how the stack is entered (money by default, colours on request) */
+.cr-mode { margin-bottom: 12px; }
+.cr-money { padding: 2px 0 4px; }
+.cr-money-in { margin-top: 8px; }
+.cr-money-in .input { font-size: var(--num-md); font-weight: 800; padding: 12px 12px 12px 4px;
+  font-variant-numeric: tabular-nums; font-family: var(--font-display); }
+.cr-money-in .affix { font-size: var(--text-heading); }
+.cr-denom { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+.cr-swatch { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid; }
+.cr-denom-v { width: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cr-btn { min-width: 40px; height: 38px; border-radius: var(--radius-control); font-size: var(--text-body); font-weight: 600;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit; }
+.cr-btn.wide { min-width: 48px; }
+.cr-num { width: 58px; text-align: center; padding: 8px 4px; font-variant-numeric: tabular-nums; }
+.cr-denom-sum { flex: 1; text-align: right; font-size: var(--text-caption); color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums; }
+.cr-all { margin: 8px 0 2px; }
+/* Sticky: with the numpad up the list scrolls, and the figure being built is the one
+   thing that must never scroll out of sight. */
+.cr-total { position: sticky; bottom: 0; display: flex; justify-content: space-between;
+  align-items: baseline; margin: 10px 0 0; padding: 10px 0 12px; background: var(--color-bg);
+  border-top: 1px solid var(--color-border); font-variant-numeric: tabular-nums; }
+.cr-total b { font-size: var(--text-heading); color: var(--color-accent); font-family: var(--font-display); }
+.cr-bar { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.cr-note { font-size: var(--text-caption); margin-top: 10px; }
+
+/* --- Settle-up rows (Cash tab is read-only reporting now) --- */
+.cash-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; padding: 10px 0;
+  border-top: 1px solid var(--color-border); }
+.cash-row:first-child { border-top: 0; }
+.cash-name { flex: 1 1 100%; font-weight: 600; }
+.cash-fig { display: flex; flex-direction: column; gap: 2px; min-width: 74px;
+  font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.cash-fig label { font-size: var(--text-caption); letter-spacing: .05em; text-transform: uppercase; color: var(--color-text-subtle); }
+.cash-fig .pos { color: var(--color-success); }
+.cash-fig .neg { color: var(--color-danger); }
+
+/* --- Counting round: extras (numpad, pre-fill, inventory warning, movement) --- */
+.cr-num { min-width: 58px; height: 38px; padding: 0 6px; border-radius: var(--radius-control);
+  background: var(--color-surface); border: 1px solid var(--color-border); color: inherit;
+  font-size: var(--text-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cr-denom.active .cr-num { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-soft); }
+.cr-denom-sum.over { color: var(--color-danger); font-weight: 700; }
+.cr-prefill { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 10px;
+  border-radius: var(--radius-control); background: var(--color-accent-soft); border: 1px solid var(--color-accent-line); font-size: var(--text-caption); }
+.cr-prefill span { flex: 1; }
+/* Every chip colour on one scrollable line, pinned to the top of the list: the pad
+   below covers half the screen, so the way BETWEEN colours has to stay in sight. */
+.cr-strip { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; overflow-x: auto;
+  margin: 0 -16px 8px; padding: 4px 16px 8px; background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border); scrollbar-width: none; }
+.cr-strip::-webkit-scrollbar { display: none; }
+.cr-tab { display: flex; align-items: center; gap: 6px; flex: none; height: 38px; padding: 0 10px;
+  border-radius: var(--radius-control); background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  color: inherit; font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.cr-tab .cr-swatch { width: 16px; height: 16px; }
+.cr-tab-n { min-width: 20px; padding: 1px 5px; border-radius: var(--sheet-radius); background: var(--color-surface);
+  font-weight: 700; font-size: var(--text-caption); color: var(--color-text-subtle); }
+.cr-tab.has .cr-tab-n { color: var(--color-text); }
+.cr-tab.on { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.cr-tab.on .cr-tab-n { background: var(--color-accent); color: var(--color-on-accent); }
+.cr-pad-space { height: 34vh; }
+.cr-pad { border-top: 1px solid var(--color-border); background: var(--color-surface-raised); padding: 10px 12px; }
+/* the colour after this one — the pad walks the stack instead of being dismissed per colour */
+.cr-pad-next { display: flex; align-items: center; gap: 6px; }
+.cr-swatch.sm { width: 14px; height: 14px; }
+.cr-pad-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.cr-pad-val { font-size: var(--text-title); font-weight: 700; color: var(--color-accent); }
+.cr-pad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cr-key { height: 46px; border-radius: var(--radius-control); font-size: var(--text-title); font-weight: 600;
+  background: var(--color-surface); border: 1px solid var(--color-border); color: inherit; }
+.cr-key:active { background: var(--color-border); }
+
+/* the ruler lives where +20 used to: it counts full columns itself */
+.cr-ruler { min-width: 36px; font-size: var(--text-body); line-height: 1; }
+/* --- Small change: the colours the blinds left behind, folded into one figure --- */
+.cr-small { display: flex; align-items: center; gap: 8px; width: 100%; margin: 6px 0 2px;
+  padding: 9px 10px; border-radius: var(--radius-control); background: var(--color-surface-raised);
+  border: 1px solid var(--color-border); color: inherit; font: inherit; text-align: left; }
+.cr-small.folded { background: var(--color-accent-soft); border-color: var(--color-accent-line); }
+.cr-small-dots { display: flex; flex: none; }
+.cr-small-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid; margin-right: -5px; }
+.cr-small-txt { flex: 1; font-size: var(--text-caption); color: var(--color-text-muted); }
+.cr-small-sum { font-size: var(--text-label); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* --- The chip ruler: a length beside the phone, read back as a count --- */
+/* Sized to the WINDOW, not to the visible viewport the counting sheet uses. The
+   ladder's bottom edge is the instrument's zero, so it follows the glass and not
+   the keyboard: a ladder that shrank when the number pad opened would move the
+   physical zero mid-measurement. The sheet has no bottom bar for a keyboard to
+   bury, and the component measures whatever gap is left anyway (`belowPx`). */
+.ruler-sheet { z-index: 70; height: 100%; }
+.ruler-sheet .cr-title { display: flex; align-items: center; gap: 8px; }
+/* No bottom bar: close and confirm sit in the header, so the ladder can own every
+   pixel down to the glass. Chrome floating over its foot costs the same chips as
+   chrome below it — they just cannot be dragged to. */
+.ruler-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; }
+.ruler-head-txt { flex: 1; min-width: 0; }
+.ruler-head-txt .cr-prev { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ruler-head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.ruler-head-actions .icon-btn { width: var(--touch-min); height: var(--touch-min); }
+.ruler-go { min-width: 62px; padding: 9px 12px; font-size: var(--text-body); font-variant-numeric: tabular-nums; }
+.ruler-hint { margin: 10px 16px 2px; font-size: var(--text-label); color: var(--color-text-muted); }
+/* The stack's size, stated rather than assumed: a fixed 20 dead-ends on a ladder too
+   short to show it, and a fixed 6 hides under a thick case's lip. Above the ladder,
+   like everything else here — nothing may sit below it or float over its foot. */
+.ruler-step { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; }
+.ruler-step .cr-btn { min-width: 34px; height: 34px; }
+.ruler-step b { min-width: 30px; text-align: center; font-size: var(--text-title);
+  font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.ruler-step > span:last-child { font-size: var(--text-caption); color: var(--color-text-muted); }
+/* the strip IS the overview: what has been logged, and what it comes to */
+.ruler-strip { display: flex; align-items: center; gap: 10px; margin: 8px 16px 0; padding: 8px 10px;
+  border-radius: var(--radius-control); background: var(--color-surface-raised); border: 1px solid var(--color-border); }
+/* one line that scrolls, never a wrapping block: a wrapping strip grows as stacks
+   are logged and quietly eats the ladder it sits above, so the ruler would measure
+   fewer chips the more work you had done */
+.ruler-strip-list { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px;
+  align-items: center; height: 30px; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; font-size: var(--text-caption); }
+.ruler-strip-list::-webkit-scrollbar { display: none; }
+.ruler-chip { flex: none; }
+.ruler-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+  border-radius: var(--sheet-radius); background: var(--color-surface); border: 1px solid var(--color-border);
+  color: inherit; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ruler-chip i { font-style: normal; font-size: var(--text-caption); opacity: .45; }
+.ruler-chip.pending { border-style: dashed; border-color: var(--color-accent); background: var(--color-accent-soft); }
+.ruler-strip-sum { text-align: right; font-variant-numeric: tabular-nums; }
+.ruler-strip-sum b { display: block; font-size: var(--text-heading); font-family: var(--font-display); color: var(--color-accent); }
+.ruler-strip-sum span { font-size: var(--text-caption); color: var(--color-text-subtle); }
+/* a pile the phone physically hides: tapped, never measured */
+.ruler-tiny { display: flex; align-items: center; gap: 6px; margin: 8px 16px 0; }
+.ruler-tiny > span:first-child { flex: 1; font-size: var(--text-caption); color: var(--color-text-muted); }
+.ruler-tiny .cr-btn { min-width: 34px; height: 34px; }
+.ruler-tiny .cr-btn.on { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.ruler-type { display: flex; gap: 8px; margin: 8px 16px 0; }
+.ruler-type .input { flex: 1; font-variant-numeric: tabular-nums; }
+/* not clipped: the ticks are generated to fit, and the grip hangs below the line */
+/* flush to the bottom: every pixel under the ladder is range lost AND a taller
+   horizon, because the calibrated offset is measured from this edge down to the table */
+.ruler-stage { position: relative; flex: 1; margin: 8px 16px 0; min-height: 160px;
+  touch-action: none; -webkit-user-select: none; user-select: none; }
+/* ticks on the LEFT, grip on the right: the dragging thumb must not cover the scale */
+.ruler-tick { position: absolute; left: 0; width: 20px; height: 0;
+  border-top: 1px solid var(--color-text-subtle); opacity: .5; }
+.ruler-tick.five { width: 36px; opacity: .85; }
+.ruler-tick.col { width: 100%; border-top-color: var(--color-accent); opacity: 1; }
+.ruler-tick.col span { position: absolute; right: 0; bottom: 2px; font-size: var(--text-caption);
+  color: var(--color-text-subtle); font-variant-numeric: tabular-nums; }
+.ruler-bar { position: absolute; left: 0; right: 0; height: 0; z-index: 2; border-top: 3px solid var(--color-accent); }
+/* right-handed by default: the phone is held against the pile with the left hand and
+   dragged with the right thumb, so a grip on the left is a hand over the chips */
+.ruler-grip { position: absolute; right: 0; bottom: -19px; width: 38px; height: 38px;
+  border-radius: 50%; background: var(--color-accent); box-shadow: 0 1px 5px rgba(0,0,0,.4); }
+.ruler-grip::after { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 2px;
+  margin: -1px 0 0 -8px; border-radius: var(--rad-8); background: rgba(0,0,0,.35);
+  box-shadow: 0 -5px 0 rgba(0,0,0,.35), 0 5px 0 rgba(0,0,0,.35); }
+/* the readout rides ABOVE the line, clear of the ticks on one side and the grip on
+   the other — it must never sit under the thumb that is dragging */
+.ruler-read { position: absolute; left: 44px; bottom: 8px; padding: 3px 8px; border-radius: var(--radius-control);
+  background: var(--color-surface); border: 1px solid var(--color-accent-line); font-size: var(--text-label);
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ruler-read b { font-size: var(--text-title); font-family: var(--font-display); }
+/* the bottom edge of the screen — NOT zero, the table is below it */
+.ruler-base { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 3;
+  border-top: 3px dashed var(--color-text-subtle); }
+.ruler-foot { margin: 8px 16px 0; font-size: var(--text-caption); color: var(--color-text-subtle); }
+.ruler-foot.bad { color: var(--color-danger); }
+.ruler-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px 0; }
+.ruler-actions .btn { flex: 1; min-width: 0; white-space: nowrap; font-size: var(--text-label); }
+
+/* --- The counting round: one dragged bar per player, always adding up --- */
+.csr-row { display: grid; grid-template-columns: minmax(0, auto) auto 1fr auto; align-items: center;
+  gap: 4px 8px; padding: 10px 0 12px; border-top: 1px solid var(--color-border); }
+.csr-row:first-child { border-top: 0; }
+.csr-name { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 0;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.csr-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csr-emoji { font-size: var(--text-title); }
+.csr-crown { font-size: var(--text-label); }
+/* Not a label: the field the exact count is typed in, sitting next to the name */
+.csr-val { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit;
+  font-weight: 800; font-variant-numeric: tabular-nums; font-family: var(--font-display); }
+.csr-val:active { background: var(--color-border); }
+.csr-val-pen { font-family: var(--font-body); font-size: var(--text-caption); font-weight: 400; color: var(--color-text-subtle); }
+.csr-delta { min-width: 62px; text-align: right; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.csr-delta.pos { color: var(--color-success); }
+.csr-delta.neg { color: var(--color-danger); }
+/* the pin is a state, not a button you hunt for — it only lights up once it means something */
+.csr-pin { width: 30px; height: 30px; flex: none; border-radius: var(--radius-control); border: 0;
+  background: none; font-size: var(--text-label); opacity: .28; filter: grayscale(1); }
+.csr-pin.on { opacity: 1; filter: none; background: var(--color-accent-soft); }
+/* the bar owns the full row width under the name — that is the whole input */
+.csr-bar { grid-column: 1 / -1; margin-top: 2px; height: 10px; touch-action: pan-y; }
+.csr-row.is-set .csr-bar::-webkit-slider-thumb { border-width: 3px; }
+.csr-row.is-set .csr-bar::-moz-range-thumb { border-width: 3px; }
+
+/* --- The counting round when the phone goes round the table --- */
+/* Picked once per table, then remembered — see CountRound. */
+.pass-style { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto;
+  gap: 2px 12px; width: 100%; margin-bottom: 10px; padding: 14px; text-align: left;
+  border-radius: var(--radius-card); background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit; }
+.pass-style-icon { grid-row: 1 / 3; align-self: center; font-size: var(--num-md); text-align: center; }
+.pass-style b { font-size: var(--text-lead); }
+.pass-style .faint { font-size: var(--text-caption); line-height: 1.35; }
+
+/* "Who has the phone?" — every name a target big enough for a stranger's thumb */
+.pass-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;
+  margin-bottom: 12px; }
+.pass-card { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 104px;
+  padding: 14px 10px; border-radius: var(--radius-card); background: var(--color-surface-raised);
+  border: 1px solid var(--color-border); color: inherit; font: inherit; }
+.pass-card b { font-size: var(--text-body); }
+.pass-card-emoji { font-size: var(--num-md); line-height: 1; }
+.pass-card-state { font-size: var(--text-caption); color: var(--color-success); font-variant-numeric: tabular-nums; }
+/* counted, but still tappable: the wrong name gets picked, and that has to be undoable */
+.pass-card.done { background: var(--color-surface); border-color: var(--color-success); opacity: .75; }
+
+/* The last entry, kept visible and correctable without shuffling the name buttons */
+.pass-recent { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 12px;
+  padding: 9px 10px; border-radius: var(--radius-control); background: var(--color-surface-raised);
+  border: 1px solid var(--color-success); color: inherit; font: inherit; text-align: left; font-size: var(--text-label); }
+.pass-recent-tick { color: var(--color-success); font-weight: 700; }
+.pass-recent-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.pass-recent-edit { flex: none; font-size: var(--text-caption); font-weight: 700; color: var(--color-accent); }
+.pass-card.just { border-color: var(--color-success); opacity: 1; }
+
+/* One player, the whole screen */
+.pass-who { display: flex; align-items: center; gap: 8px; font-size: var(--num-md); }
+.pass-emoji { font-size: var(--num-md); }
+/* The one instrument on the screen sits in the middle of it, where a thumb is */
+.pass-body { display: flex; flex-direction: column; justify-content: center; }
+.pass-amount { margin: 0 0 18px; text-align: center; font-family: var(--font-display);
+  font-size: var(--num-lg); font-weight: 800; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.pass-bar { height: 14px; touch-action: pan-y; }
+.pass-bar::-webkit-slider-thumb { width: 34px; height: 34px; border-width: 3px; }
+.pass-bar::-moz-range-thumb { width: 34px; height: 34px; border-width: 3px; }
+.pass-from { margin-top: 14px; text-align: center; font-size: var(--text-label); }
+/* claiming more than the table still holds is allowed — and said out loud */
+.pass-from.over { color: var(--color-danger); font-weight: 600; }
+.pass-last { margin-top: 4px; text-align: center; font-size: var(--text-caption); }
+.pass-exact { margin-top: 18px; min-height: 48px; }
+.pass-take { min-height: 52px; font-size: var(--text-lead); }
+/* Shown until the first person has dragged anything, once per phone */
+.pass-hint { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 10px 12px;
+  border-radius: var(--radius-control); background: var(--color-accent-soft); border: 1px solid var(--color-accent-line);
+  font-size: var(--text-caption); }
+.pass-hint span { flex: 1; }
+
+/* The end of the round: the table against what the table counted */
+.pass-sums { margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+.pass-sums > div { display: flex; justify-content: space-between; align-items: baseline;
+  padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.pass-sums b { font-size: var(--text-title); font-family: var(--font-display); }
+.pass-diff.ok b { color: var(--color-text-subtle); }
+.pass-diff.pos b { color: var(--color-success); }
+.pass-diff.neg b { color: var(--color-danger); }
+
+/* The tick as the phone changes hands */
+.pass-flash { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  animation: pass-flash .9s ease-out forwards; }
+.pass-flash-tick { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%;
+  background: var(--color-success); color: var(--color-on-accent); font-size: var(--num-lg); }
+.pass-flash b { font-size: var(--text-lead); }
+@keyframes pass-flash {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .pass-flash { animation: none; } }
+
+/* --- Roster: stack trail, count age, undo --- */
+.pr-spark { color: var(--color-text-subtle); flex: none; }
+.pr-age { margin-top: 8px; text-align: right; font-size: var(--text-caption); color: var(--color-text-subtle); }
+.pr-age.is-stale { color: var(--color-accent); font-weight: 600; }
+/* A row's own age, and only once that row has gone stale — so a freshly counted
+   table shows none of these at all. Deliberately quiet: it is a footnote on the
+   stack figure it sits under, not a prompt. */
+.pr-row-age { margin-top: 2px; text-align: right; font-size: var(--text-caption); color: var(--color-text-subtle); }
+.snackbar { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 14px); transform: translateX(-50%);
+  z-index: 70; display: flex; align-items: center; gap: 10px; max-width: min(92vw, 420px);
+  padding: 8px 10px 8px 14px; border-radius: var(--radius-card); background: var(--color-border);
+  border: 1px solid var(--color-border); box-shadow: var(--shadow-raised); font-size: var(--text-label); }
+
+/* --- Player sheet (edit everything about one player) --- */
+.ps-name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.ps-name-row .input { flex: 1; font-weight: 600; }
+.ps-field { margin-bottom: 14px; }
+.ps-field > label { display: block; margin-bottom: 5px; font-size: var(--text-caption); font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+.ps-hint { font-size: var(--text-caption); margin: 5px 2px 0; line-height: 1.45; }
+.ps-status { padding: 10px 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.ps-net { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0;
+  font-size: var(--text-body); font-variant-numeric: tabular-nums; }
+.ps-net .pos { color: var(--color-success); }
+.ps-net .neg { color: var(--color-danger); }
+.ps-delete { color: var(--color-danger); }
+.pr-ko { flex: none; font-size: var(--text-caption); font-weight: 600; color: var(--color-accent); }
+.pr-menu { flex-wrap: wrap; }
+
+/* --- One-tap money amounts (buy-in prompts, stack editing) --- */
+.quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.quick-chip { padding: 5px 10px; border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit;
+  font-variant-numeric: tabular-nums; }
+.quick-chip:active { background: var(--color-border); }
+
+/* --- Stack typed for somebody who held nothing: buy-in, or just a correction? --- */
+.pr-restake { margin-top: 8px; padding: 9px 10px; border-radius: var(--radius-control);
+  background: var(--color-accent-soft); border: 1px solid var(--color-accent-line); }
+.pr-restake-q { font-size: var(--text-caption); font-weight: 600; }
+.pr-restake-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* --- What to physically hand over after a buy-in --- */
+.pr-handout { margin-top: 8px; padding: 9px 10px; border-radius: var(--radius-control);
+  background: var(--color-accent-soft); border: 1px solid var(--color-accent-line); }
+.pr-handout-h { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: var(--text-caption); font-weight: 600; }
+.pr-handout-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px;
+  font-size: var(--text-label); font-variant-numeric: tabular-nums; }
+.pr-handout-chip { display: inline-flex; align-items: center; gap: 5px; }
+.pr-handout-chip .cr-swatch { width: 16px; height: 16px; border-width: 1.5px; }
+
+/* --- Table-wide reset menu --- */
+.pr-table-menu { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px;
+  border-radius: var(--radius-control); background: var(--color-surface-raised); border: 1px solid var(--color-border); }
+.pr-table-menu .btn { justify-content: flex-start; }
+.danger-text { color: var(--color-danger); }
+
+
+/* ---- Table tab: the clock that stays put while you scroll ---- */
+.table-sticky {
+  /* Negative on BOTH counts, and they have to match: the margin lifts the bar over
+     the scrollport's top padding when the page is at rest, and the sticky offset
+     keeps it there once the page moves. With `top: 0` the bar pinned below that
+     padding instead and the cards scrolled through the gap it left. */
+  position: sticky; top: calc(-1 * var(--space-screen)); z-index: 12;
+  display: flex; align-items: center; gap: 10px;
+  margin: calc(-1 * var(--space-screen)) calc(-1 * var(--space-screen)) var(--sp-3); padding: var(--sp-2) var(--space-screen);
+  background: color-mix(in srgb, var(--color-bg) 86%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--color-border);
+}
+.table-sticky .ts-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ts-level { font-size: var(--text-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-subtle); }
+.ts-blinds { font-family: var(--font-numeric); font-size: var(--num-sm); font-weight: 700; line-height: 1.1; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.ts-time { font-size: var(--num-md); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  font-family: var(--font-numeric); letter-spacing: 0; }
+.ts-time.urgent { color: var(--color-danger); }
+.ts-play { width: var(--touch-min); height: var(--touch-min); flex: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--color-accent); color: var(--color-on-accent); border: none; }
+.ts-play:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* the way back to the stand — quieter than play, it is a move, not a command */
+.ts-tv { width: var(--touch-min); height: var(--touch-min); flex: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted);
+  transition: color var(--motion-fast), background var(--motion-fast); }
+.ts-tv:hover { color: var(--color-text); background: var(--color-border); }
+.ts-tv:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* ---- Table tab: the setup fold ---- */
+.setup-toggle { margin: 18px 2px 8px; }
+/* the TV code, folded away until a big screen is actually in the room */
+.connect-toggle { margin: 2px 2px 10px; }
+.setup-body { animation: screen-in var(--motion-base) ease-out; }
+
+/* ---- In-app confirmation (replaces window.confirm) ---- */
+.confirm-scrim { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center;
+  justify-content: center; padding: 24px; background: var(--color-scrim); backdrop-filter: blur(2px); }
+.confirm-box { width: min(100%, 380px); padding: 18px; border-radius: var(--radius-card);
+  background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-overlay); }
+.confirm-text { margin: 0 0 16px; font-size: var(--text-label); line-height: 1.5; }
+.confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.btn-danger { background: var(--color-danger); color: var(--color-bg); border-color: var(--color-danger); }
+
+/* ---- Roster row: tap-to-edit name, crown, live net ---- */
+.pr-name-btn { flex: 1; min-width: 0; text-align: left; padding: 4px 2px; background: none;
+  border: none; color: inherit; font: inherit; font-weight: 600; font-size: var(--text-label);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-name-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; border-radius: var(--rad-8); }
+/* The chip leader, marked on the name itself: heavier, in the accent, with a hairline
+   underline that hugs the text. Deliberately not a badge or an icon — the row already
+   carries the player's emoji, and a second glyph there was read as part of it. */
+.pr-name-btn.leader {
+  font-weight: 800; color: var(--color-accent);
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+}
+.pr-net { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* --- Settle-up: the provisional note under "who pays whom" --- */
+.settle-note { font-size: var(--text-caption); line-height: 1.45; margin: 10px 2px; }
+.settle-note.center { text-align: center; margin-bottom: 0; }
+
+/* the app-level "press back again" hint reuses the snackbar, centred and text-only */
+.app-toast { justify-content: center; padding: 9px 16px; }
+
+/* the two between-hands figures in the sticky bar: how deep, how many left */
+.ts-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
+  font-size: var(--text-caption); line-height: 1.25; color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* roster sort cycle (only once the table is big enough to need it) */
+.pr-sort { background: none; border: none; padding: 2px 0 2px 8px; font: inherit;
+  color: var(--color-text-subtle); cursor: pointer; }
+.pr-sort:hover { color: var(--color-text-muted); }
+
+/* Fiddly little controls keep their look but get a real 44px target. */
+.pr-more, .pr-emoji, .preset-x { position: relative; }
+/* .cr-x is already absolutely positioned in the sheet header — it is its own
+   containing block, so it must NOT be turned relative here. */
+.pr-more::after, .pr-emoji::after, .preset-x::after, .cr-x::after {
+  content: ''; position: absolute; top: 50%; left: 50%;
+  width: 44px; height: 44px; transform: translate(-50%, -50%);
+}
+.pr-stack { min-height: 34px; padding: 6px 10px; }
+
+/* The same trick for the row's WIDE controls, which the 44px square above does
+   not fit: they are long enough already and only ever too short. The target
+   grows down the middle to 44px and the drawn box does not move.
+
+   Vertical only, deliberately. These sit in a row a few pixels from their
+   neighbours, and a target that grew sideways would reach over the one next to
+   it — a rebuy that sometimes opens the stack editor is worse than a rebuy that
+   is 26px tall. Height is where the misses actually are.
+
+   Measured at the table: rebuy 61x26, the sort cycle 49x20, the stack figure
+   99x34, the level stepper 30x28.
+
+   The player's NAME is not in this list and cannot be: it ellipsises, which means
+   `overflow: hidden`, which clips a pseudo-element back to the box it was meant to
+   grow past. At 284x29 it is over the 24px floor and the width does the work, so
+   it is left alone rather than given a target that silently does nothing. */
+.pr-rebuy, .pr-sort, .pr-stack, .stepper.sm > button { position: relative; }
+.pr-rebuy::after,
+.pr-sort::after,
+.pr-stack::after,
+.stepper.sm > button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+/* The stepper's two buttons have the level's name between them, so there is room
+   to take the width as well — they are the smallest targets in the app at 30x28. */
+.stepper.sm > button::after { left: -6px; right: -6px; }
+
+/* how long ago the last push actually landed — "synced" alone hides a stale link */
+.sync-age { margin-left: auto; color: var(--color-text-subtle); font-variant-numeric: tabular-nums; }
+
+/* ---- Full-screen clock: the phone lying in the middle of the table ---- */
+.clock-focus {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(4px, 1.2vmin, 14px);
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--color-bg); color: var(--color-text);
+  animation: screen-in var(--motion-base) ease-out;
+}
+.cf-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; }
+.cf-level { font-size: clamp(12px, 2.4vmin, 20px); letter-spacing: .14em;
+  text-transform: uppercase; color: var(--color-text-subtle); }
+.cf-blinds { font-size: clamp(28px, 9vmin, 76px); font-weight: 800; letter-spacing: -.02em;
+  font-family: var(--font-display); font-variant-numeric: tabular-nums; color: var(--color-accent); }
+.cf-ante { font-size: .45em; font-weight: 600; color: var(--color-text-muted); letter-spacing: 0; }
+.cf-time { font-size: clamp(64px, 26vmin, 260px); font-weight: 800; line-height: .95;
+  font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.cf-time.urgent { color: var(--color-danger); }
+.cf-next { font-size: clamp(13px, 2.6vmin, 24px); color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums; }
+.cf-controls { display: flex; align-items: center; gap: 18px; margin-top: clamp(10px, 3vmin, 34px); }
+.cf-play { width: clamp(58px, 13vmin, 96px); aspect-ratio: 1; border-radius: 50%; border: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--color-accent); color: var(--color-on-accent); }
+.cf-play:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+/* the sticky-bar time is the way in, so it has to look pressable */
+.ts-time-btn { background: none; border: none; padding: 0 2px; color: inherit; cursor: pointer; }
+/* Play and "back to the stand" are one group only where the strip is a column —
+   see `.support-table`. In the strip they are two more items on the row, which is
+   what `display: contents` leaves them as. */
+.ts-actions { display: contents; }
+
+/* ---- Landscape on a phone (shell part lives in design/shell.css) ---- */
+@media (orientation: landscape) and (max-height: 540px) {
+  .table-sticky { margin-inline: -14px; margin-bottom: 10px; padding: 7px 14px; }
+}
+
+/* the player count when the roster owns it: a figure, not a control */
+
+
+
+
+/* --- TV background picker: the ones drawn for this style, then your own photos --- */
+.bg-preset.matches { outline: 1px solid var(--color-accent-line); outline-offset: -1px; }
+.bg-fav-head { display: flex; flex-direction: column; gap: 2px; margin: 14px 2px 8px;
+  font-size: var(--text-label); font-weight: 600; }
+.bg-fav-head .faint { font-size: var(--text-caption); font-weight: 400; }
+.bg-fav-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.bg-fav { position: relative; flex: none; }
+.bg-fav-pick { width: 84px; height: 50px; border-radius: var(--radius-control); border: 1px solid var(--color-border);
+  background-size: cover; background-position: center; display: block; }
+.bg-fav.active .bg-fav-pick { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent) inset; }
+.bg-fav-x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: var(--text-label); line-height: 1;
+  background: var(--color-border); border: 1px solid var(--color-border); color: var(--color-text-muted); }
+.bg-fav-x:hover { color: var(--color-danger); }
+
+/* --- People picker: seat the regulars --- */
+.cr-foot { padding: 12px 16px calc(12px + var(--safe-bottom)); border-top: 1px solid var(--color-border);
+  background: var(--color-surface); }
+.pp-list { margin-top: 14px; }
+.pp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid var(--color-border); }
+.pp-row.is-seated { opacity: .5; }
+.pp-emoji { font-size: var(--num-md); line-height: 1; background: none; border: none; padding: 2px; }
+.pp-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  background: none; border: none; padding: 6px 0; font: inherit; color: inherit; text-align: left; }
+.pp-name { font-weight: 600; font-size: var(--text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-tag { font-size: var(--text-caption); color: var(--color-text-subtle); }
+.pp-check { margin-left: auto; color: var(--color-accent); font-weight: 800; }
+.pp-row.is-on { background: var(--color-accent-soft); border-radius: var(--radius-control); }
+.pp-edit { flex-basis: 100%; padding: 10px 0 4px; display: flex; flex-direction: column; gap: 10px; }
+
+/* "same as last time" carries the names so you can see who you are about to seat */
+.pr-lineup-names { display: block; margin-top: 3px; font-size: var(--text-caption); font-weight: 500;
+  opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* --- Chip sets: which box of chips is on the table tonight --- */
+.set-bar { margin-bottom: 12px; }
+.set-list { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; }
+.set-chip { flex: none; padding: 6px 12px; border-radius: var(--sheet-radius); font-size: var(--text-label); font-weight: 600;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted); }
+.set-chip.active { background: var(--color-accent-soft); border-color: var(--color-accent-line); color: var(--color-accent); }
+.set-chip.add { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-subtle); }
+.set-actions { display: flex; gap: 6px; align-items: center; }
+.set-rename { flex: 1; font-size: var(--text-label); }
+
+/* --- First run: three questions, then get out of the way --- */
+.onb { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text);
+  padding: max(14px, var(--safe-top)) 16px max(14px, var(--safe-bottom)); }
+.onb-top { display: flex; align-items: center; }
+.onb-step { font-size: var(--text-caption); letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-subtle); }
+.onb-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; }
+.onb-h { font-size: var(--num-md); font-weight: 800; letter-spacing: -.03em; font-family: var(--font-display); }
+.onb-p { color: var(--color-text-muted); font-size: var(--text-label); margin: 6px 0 26px; }
+.onb-field { animation: screen-in var(--motion-base) ease-out; }
+.onb-q { font-size: var(--text-title); font-weight: 700; }
+.onb-sub { font-size: var(--text-label); margin: 4px 0 16px; }
+.onb-money .input { font-size: var(--num-md); font-weight: 800; padding: 12px 12px 12px 4px; font-variant-numeric: tabular-nums; }
+.onb-money .affix { font-size: var(--text-heading); }
+.onb-quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.onb-players, .onb-hours { display: flex; flex-wrap: wrap; gap: 9px; }
+.onb-num { min-width: 54px; padding: 14px 10px; border-radius: var(--radius-control); font-size: var(--text-lead); font-weight: 700;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text);
+  font-variant-numeric: tabular-nums; }
+.onb-num.wide { flex: 1; min-width: 74px; }
+.onb-num.active { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); }
+/* First run: which box of chips is on the table, and what the app should look
+   like. Both reuse the rows and swatches Settings and the Chips tab already
+   have — a second copy of either is how a new skin ends up half-added. */
+.onb-sets { margin-top: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-card);
+  padding: 2px 12px; background: var(--color-surface); }
+.onb-sets .preset-set-row:last-child { border-bottom: none; }
+.onb-sets .preset-set-row.active .preset-set-text b { color: var(--color-accent); }
+.onb-sets .preset-set-row.active { position: relative; }
+.onb-sets .preset-set-row.active::after { content: '✓'; margin-left: auto; color: var(--color-accent); font-weight: 700; }
+
+.onb-plan { margin-top: 18px; padding: 12px 14px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+.onb-plan b { font-size: var(--text-body); }
+.onb-plan span { font-size: var(--text-caption); color: var(--color-text-muted); }
+.onb-foot { display: flex; align-items: center; gap: 10px; padding-top: 14px; }
+
+/* --- Table tools: side pots + colouring up --- */
+.tt-row { display: flex; align-items: center; gap: 9px; padding: 7px 0;
+  border-bottom: 1px solid var(--color-border); }
+.tt-emoji { font-size: var(--text-heading); line-height: 1; }
+.tt-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--text-label);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-fold { padding: 3px 9px; border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-subtle); }
+.tt-fold.on { background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  border-color: var(--color-danger); color: var(--color-danger); }
+.tt-amount { width: 108px; flex: none; }
+.tt-amount .input { text-align: right; font-variant-numeric: tabular-nums; }
+.tt-step { flex: none; }
+.tt-count { width: 44px; text-align: center; background: none; border: none; color: inherit;
+  font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tt-out { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.tt-pot { padding: 9px 0; border-bottom: 1px solid var(--color-border); }
+.tt-pot-h { display: flex; align-items: baseline; gap: 10px; }
+.tt-pot-amt { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums;
+  font-family: var(--font-display); color: var(--color-accent); }
+.tt-pot-who { margin-top: 2px; font-size: var(--text-caption); color: var(--color-text-muted); }
+.tt-total { margin-top: 12px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tt-note { font-size: var(--text-caption); color: var(--color-text-muted); line-height: 1.5; margin: 10px 2px; }
+.tt-pick { display: flex; gap: 14px; flex-wrap: wrap; }
+.tt-pick-col { flex: 1; min-width: 140px; }
+.tt-pick-col label { display: block; font-size: var(--text-caption); letter-spacing: .05em;
+  text-transform: uppercase; color: var(--color-text-subtle); margin-bottom: 6px; }
+.tt-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.tt-chip { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 5px 7px; border-radius: var(--radius-control); background: var(--color-surface-raised);
+  border: 1px solid var(--color-border); font-size: var(--text-caption); font-weight: 700;
+  font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.tt-chip.active { border-color: var(--color-accent); color: var(--color-accent); background: var(--color-accent-soft); }
+.tt-race-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 7px 0; border-bottom: 1px solid var(--color-border); font-size: var(--text-label); }
+.tt-race-get { font-variant-numeric: tabular-nums; }
+.tt-race-left { margin-left: auto; font-size: var(--text-caption); color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums; }
+
+.tools-btn { margin-top: 10px; }
+
+/* --- Payout split on the phone --- */
+.payout-list { margin-top: 12px; }
+.payout-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0;
+  border-bottom: 1px solid var(--color-border); font-variant-numeric: tabular-nums; }
+.payout-place { font-weight: 800; min-width: 2.2em; font-family: var(--font-display); }
+.payout-pct { font-size: var(--text-caption); color: var(--color-text-subtle); }
+.payout-amt { margin-left: auto; font-weight: 700; color: var(--color-accent); }
+.payout-note { font-size: var(--text-caption); margin: 10px 2px; }
+
+/* --- Carried-over balances --- */
+.carry-row { display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-bottom: 1px solid var(--color-border); }
+.carry-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--text-label);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carry-amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cash-carried { flex-basis: 100%; font-size: var(--text-caption); color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums; }
+.t-pay { margin-left: 8px; padding: 3px 9px; border-radius: var(--sheet-radius); font-size: var(--text-caption);
+  font-weight: 600; background: var(--color-accent-soft); border: 1px solid var(--color-accent-line); color: var(--color-accent); }
+
+/* "can I still buy in?" — answered in the bar everybody already looks at */
+.ts-latereg { font-size: var(--text-caption); font-weight: 700; letter-spacing: .02em;
+  padding: 3px 8px; border-radius: var(--sheet-radius); white-space: nowrap;
+  background: var(--color-accent-soft); border: 1px solid var(--color-accent-line); color: var(--color-accent); }
+.ts-latereg.closed { background: var(--color-surface-raised); border-color: var(--color-border); color: var(--color-text-subtle); }
+
+/* --- Chip-set presets: start from a box that exists --- */
+.preset-sets { margin-bottom: 12px; }
+.preset-set-row { display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 9px 0; border: none; border-bottom: 1px solid var(--color-border);
+  background: none; color: inherit; text-align: left; }
+.preset-set-swatches { display: inline-flex; }
+.preset-set-swatches i { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid;
+  margin-right: -6px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.preset-set-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.preset-set-text b { font-size: var(--text-label); }
+.preset-set-text span { font-size: var(--text-caption); color: var(--color-text-subtle); }
+
+/* --- "What you are short of": a shopping list, not just a red warning --- */
+
+
+
+
+
+/* --- Tonight, in order --- */
+.tl-list { display: flex; flex-direction: column; }
+.tl-row { display: flex; align-items: baseline; gap: 9px; padding: 6px 0;
+  border-bottom: 1px solid var(--color-border); font-size: var(--text-label); }
+.tl-row:last-child { border-bottom: none; }
+.tl-time { font-variant-numeric: tabular-nums; color: var(--color-text-subtle); font-size: var(--text-caption);
+  min-width: 3.4em; }
+.tl-icon { font-size: var(--text-label); }
+.tl-txt { flex: 1; min-width: 0; }
+
+/* --- Season stats: the part people argue about --- */
+.ss-badges { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.ss-badge { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ss-badge-k { font-size: var(--text-caption); color: var(--color-text-muted); }
+.ss-badge-v { margin-left: auto; font-size: var(--text-label); font-weight: 700;
+  font-variant-numeric: tabular-nums; }
+.ss-h2h-head { display: flex; align-items: baseline; gap: 10px; font-weight: 600; font-size: var(--text-label); }
+.ss-h2h-head .faint { margin-left: auto; font-size: var(--text-caption); font-weight: 400; }
+.ss-names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.ss-name { padding: 5px 11px; border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 600;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted); }
+.ss-name.a, .ss-name.b { background: var(--color-accent-soft); border-color: var(--color-accent-line); color: var(--color-accent); }
+.ss-h2h { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-control);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); }
+.ss-h2h-line { font-size: var(--text-label); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ss-h2h-swing { margin-top: 3px; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.ss-players { display: flex; flex-direction: column; }
+.ss-player { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 7px 0;
+  border-bottom: 1px solid var(--color-border); }
+.ss-player:last-child { border-bottom: none; }
+.ss-player-name { font-weight: 600; font-size: var(--text-label); }
+.ss-player-meta { font-size: var(--text-caption); color: var(--color-text-subtle); }
+.ss-player-avg { margin-left: auto; font-size: var(--text-label); font-weight: 700;
+  font-variant-numeric: tabular-nums; }
+.ss-player-avg i { font-style: normal; font-weight: 400; font-size: var(--text-caption); color: var(--color-text-subtle); }
+
+/* --- Which phone is this? --- */
+.role-choice .onb-body { gap: 12px; }
+.role-opt { display: flex; align-items: flex-start; gap: 14px; width: 100%; text-align: left;
+  padding: 16px; border-radius: var(--radius-card); background: var(--color-surface); border: 1px solid var(--color-border);
+  color: inherit; margin-top: 12px; }
+.role-opt:hover { border-color: var(--color-accent-line); }
+.role-opt-ic { font-size: var(--num-md); line-height: 1; }
+.role-opt b { display: block; font-size: var(--text-body); }
+.role-opt i { display: block; margin-top: 3px; font-style: normal; font-size: var(--text-caption);
+  color: var(--color-text-muted); line-height: 1.5; }
+
+/* --- A guest's own phone --- */
+.guest .screen { padding-bottom: calc(var(--safe-bottom) + 24px); }
+.guest-me { display: flex; align-items: center; gap: 12px; }
+.guest-me-emoji { font-size: var(--num-md); line-height: 1; }
+.guest-me-name { font-weight: 700; font-size: var(--text-lead); }
+.guest-me-stack { text-align: right; }
+.guest-me-stack .k { display: block; font-size: var(--text-caption); letter-spacing: .05em;
+  text-transform: uppercase; color: var(--color-text-subtle); }
+.guest-me-stack b { font-size: var(--text-title); font-variant-numeric: tabular-nums; color: var(--color-accent); }
+.guest-clock { text-align: center; }
+.guest-level { font-size: var(--text-caption); letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-subtle); }
+.guest-blinds { font-size: var(--num-md); font-weight: 800; color: var(--color-accent); font-family: var(--font-display);
+  font-variant-numeric: tabular-nums; margin-top: 2px; }
+.guest-time { font-size: var(--num-lg); font-weight: 800; font-family: var(--font-display);
+  font-variant-numeric: tabular-nums; letter-spacing: -.03em; margin-top: 4px; }
+.guest-row { display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-bottom: 1px solid var(--color-border); }
+.guest-row:last-child { border-bottom: none; }
+.guest-row.is-out { opacity: .45; text-decoration: line-through; }
+.guest-row-emoji { font-size: var(--text-title); }
+.guest-row-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--text-label);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guest-row-stack { font-weight: 700; font-variant-numeric: tabular-nums; font-size: var(--text-label); }
+
+/* --- People asking to be seated from their own phone --- */
+.join-card { border-color: var(--color-accent-line); }
+.join-row { display: flex; align-items: center; gap: 9px; padding: 7px 0;
+  border-bottom: 1px solid var(--color-border); }
+.join-row:last-child { border-bottom: none; }
+.join-emoji { font-size: var(--text-heading); line-height: 1; }
+.join-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--text-label);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.join-tag { font-size: var(--text-caption); color: var(--color-text-subtle); }
+
+/* --- Titles of the night --- */
+.award-row { display: flex; align-items: center; gap: 11px; padding: 9px 0;
+  border-bottom: 1px solid var(--color-border); }
+.award-row:last-of-type { border-bottom: none; }
+.award-ic { font-size: var(--text-heading); line-height: 1; }
+.award-text { flex: 1; min-width: 0; }
+.award-k { font-weight: 700; font-size: var(--text-label); }
+.award-d { font-size: var(--text-caption); color: var(--color-text-subtle); margin-top: 1px; }
+.award-who { font-weight: 700; font-size: var(--text-label); color: var(--color-accent); white-space: nowrap; }
+
+/* break at a wall-clock time — lives with the clock, not with the tournament rules */
+.break-at { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border); gap: 8px; }
+.break-at-in { width: 106px; flex: none; font-variant-numeric: tabular-nums; }
+
+/* the card each player drew for the button */
+.draw-card { margin-left: auto; margin-right: 8px; min-width: 3ch; text-align: center;
+  padding: 2px 7px; border-radius: var(--rad-8); font-weight: 800; font-size: var(--text-label);
+  background: var(--color-border); border: 1px solid var(--color-border); color: var(--color-text);
+  font-variant-numeric: tabular-nums; }
+.draw-card.red { color: var(--color-danger); }
+
+/* --- Hand-of-the-night vote (a guest's phone) --- */
+.vote-row { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+  padding: 10px 0; border: none; border-bottom: 1px solid var(--color-border);
+  background: none; color: inherit; font: inherit; }
+.vote-row:last-child { border-bottom: none; }
+.vote-row:disabled { opacity: .5; }
+.vote-row.mine .vote-txt { color: var(--color-accent); font-weight: 600; }
+.vote-txt { flex: 1; min-width: 0; font-size: var(--text-label); line-height: 1.45; }
+.vote-count { min-width: 1.6em; text-align: center; padding: 2px 7px; border-radius: var(--sheet-radius);
+  background: var(--color-border); border: 1px solid var(--color-border); font-size: var(--text-caption); font-weight: 700;
+  font-variant-numeric: tabular-nums; }
+.vote-mine { font-size: var(--text-caption); color: var(--color-accent); white-space: nowrap; }
+
+/* "the night should run about three hours" — length-first ladder building */
+.dur-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.dur-picks { display: flex; gap: 6px; }
+.dur-pick { padding: 6px 11px; border-radius: var(--sheet-radius); font-size: var(--text-caption); font-weight: 700;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums; }
+.dur-pick.active { background: var(--color-accent-soft); border-color: var(--color-accent-line); color: var(--color-accent); }
+
+/* ============================================================
+   Wide window — the Fold opened out, a tablet, a desktop window
+   ============================================================
+   Driven by `data-layout` on <html> rather than a media query, because the
+   change has to be animatable: see lib/windowLayout.ts, which owns the
+   threshold (600px in BOTH axes — the compact/medium boundary) and wraps the
+   swap in a view transition.
+
+   ONE pane, never two — at any width. Two equal columns were built for a Fold
+   lying down and turned down on the device (2026-09-30): the cards read as two
+   halves of a form, and the headings sit next to strangers. What the extra room
+   buys here instead: the tabs leave the bottom edge, the column gets wider, and
+   the grids of choices that were two-across open out.
+   ============================================================ */
+
+/* Header across the top, tabs down the left edge, the rail the full height of
+   the shell. The banner row is for the "open this in the app" strip and stays
+   0px high on the nights it is not there — an auto row with no item in it takes
+   no space, and every direct child of the shell has to be placed by name or the
+   grid invents a row for it underneath everything else. */
+
+
+
+
+/* Wider, but still a column — a card stretched across 800px stops being
+   readable long before it stops fitting. */
+
+/* the clock band still bleeds into the page's own padding, as on the phone */
+/* `> div` so this reaches the bar on the PAGE and not the copy that moved
+   into the side column, which has a card of its own to sit inside. */
+
+
+/* The bottom bar, stood on its end. Same four buttons — only the axis, the
+   pressed state and the edge it borders change. */
+
+
+
+/* …and the column gets a job at both ends. Four items pinned to the top of a
+   full-height strip is what made the rail look unfinished. The mark now sits at
+   its head, the tabs float in the middle, and the gear is anchored at its foot —
+   where a thumb reaches on a phone held open, rather than in the far top corner.
+   The header gives up its copies of both in exchange. */
+
+
+
+
+
+
+
+:root[data-layout='wide'] .app-header .header-gear { display: none; }
+
+
+/* The toast sat above the tab bar; there is no tab bar down there any more. */
+
+
+/* A sheet glued to the bottom edge of a big screen is a long way from the hand
+   holding it — centre it and let it be the dialog it already was. */
+:root[data-layout='wide'] .sheet-overlay { align-items: center; }
+:root[data-layout='wide'] .sheet {
+  max-width: 560px;
+  max-height: 86vh;
+  border-radius: var(--sheet-radius);
+  padding-bottom: 24px;
+}
+
+/* Three questions, still asked in a column. Stretched across the glass they
+   read as a form on a wall. */
+:root[data-layout='wide'] .onb { padding-inline: max(16px, calc((100% - 560px) / 2)); }
+
+/* The counting round and the table tools take the whole phone; on a screen this
+   size that is a wall of empty background with two rows of buttons on it. Same
+   panel, floated in the middle. `inset: 0` + `margin: auto` is what centres it,
+   `fit-content` is what stops an auto height stretching to fill between two
+   pinned edges, and the cap still comes from the VISIBLE viewport so the numpad
+   and the confirm bar stay above the keyboard (see lib/viewport.ts). */
+:root[data-layout='wide'] .cr-sheet {
+  inset: 0;
+  height: fit-content;
+  width: min(100% - 48px, 620px);
+  max-height: min(var(--vvh, 100%) - 48px, 760px);
+  margin: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--sheet-radius);
+  overflow: hidden;
+  /* Two shadows, and the second one is the scrim.
+     On a phone this sheet IS the screen, so there is nothing behind it to dim.
+     Floated in the middle of a Fold there is a whole app behind it, and without
+     a scrim a modal dialog reads as one more panel that happens to overlap the
+     others — which is exactly how this was reported. A spread shadow larger than
+     any viewport dims everything outside the panel without a second element to
+     position, and it cannot be out-stacked the way a sibling overlay can. */
+  box-shadow:
+    var(--shadow-overlay),
+    0 0 0 100vmax var(--color-scrim);
+}
+/* ...and the scrim has to CATCH taps, not just dim. A shadow is paint only, so
+   a tap beside the panel went straight through to the app behind it — seating
+   players, switching tabs on the rail, raising the blinds — under an open modal.
+   This is the hit target the shadow could not be: transparent, the size of the
+   window, and a child of the sheet at z-index -1, which puts it INSIDE the
+   sheet's own stacking context — above everything the sheet is above, below the
+   sheet's content, so it can never cover the dialog however the sheet ends up
+   stacked. `fixed` makes the viewport its containing block, which is also what
+   lets it escape the sheet's `overflow: hidden`. */
+:root[data-layout='wide'] .cr-sheet:not(.ruler-sheet)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
+/* ...except the chip ruler, which is an INSTRUMENT and not a dialog. Its scale
+   is calibrated as a distance from the table to the bottom of the GLASS, so the
+   ladder has to keep every pixel down to that edge at every window size — the
+   panel treatment above left it a 160px stub (eight chips) floating 220px above
+   the table on an unfolded Fold, which is not a ruler. Full width is right too:
+   the grip belongs under the thumb at the edge of the screen the pile is
+   standing against. */
+:root[data-layout='wide'] .cr-sheet.ruler-sheet {
+  inset: 0;
+  width: auto;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
+/* A guest's phone is one player's own card and the room's standings. It reads
+   as a column rather than a dashboard, and it has no tabs to turn into a rail,
+   so it keeps the phone shell at a comfortable width. */
+:root[data-layout='wide'] .app.guest {
+  display: flex;
+  max-width: 620px;
+}
+:root[data-layout='wide'] .guest .screen { padding: 18px 20px calc(24px + var(--safe-bottom)); }
+
+/* ---- What the width is actually FOR: choices stop stacking ----
+   These are the grids where two-across was a phone compromise. A skin, an
+   accent or a chip face is picked by looking at all of them at once, and on
+   this screen they all fit at once. */
+:root[data-layout='wide'] .style-grid { grid-template-columns: repeat(3, 1fr); }
+:root[data-layout='wide'] .accent-grid { grid-template-columns: repeat(8, 1fr); }
+:root[data-layout='wide'] .chip-art-grid { grid-template-columns: repeat(4, 1fr); }
+:root[data-layout='wide'] .bg-preset-grid { grid-template-columns: repeat(4, 1fr); }
+:root[data-layout='wide'] .seat-grid { grid-template-columns: repeat(3, 1fr); }
+
+/* --- Settings: the calibration slots, one row per screen and per way up --- */
+.ruler-slot { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.ruler-slot + .ruler-slot { border-top: 1px solid var(--color-border); }
+.ruler-slot-txt { min-width: 0; flex: 1; }
+.ruler-slot-name { font-weight: 700; font-size: var(--text-label); display: flex; align-items: baseline; gap: 7px; }
+/* which way the phone is being held at this moment — the only row with a button */
+.ruler-slot-now { font-size: var(--text-caption); font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--color-accent); background: var(--color-accent-soft); border-radius: var(--sheet-radius); padding: 1px 7px; }
+.ruler-slot-glass { font-weight: 400; font-size: var(--text-caption); color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums; }
+.ruler-slot-glass::before { content: ' · '; }
+.ruler-slot-actions { display: flex; gap: 6px; flex: none; }
+.ruler-slot-turn { font-size: var(--text-caption); text-align: right; flex: none; max-width: 40%; }
+.ruler-slot-head { font-size: var(--text-caption); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--color-text-subtle); margin-bottom: 4px; }
+
+/* ============================================================
+   The side column — every unfolded Fold
+   ============================================================
+   208px standing up; 300px lying landscape, which is how a Fold 8 is held
+   normally (`data-side`, see lib/windowLayout.ts). It is the shape the app
+   spends most of a game night in. The
+   room it has is real (about 630px of page against a phone's 412) but it is not
+   two columns' worth, and pouring the phone's cards into all of it was the whole
+   complaint — a 592px row holding four pills of three characters each, a label
+   and its stepper 450px apart, a full-width bar for one button.
+
+   So ~210px comes off the side for the one thing on the screen you keep looking
+   at while you work the rest, and the page goes back to about the width the cards
+   were actually drawn for. The stretching stops as a consequence of the layout
+   rather than as forty tuned rules.
+
+   The column is a slot in each `<main class="screen">`; a screen fills it by
+   wrapping that element in `<Support>`, which MOVES it there rather than drawing
+   a second copy. A screen that fills nothing leaves the aside empty, `:empty`
+   takes it out of the layout, and `:has()` keeps that screen on one column.
+   See components/Support.tsx and lib/windowLayout.ts (`useSideColumn`). */
+/* Lying landscape — a Fold 8 held normally (~932x700dp), a Fold 7 on its side —
+   the column grows. 932 less the rail (80), padding (48), gutter (20) and 300
+   leaves a ~484px page: still about a phone's width, which is the point. The
+   extra width buys the column a second block (the Table's starting stack) and
+   lets the clock read from across the table. */
+
+
+
+/* Off the column, the wrapper is not in the layout at all — the phone's box tree
+   is the one it always was. */
+
+
+/* On it, the moved block has left its card behind and needs one of its own. */
+
+
+/* ---- Plan: the answer ----
+   208px will not hold "43 chips" and "100 BB" on one line, so the pair stacks and
+   the depth loses its right alignment with it — a right-aligned label under a
+   left-aligned number reads as two unrelated facts. The count also comes down a
+   step: at 40px it is the loudest thing on the screen, which is right when it
+   sits at the top of the page and wrong when it is pinned beside it. */
+
+
+
+
+
+
+/* ---- Table: the clock, stood up ----
+   The strip is a phone's answer to "where does a clock go in a 412px column":
+   along the top, small, and stuck there. Given a column of its own it stops being
+   a strip — the parts it was squeezing onto one line get a line each, and the time
+   goes up to a size that can be read from across the table, which is where the
+   person looking at it is sitting.
+
+   The card it lands in is the panel, so the strip drops its own: no sticky (the
+   whole column is pinned), no bleed margins (there is no page padding to cancel),
+   no blur over content that is no longer behind it, and no rule underneath. */
+.support-table { padding: 16px 14px; }
+.support-table .table-sticky {
+  position: static;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  border-bottom: none;
+}
+/* The spacer pushed the clock to the far end of a row. There is no row. */
+.support-table .table-sticky .spacer { display: none; }
+.support-table .ts-level { font-size: var(--text-caption); }
+.support-table .ts-blinds { font-size: var(--num-sm); }
+/* Read from across a table, not from the hand holding the phone. Tabular figures
+   already, so it does not jiggle as the seconds run down. */
+.support-table .ts-time { font-size: var(--num-lg); line-height: 1; }
+.support-table .ts-time-btn { padding: 0; text-align: left; width: 100%; }
+/* Play is the one thing pressed mid-hand, so it grows with the column and takes
+   the width; the way back to the stand stays a quiet round button beside it. */
+.support-table .ts-play { width: auto; flex: 1; height: var(--touch-min); border-radius: var(--radius-control); }
+.support-table .ts-tv { width: var(--touch-min); height: var(--touch-min); }
+.support-table .ts-stats { align-items: flex-start; font-size: var(--text-caption); gap: 2px; }
+.support-table .ts-latereg { align-self: flex-start; }
+.support-table .ts-actions { display: flex; gap: 10px; }
+/* The strip's reading order was set by a row with a spacer in the middle of it.
+   Down a column the order is what you look at first: what level it is, how long
+   is left, how to stop it — then the two facts you glance at between hands. */
+/* ---- Cash: the three figures ----
+   A row of three across 208px gives each of them 60, which is not a column of
+   figures, it is three cropped ones. Down a column instead, and the dividers that
+   were separating columns become the rules between rows. */
+.support-cash .stat-row { flex-direction: column; gap: 10px; }
+.support-cash .stat { flex: none; }
+.support-cash .stat + .stat { border-left: none; padding-left: 0; border-top: 1px solid var(--color-border); padding-top: 10px; }
+.support-cash .stat:not(:last-child) { padding-right: 0; }
+/* The card and its label came over together; the label carried the margin it had
+   as the first thing on a page. */
+.support-cash .section-label { margin-top: 0; }
+/* The card is the whole panel here — it does not need a second border inside one. */
+.support-cash .card { background: none; border: none; padding: 0; margin: 0; }
+
+/* ---- Chips: what is in the box ----
+   Same story: the count and the "5 of 9 in play" line sat to the RIGHT of the
+   total because there was a card's width to put them in. In a column they go
+   under it, and right-aligning them there would only make a ragged edge. */
+.support-chips .flex-between { flex-direction: column; align-items: stretch; gap: 10px; }
+.support-chips .box-total-side { text-align: left; }
+.support-chips .card { background: none; border: none; padding: 0; margin: 0; }
+
+/* ---- Table: the starting stack, landscape only ----
+   Same treatment as the cash figures: the column's card is the panel, so the
+   stack's own card and the label's top margin go, and the hint is dropped — a
+   one-line label in 270px, not a label wrapped around a sentence. */
+.support-stack .section-label { margin-top: 0; }
+.support-stack .section-label .hint { display: none; }
+.support-stack .card { background: none; border: none; padding: 0; margin: 0; }
+
+/* ---- Table: the clock, at landscape width ----
+   300px is room for the time to be read from the far side of the table, which
+   is where most of the people checking it sit. */
+:root[data-side='wide'] .support-table .ts-blinds { font-size: var(--num-md); }
+:root[data-side='wide'] .support-table .ts-time { font-size: var(--size-88); }
+
+/* Several blocks can share the column; portals append in MOUNT order, so the
+   column states its own: the clock first, then what everyone started with. */
+
+
+
+
+
+
+
+/* ---- Plan, landscape: the answer on one line again ----
+   The 208px column stacks "43 chips" over "100 BB"; 270px holds them side by
+   side, which is how the phone reads them — count on the left, depth on the
+   right. */
+
+
+/* ...and the check that the box can deal it, straight under the answer. It is
+   its own card in the column, so the status strip drops its page margins. */
+
+
+.support-feas .note-list { margin: 8px 0 0; }
+
+/* ---- Settings, landscape: the index ----
+   The column is a table of contents for a page of ~20 sections. Quiet rows, the
+   current one lit in the accent the rail uses for the current tab. */
+
+.settings-index { display: flex; flex-direction: column; gap: 2px; }
+.settings-index button {
+  text-align: left; padding: 9px 12px; min-height: 40px; border-radius: var(--radius-control);
+  font-size: var(--text-label); font-weight: 600; color: var(--color-text-muted);
+}
+.settings-index button:hover { background: var(--color-surface-raised); color: var(--color-text); }
+.settings-index button.on { background: var(--color-accent-soft); color: var(--color-accent); }
+.settings-index button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+/* ---- Chips, landscape: which box ----
+   The set pills wrap instead of scrolling sideways — a column is tall, not
+   wide — and the preset picker loses its own card inside the column's. */
+.support-chipset .set-bar { margin-bottom: 0; }
+.support-chipset .set-list { flex-wrap: wrap; overflow: visible; }
+.support-chipset .card { background: none; border: none; padding: 0; margin: 0 0 12px; }
+
+.support-table .ts-main { order: 1; }
+.support-table .ts-time { order: 2; }
+.support-table .ts-actions { order: 3; }
+.support-table .ts-latereg { order: 4; }
+.support-table .ts-stats { order: 5; }
+
+/* `.is-active` is not decoration here: every screen the user has opened stays
+   mounted and is hidden with `display: none`, so a bare `.screen` selector setting
+   `display: grid` un-hides all four of them on top of each other. */
+
+
+/* The page itself is already capped for reading width; inside the main track the
+   cap no longer binds, and the auto margins would only re-centre it against the
+   aside. Left-aligned so the column keeps a straight edge with the rail. */
+
+
+/* A full-bleed bar belongs to the PAGE, and the page is now one column of two —
+   so it bleeds into the screen's own padding on the outside only, and stops at
+   the gutter rather than sliding under the aside.
+
+   The `> div` matters: the side column is a SIBLING of the page, and the clock
+   strip is the element that moves into it — without it this rule reaches the copy
+   in the column and pulls it 24px out through its own card. */
+
+
+
+
+/* ---- Opening and shutting the phone ----
+   The tab bar does not travel to the left edge: it stops existing and a rail
+   starts existing, which no CSS transition can cross. So the whole screen is
+   cross-faded instead, and the incoming layout comes in from a hair under full
+   size — the app reads as opening out with the hinge rather than cutting.
+
+   Deliberately NOT a named morph on the bar itself. Matching a 92x750 rail to a
+   412x62 bar makes the browser stretch one snapshot into the shape of the
+   other, and a stretched bar smears across the middle of the screen for the
+   length of the animation. A dissolve in place is the honest move. */
+/* ============================================================
+   CRASH SCREEN — the app failed to draw (components/ErrorBoundary)
+   ============================================================
+   Written with as few dependencies as the component itself: only the neutral
+   tokens, no skin-specific rules, no layout classes shared with the app. If the
+   thing that broke is a screen, this must still be readable — and if the
+   stylesheet never arrived at all, the bare markup below still reads as a page
+   with a heading, a paragraph and buttons. */
+.crash {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--color-bg, #0d0d10);
+  color: var(--color-text, #f2f1ee);
+}
+.crash-card {
+  width: min(560px, 100%);
+  background: var(--color-surface, #17171c);
+  border: 1px solid var(--color-border, #26262d);
+  border-radius: var(--radius-card, 16px);
+  padding: 22px 20px;
+}
+.crash-title { font-size: var(--text-title); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 10px; }
+.crash-body { font-size: var(--text-label); line-height: 1.5; color: var(--color-text-muted, #a3a2ab); margin: 0 0 14px; }
+.crash-hint { font-size: var(--text-caption); line-height: 1.45; color: var(--color-text-subtle, #8a8992); margin: 10px 0 0; }
+.crash-hint.good { color: var(--color-success); }
+.crash-hint.bad { color: var(--color-danger); }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crash-rule { border: 0; border-top: 1px solid var(--color-border, #26262d); margin: 20px 0 16px; }
+/* Armed "start fresh": the second tap is the destructive one, so it says so. */
+.crash-danger { border-color: var(--color-danger); color: var(--color-danger); }
+.crash-details { margin-top: 18px; font-size: var(--text-caption); color: var(--color-text-subtle, #8a8992); }
+.crash-details summary { cursor: pointer; padding: 4px 0; }
+.crash-details pre {
+  margin: 8px 0 0;
+  padding: 10px;
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--color-surface-raised, #101014);
+  border: 1px solid var(--color-border, #26262d);
+  border-radius: var(--radius-control, 10px);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+
+/* The big screen's own boundary. It can come up over the TV ground, which is painted
+   by `.tv` and does not follow the app's light/dark tokens — hence a card that brings
+   its own surface and border rather than trusting the ground behind it. */
+/* Fixed where the big screen would have been, at the big screen's own z-index.
+   The only compact boundary is BigScreen's, and it is portalled to <body> — in
+   flow there it landed BELOW a window-high app that cannot scroll, so a big
+   screen that failed to open (a stale chunk after a deploy) did nothing at all
+   as far as anyone could see. */
+.crash-compact {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  overflow-y: auto;
+  background: var(--color-bg, #0d0d10);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  align-items: center;
+}
+.crash-compact .crash-details { width: min(560px, 100%); text-align: left; }
+
+/* ---- touch floor (≥ 44 px) for the stage-2 controls that were drawn smaller ---- */
+.set-chip { min-height: 44px; display: inline-flex; align-items: center; }
+.shape-pill { min-height: 44px; min-width: 52px; }
+.pr-emoji { width: 44px; height: 44px; }
+.pr-name-btn { min-height: 44px; }
+.pr-stack { min-height: 44px; }
+.pr-sort { min-height: 44px; display: inline-flex; align-items: center; }
+.chip-toggle { min-width: 44px; justify-content: center; }
+.settings-index button { min-height: 44px; }
+.icon-btn { min-width: 44px; }
+
+/* clock strip: the level and blinds never break mid-figure */
+.table-sticky .ts-main { flex: none; }
+.ts-level, .ts-blinds, .ts-time { white-space: nowrap; }

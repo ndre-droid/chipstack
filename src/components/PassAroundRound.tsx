@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { IconClose } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
@@ -164,7 +165,7 @@ export default function PassAroundRound({
             {p?.emoji && <span className="pass-emoji">{p.emoji}</span>}
             {name}
           </div>
-          <button className="cr-x icon-btn" onClick={() => setCurrent(null)} aria-label={t('count.close')}>✕</button>
+          <button className="cr-x icon-btn" onClick={() => setCurrent(null)} aria-label={t('count.close')}><IconClose size={20} /></button>
         </div>
 
         <div className="cr-body pass-body">
@@ -232,7 +233,7 @@ export default function PassAroundRound({
             {t('count.passProgress', { done: String(counted.length), total: String(players.length) })}
           </div>
           <div className="cr-title">{t('count.passAllDone')}</div>
-          <button className="cr-x icon-btn" onClick={() => setFinishing(false)} aria-label={t('count.close')}>✕</button>
+          <button className="cr-x icon-btn" onClick={() => setFinishing(false)} aria-label={t('count.close')}><IconClose size={20} /></button>
         </div>
 
         <div className="cr-body">
@@ -273,7 +274,7 @@ export default function PassAroundRound({
         </div>
         <div className="cr-title">{t('count.whoAreYou')}</div>
         <div className="cr-prev">{t('count.passTable')} {money(total * unitValue, currency)}</div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
 
       <div className="cr-body">

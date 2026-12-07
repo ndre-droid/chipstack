@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { IconClose } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
@@ -236,7 +237,7 @@ export default function CountStack({
         <div className="cr-prev">
           {t('count.before')} {money((player.chips || 0) * unitValue, currency)}
         </div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
 
       <div className="cr-body">

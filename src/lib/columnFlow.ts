@@ -27,7 +27,7 @@ export interface Column<T> {
   state: ColumnState;
 }
 
-/** Quick: this is a stack appearing, not a chip landing. Mirrored in styles.css. */
+/** Quick: this is a stack appearing, not a chip landing. Mirrored in design/features.css. */
 export const COL_IN_MS = 260;
 export const COL_OUT_MS = 220;
 

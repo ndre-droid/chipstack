@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
 import { moneyToUnits } from '../lib/distribution';
 import { EmojiPicker } from './EmojiPicker';
-import { IconTrash } from './Icons';
+import { IconClose, IconTrash } from './Icons';
 import { Toggle } from './Toggle';
 import { useConfirm } from './Confirm';
 import MoneyInput from './MoneyInput';
@@ -44,7 +44,7 @@ export default function PlayerSheet({ playerId, onClose }: { playerId: string; o
     <div className="cr-sheet" role="dialog" aria-modal="true">
       <div className="cr-head">
         <div className="cr-title">{t('sheet.title')}</div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
 
       <div className="cr-body">

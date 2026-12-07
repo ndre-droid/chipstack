@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import type { BlindLevel } from '../types';
-import { IconPlay, IconPause, IconChevron } from './Icons';
+import { IconChevron, IconClose, IconPause, IconPlay } from './Icons';
 import { useT } from '../lib/i18n';
 import { useBackHandler } from '../lib/backHandler';
 import { useWakeLock } from '../lib/useWakeLock';
@@ -33,7 +33,7 @@ export default function ClockFocus({ levelIdx, level, next, seconds, running, on
 
   return createPortal(
     <div className="clock-focus" role="dialog" aria-modal="true">
-      <button className="cf-close icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+      <button className="cf-close icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
 
       <div className="cf-level">{onBreak ? t('tv.break') : `${t('plan.level')} ${levelIdx + 1}`}</div>
       <div className="cf-blinds">

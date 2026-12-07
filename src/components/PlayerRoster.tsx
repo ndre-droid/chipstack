@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
-import { IconPlus, IconTrash } from './Icons';
+import { IconEdit, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
 import { EmojiPicker } from './EmojiPicker';
 import CountStack from './CountStack';
 import CountRound from './CountRound';
@@ -280,7 +280,7 @@ function PlayerRoster({
         {t('roster.title')}
         {ledger.length > 3 ? (
           <button className="pr-sort hint" onClick={cycleSort} aria-label={t('roster.sort')}>
-            ⇅ {sortLabel}
+            <IconSort size={14} /> {sortLabel}
           </button>
         ) : (
           <span className="hint">{t('roster.hint')}</span>
@@ -380,7 +380,7 @@ function PlayerRoster({
                         onClick={() => { setMenuId(menuId === p.id ? null : p.id); setPrompt(null); }}
                         aria-label={t('roster.more')}
                       >
-                        ⋯
+                        <IconMore size={18} />
                       </button>
                     </div>
 
@@ -440,7 +440,7 @@ function PlayerRoster({
                           >
                             <span className="pr-k">{t('roster.stack')}</span>
                             <b>{p.chips ? money(p.chips * unitValue, currency) : '—'}</b>
-                            <span className="pr-count-ic">✎</span>
+                            <span className="pr-count-ic"><IconEdit size={14} /></span>
                           </button>
                         </>
                       )}
@@ -501,12 +501,12 @@ function PlayerRoster({
                             closeRow();
                           }}
                         >
-                          ↺ {t('roster.resetPlayer')}
+                          <IconReset size={16} /> {t('roster.resetPlayer')}
                         </button>
                         <div className="spacer" />
                         <button
                           className="icon-btn danger"
-                          style={{ width: 32, height: 32 }}
+                         
                           onClick={() => removePlayer(p.id)}
                           aria-label={t('roster.remove')}
                         >
@@ -646,7 +646,7 @@ function PlayerRoster({
                 onClick={() => setTableMenu((v) => !v)}
                 aria-label={t('roster.tableActions')}
               >
-                ↺
+                <IconReset size={18} />
               </button>
             </div>
 
@@ -681,7 +681,7 @@ function PlayerRoster({
                     setTableMenu(false);
                   }}
                 >
-                  ↺ {t('roster.resetTable')}
+                  <IconReset size={16} /> {t('roster.resetTable')}
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"

@@ -16,7 +16,7 @@ export interface Disc {
   state: DiscState;
 }
 
-/** How long one chip takes to land, and to leave again. Mirrored in styles.css. */
+/** How long one chip takes to land, and to leave again. Mirrored in design/features.css. */
 export const DROP_IN_MS = 420;
 /** A chip taken off the pile is lifted away and only fades once it is well clear. */
 export const DROP_OUT_MS = 520;
@@ -34,7 +34,7 @@ const MAX_SEQUENCE_MS = 620;
  * dropped from a standstill falls for one unit of time; ceramic on ceramic gives back
  * about a quarter of the speed it arrived with (`RESTITUTION`), so it bounces to e²
  * of the height and stays up for 2e of the time, then does it again, smaller. Adding
- * those up puts the first touchdown 57% of the way through — and `styles.css` places
+ * those up puts the first touchdown 57% of the way through — and `design/features.css` places
  * the keyframe there, which stackDrop.test.ts checks it still does.
  */
 export const RESTITUTION = 0.28;

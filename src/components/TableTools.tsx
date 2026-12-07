@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { IconClose } from './Icons';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
 import { useBackHandler } from '../lib/backHandler';
@@ -24,7 +25,7 @@ export default function TableTools({ onClose }: { onClose: () => void }) {
       <div className="cr-head">
         <div className="cr-title">{t('tools.title')}</div>
         <div className="cr-prev">{t('tools.hint')}</div>
-        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}>✕</button>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
       </div>
       <div className="cr-body">
         <div className="segmented cr-mode">
