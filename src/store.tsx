@@ -876,7 +876,7 @@ const KEY = STATE_KEY;
 function detectLanguage(): 'en' | 'de' {
   try {
     const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
-    return langs.some((l) => /^de/i.test(l ?? '')) ? 'de' : 'en';
+    return langs.some((l) => /^de\b/i.test(l ?? '')) ? 'de' : 'en';
   } catch {
     return 'en';
   }

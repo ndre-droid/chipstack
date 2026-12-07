@@ -68,6 +68,8 @@ export interface OptInput {
   /** fixed count per player for a chip id (0 = never use it) */
   locks?: Record<string, number>;
   topN?: number;
+  /** language of the reasons/warnings (default German, the tab's original) */
+  lang?: 'de' | 'en';
 }
 
 export interface OptLine {
@@ -172,11 +174,48 @@ export function unpayableBets(lines: OptLine[], sb: number, mode: BlindMode = 's
 
 const fmt = (v: number) => String(v);
 
+/* Reasons and warnings, both languages. Kept next to the engine because the
+   wording names the exact constraint that failed. */
+type MsgVars = Record<string, string | number>;
+const MSG: Record<'de' | 'en', Record<string, string>> = {
+  de: {
+    blind: 'Blind',
+    small: 'Small Blind',
+    lockIgnored: 'Lock auf {v} ignoriert: kleiner als der {blind} ({sb}).',
+    noSbChip: 'Kein {sb}er-Chip im Inventar — der kleinste Chip muss dem {blind} entsprechen.',
+    maxPP: 'Max. {max} Chips pro Person — es braucht mindestens {min} Stück vom kleinsten Chip ({sb}).',
+    fewSb: 'Zu wenige {sb}er im Inventar für {players} Spieler à {min} Stück (vorhanden {have}, nötig {need}).',
+    sbLock: 'Lock {n}× {sb} verletzt die Mindestanzahl von {min} Stück vom kleinsten Chip.',
+    lockInv: 'Lock {n}× {v}: für {players} Spieler nötig {need}, im Inventar nur {have}.',
+    lockSum: 'Gelockte Chips (+ Mindest-{sb}er) ergeben {sum} Stück — mehr als die {max} pro Person.',
+    lockSorts: '{n} Sorten gelockt — erlaubt sind max. {max}.',
+    factor: 'Faktor-Constraint: von {sb} aus gibt es keine Kette (max. ×{f} je Stufe, max. {sorts} Sorten) zu den gelockten Werten {vals}.',
+    none: 'Keine Verteilung erfüllt alle Constraints gleichzeitig (Inventar, Locks, Max. pro Person).',
+  },
+  en: {
+    blind: 'blind',
+    small: 'small blind',
+    lockIgnored: 'Lock on {v} ignored: smaller than the {blind} ({sb}).',
+    noSbChip: 'No {sb} chip in the inventory — the smallest chip has to equal the {blind}.',
+    maxPP: 'Max. {max} chips per person — at least {min} of the smallest chip ({sb}) are needed.',
+    fewSb: 'Too few {sb}s in the inventory for {players} players at {min} each (have {have}, need {need}).',
+    sbLock: 'Lock {n}× {sb} breaks the minimum of {min} of the smallest chip.',
+    lockInv: 'Lock {n}× {v}: {players} players need {need}, the inventory has only {have}.',
+    lockSum: 'Locked chips (+ minimum {sb}s) add up to {sum} — more than the {max} per person.',
+    lockSorts: '{n} chip types locked — at most {max} are allowed.',
+    factor: 'Factor rule: from {sb} there is no chain (max ×{f} per step, max {sorts} types) to the locked values {vals}.',
+    none: 'No distribution meets every constraint at once (inventory, locks, max per person).',
+  },
+};
+const msgOf = (lang: 'de' | 'en') => (key: string, vars: MsgVars = {}) =>
+  MSG[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`));
+
 export function optimize(input: OptInput): OptResult {
   const { players, maxPerPlayer, sb, targetBB } = input;
   const mode = input.blindMode ?? 'sbbb';
   const W = input.weights ?? PLAYABLE;
-  const blindName = mode === 'bb' ? 'Blind' : 'Small Blind';
+  const m = msgOf(input.lang ?? 'de');
+  const blindName = m(mode === 'bb' ? 'blind' : 'small');
   const locks = input.locks ?? {};
   const topN = input.topN ?? 3;
   const bb = bbOf(sb, mode);
@@ -197,13 +236,13 @@ export function optimize(input: OptInput): OptResult {
 
   for (const c of input.chips) {
     if (locks[c.id] !== undefined && c.value < sb && locks[c.id] > 0)
-      warnings.push(`Lock auf ${fmt(c.value)} ignoriert: kleiner als der ${blindName} (${fmt(sb)}).`);
+      warnings.push(m('lockIgnored', { v: fmt(c.value), blind: blindName, sb: fmt(sb) }));
   }
 
   const cands = all.filter((c) => c.value >= sb);
   const sbChip = cands.find((c) => c.value === sb);
   if (!sbChip) {
-    reasons.push(`Kein ${fmt(sb)}er-Chip im Inventar — der kleinste Chip muss dem ${blindName} entsprechen.`);
+    reasons.push(m('noSbChip', { sb: fmt(sb), blind: blindName }));
     return res([]);
   }
 
@@ -212,26 +251,24 @@ export function optimize(input: OptInput): OptResult {
 
   // ---- pre-checks: say exactly which constraint fails ----
   if (maxPerPlayer < MIN_SMALLEST)
-    reasons.push(`Max. ${maxPerPlayer} Chips pro Person — es braucht mindestens ${MIN_SMALLEST} Stück vom kleinsten Chip (${fmt(sb)}).`);
+    reasons.push(m('maxPP', { max: maxPerPlayer, min: MIN_SMALLEST, sb: fmt(sb) }));
   if (sbChip.count < MIN_SMALLEST * players)
-    reasons.push(
-      `Zu wenige ${fmt(sb)}er im Inventar für ${players} Spieler à ${MIN_SMALLEST} Stück (vorhanden ${sbChip.count}, nötig ${MIN_SMALLEST * players}).`,
-    );
+    reasons.push(m('fewSb', { sb: fmt(sb), players, min: MIN_SMALLEST, have: sbChip.count, need: MIN_SMALLEST * players }));
   const sbLock = lockOf(sbChip);
   if (sbLock !== undefined && sbLock < MIN_SMALLEST)
-    reasons.push(`Lock ${sbLock}× ${fmt(sb)} verletzt die Mindestanzahl von ${MIN_SMALLEST} Stück vom kleinsten Chip.`);
+    reasons.push(m('sbLock', { n: sbLock, sb: fmt(sb), min: MIN_SMALLEST }));
 
   const lockedUsed = cands.filter((c) => (lockOf(c) ?? 0) > 0);
   for (const c of lockedUsed) {
     const n = lockOf(c)!;
     if (n * players > c.count)
-      reasons.push(`Lock ${n}× ${fmt(c.value)}: für ${players} Spieler nötig ${n * players}, im Inventar nur ${c.count}.`);
+      reasons.push(m('lockInv', { n, v: fmt(c.value), players, need: n * players, have: c.count }));
   }
   const lockedSum = lockedUsed.reduce((s, c) => s + lockOf(c)!, 0) + (sbLock === undefined ? MIN_SMALLEST : 0);
   if (lockedUsed.length && lockedSum > maxPerPlayer)
-    reasons.push(`Gelockte Chips (+ Mindest-${fmt(sb)}er) ergeben ${lockedSum} Stück — mehr als die ${maxPerPlayer} pro Person.`);
+    reasons.push(m('lockSum', { sb: fmt(sb), sum: lockedSum, max: maxPerPlayer }));
   const lockedSorts = new Set([sbChip.id, ...lockedUsed.map((c) => c.id)]).size;
-  if (lockedSorts > MAX_SORTS) reasons.push(`${lockedSorts} Sorten gelockt — erlaubt sind max. ${MAX_SORTS}.`);
+  if (lockedSorts > MAX_SORTS) reasons.push(m('lockSorts', { n: lockedSorts, max: MAX_SORTS }));
   if (reasons.length) return res([]);
 
   // ---- search ----
@@ -347,10 +384,10 @@ export function optimize(input: OptInput): OptResult {
     if (!subsetsTried && required.size) {
       const lockedVals = lockedUsed.map((c) => fmt(c.value)).join(', ');
       reasons.push(
-        `Faktor-Constraint: von ${fmt(sb)} aus gibt es keine Kette (max. ×${MAX_FACTOR} je Stufe, max. ${MAX_SORTS} Sorten) zu den gelockten Werten ${lockedVals}.`,
+        m('factor', { sb: fmt(sb), f: MAX_FACTOR, sorts: MAX_SORTS, vals: lockedVals }),
       );
     } else {
-      reasons.push('Keine Verteilung erfüllt alle Constraints gleichzeitig (Inventar, Locks, Max. pro Person).');
+      reasons.push(m('none'));
     }
   }
   for (const d of top) d.unpayable = unpayableBets(d.lines, sb, mode);

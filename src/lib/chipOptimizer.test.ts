@@ -75,6 +75,8 @@ const show = (lines: { value: number; count: number }[]) => lines.map((l) => `${
   check('factor gap to a lock is named', r2.top.length === 0 && r2.reasons.some((m) => m.includes('Faktor')), r2.reasons.join(' | '));
   const r3 = optimize({ chips: [chip(5, 100)], players: 2, maxPerPlayer: 3, sb: 5, targetBB: 150 });
   check('max per person < 4 is named', r3.reasons.some((m) => m.includes('Max. 3')), r3.reasons.join(' | '));
+  const r4 = optimize({ chips: [chip(5, 6), chip(25, 100)], players: 2, maxPerPlayer: 14, sb: 5, targetBB: 150, lang: 'en' });
+  check('reasons in English when asked', r4.reasons.some((m) => m.includes('Too few 5s') && m.includes('2 players')), r4.reasons.join(' | '));
 }
 
 // --- helpers ---
