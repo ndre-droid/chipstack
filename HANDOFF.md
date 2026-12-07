@@ -17,6 +17,14 @@ sound would hijack the user's Sonos).
 - **LIVE WEB APP (primary):** **https://ndre-droid.github.io/chipstack/** — auto-deploys on every
   push to `main`, updates automatically, runs offline after first load. This is the main way the
   user runs it (and the only way the TV runs it — see TV/Live below).
+- **REDESIGN BRANCH `redesign/felt-gold` (2026-12-07, NOT merged):** ground-up UI redesign —
+  design tokens in `src/design/` (tokens → base/shell/controls/plan/features/motion, three
+  phone styles: Filz & Gold default + light/dark, Casino, Sci-Fi; TV looks rebased on the same
+  primitives), floating bottom bar, table clock with far-side mirror, level-up island,
+  morphs (lib/morph.ts), pull-to-close sheets (lib/dragDismiss.ts), rolling figures,
+  Optimizer in EN/DE, first-run language detection fixed (a literal backspace in the regex).
+  **The `android-latest` APK was rebuilt FROM THIS BRANCH** (run `47828869496`, commit
+  `27895c3`, 5,464,464 B) for testing on the Fold — it is ahead of `main`/Pages until merged.
 - **APK download:** https://github.com/ndre-droid/chipstack/releases/download/android-latest/ChipStack-debug.apk
   (**CURRENT — rebuilt 2026-11-29 from `main` @ `cc6517d`**, 5.2 MB, run `46287065273`
   (built on branch `feature/chip-optimizer`, which `main` was then fast-forwarded to — same
