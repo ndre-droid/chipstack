@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconClose } from './Icons';
+import { IconAlert, IconClose, IconRuler } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
@@ -356,10 +356,10 @@ export default function CountStack({
                 aria-label={t('ruler.measure', { v: num(d.value) })}
                 title={t('ruler.title')}
               >
-                📏
+                <IconRuler size={20} />
               </button>
               <span className={`cr-denom-sum ${over ? 'over' : ''}`}>
-                {over ? `⚠ ${over}/${d.count}` : num((counts[d.id] || 0) * d.value)}
+                {over ? <><IconAlert size={14} /> {over}/{d.count}</> : num((counts[d.id] || 0) * d.value)}
               </span>
             </div>
           );

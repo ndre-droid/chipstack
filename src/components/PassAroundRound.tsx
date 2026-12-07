@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { IconClose } from './Icons';
+import { IconClose, IconRuler } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
@@ -194,7 +194,7 @@ export default function PassAroundRound({
           {alone && <p className="pass-last faint">{t('count.passLast')}</p>}
 
           <button className="btn btn-ghost btn-block pass-exact" onClick={() => setExact(true)}>
-            📏 {t('count.passExact')}
+            <IconRuler size={16} /> {t('count.passExact')}
           </button>
 
           {!hintSeen && (
