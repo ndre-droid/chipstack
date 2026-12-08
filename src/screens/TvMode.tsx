@@ -59,6 +59,20 @@ import { quipsFor, penaltiesFor, houseRulesFor } from '../lib/quips';
 // the user's Sonos (the TV grabs the speaker group from their phone). So all cues
 // are visual (flash / overlays) + haptic (navigator.vibrate) — never audio.
 
+/** A TV-side choice over a phone-driven setting: see the call sites in TvMode. */
+function useTvOverride<T>(remote: T, paired: boolean, save: (v: T) => void): [T, (v: T) => void] {
+  const [local, setLocal] = useState<{ v: T; base: T } | null>(null);
+  const value = local && Object.is(local.base, remote) ? local.v : remote;
+  const set = (v: T) => {
+    if (paired) setLocal({ v, base: remote });
+    else {
+      setLocal(null);
+      save(v);
+    }
+  };
+  return [value, set];
+}
+
 /** quiet time before the control row fades off the wall */
 const TV_CONTROLS_IDLE_MS = 6000;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -428,13 +442,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   );
   /* The legend's place can hold the poker hand ranking instead — for a table with
      newcomers — or both, taking turns every 20 s. */
-  const [cyclePhase, setCyclePhase] = useState(false);
-  useEffect(() => {
-    if (tvHands !== 'cycle') return;
-    const id = window.setInterval(() => setCyclePhase((v) => !v), 20000);
-    return () => window.clearInterval(id);
-  }, [tvHands]);
-  const sideShowsHands = tvHands === 'on' || (tvHands === 'cycle' && cyclePhase);
   const isCash = gameMode === 'cash';
   // Cash game with the timer off = no countdown. There's still a ladder, though:
   // a cash table raises the blinds when it feels like it, not on a clock, so the
@@ -510,6 +517,24 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const [quipIdx, setQuipIdx] = useState(0);
   const [spin, setSpin] = useState<{ name: string; done: boolean; penalty?: string } | null>(null);
   const [paired, setPaired] = useState(false); // a phone has connected (doc has data)
+  /* Display toggles pressed ON the TV. While a phone drives this screen, its next
+     push would put any setting straight back — the Trend button used to flip and
+     flip back within a second. A choice made here therefore holds until the PHONE
+     changes that same setting (then the newer instruction wins). Without a phone,
+     it is simply saved. */
+  const [handsMode, setHandsMode] = useTvOverride(tvHands ?? 'off', paired, (v) =>
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvHands: v } }),
+  );
+  const [trendOn, setTrendOn] = useTvOverride(showTrend !== false, paired, (v) =>
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { showTrend: v } }),
+  );
+  const [cyclePhase, setCyclePhase] = useState(false);
+  useEffect(() => {
+    if (handsMode !== 'cycle') return;
+    const id = window.setInterval(() => setCyclePhase((v) => !v), 20000);
+    return () => window.clearInterval(id);
+  }, [handsMode]);
+  const sideShowsHands = handsMode === 'on' || (handsMode === 'cycle' && cyclePhase);
   const [liveLost, setLiveLost] = useState(false); // the session listener dropped and is re-opening
   const [connectToast, setConnectToast] = useState(false); // brief "phone connected" cue
   /* When the host phone last said anything. Android silently discards a
@@ -2020,7 +2045,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               hidden={rosterHidden}
               amountLabel={rosterAmountLabel}
               chipLeaderId={chipLeaderId}
-              showTrend={showTrend !== false}
+              showTrend={trendOn}
               trendSpan={trendSpan}
               bounties={bountyMode && !isCash}
               currency={currency}
@@ -2134,112 +2159,140 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
 
       {/* controls (for the phone holding the session) */}
       <div className="tv-controls">
-        {onCount && (
-          <button className="tv-txt tv-count" onClick={onCount}>
-            🧮 {t('roster.countRound')}
-          </button>
-        )}
-        {/* Cash game without the timer: no clock to run, but the blinds still go up
-            when the table says so — step the ladder by hand from the big screen. */}
-        {manualBlinds && (
-          <span className="tv-blindstep" title={t('tv.raiseBlinds')}>
-            <button onClick={() => goLevel(levelIdx - 1)} disabled={levelIdx <= 0} aria-label={t('tv.lowerBlinds')}>
-              <span style={{ transform: 'rotate(180deg)', display: 'inline-flex' }}><IconChevron size={22} /></span>
+        {/* Three groups, in the order somebody walks up for them: the game, what
+            the wall shows, the screen itself. Toggles say their state with
+            aria-pressed (lit), not with a ✓ in front of the words. */}
+        <div className="tv-group" role="group" aria-label={t('tv.groupGame')}>
+          {onCount && (
+            <button className="tv-txt tv-count" onClick={onCount}>
+              🧮 {t('roster.countRound')}
             </button>
-            <span className="tv-blindstep-v">{level ? `${level.smallBlind} / ${level.bigBlind}` : '—'}</span>
-            <button onClick={() => goLevel(levelIdx + 1)} disabled={levelIdx >= blindLevels.length - 1} aria-label={t('tv.raiseBlinds')}>
-              <IconChevron size={22} />
+          )}
+          {manualBlinds && (
+            <span className="tv-blindstep" title={t('tv.raiseBlinds')}>
+              <button onClick={() => goLevel(levelIdx - 1)} disabled={levelIdx <= 0} aria-label={t('tv.lowerBlinds')}>
+                <span style={{ transform: 'rotate(180deg)', display: 'inline-flex' }}><IconChevron size={22} /></span>
+              </button>
+              <span className="tv-blindstep-v">{level ? `${level.smallBlind} / ${level.bigBlind}` : '—'}</span>
+              <button onClick={() => goLevel(levelIdx + 1)} disabled={levelIdx >= blindLevels.length - 1} aria-label={t('tv.raiseBlinds')}>
+                <IconChevron size={22} />
+              </button>
+            </span>
+          )}
+          {showTimer && (
+            <>
+              <button onClick={() => goLevel(levelIdx - 1)} aria-label={t('table.prevLevel')}><span style={{ transform: 'rotate(180deg)', display: 'inline-flex' }}><IconChevron size={22} /></span></button>
+              <button onClick={resetLevel} aria-label={t('tv.resetLevel')}><IconReset size={20} /></button>
+              <button className="tv-play" onClick={togglePlay} aria-label={running ? t('table.pause') : t('table.play')}>{running ? <IconPause size={30} /> : <IconPlay size={30} />}</button>
+              <button onClick={() => goLevel(levelIdx + 1)} aria-label={t('table.nextLevelBtn')}><IconChevron size={22} /></button>
+              {onBreak ? (
+                <button className="tv-txt tv-exit" onClick={cancelBreak}>{t('tv.cancelBreak')}</button>
+              ) : (
+                <button className="tv-txt" onClick={takeBreak}>{t('tv.break')}</button>
+              )}
+            </>
+          )}
+          <button className="tv-txt" onClick={() => setHandout({ raw: '', mode: 'money' })}>
+            💶 {t('tv.handout')}
+          </button>
+          <button className="tv-txt" onClick={spinRound}>🎲 {t('tv.whoDrinks')}</button>
+        </div>
+
+        <div className="tv-group" role="group" aria-label={t('tv.groupShow')}>
+          {/* what the right-hand panel shows — same three choices as on the phone */}
+          <span className="tv-seg" role="radiogroup" aria-label={t('tv.sideShows')}>
+            {(
+              [
+                ['off', '🪙', t('tv.sideChipsShort')],
+                ['on', '🃏', t('tv.sideHandsShort')],
+                ['cycle', '🔁', t('tv.sideCycleShort')],
+              ] as const
+            ).map(([v, icon, label]) => (
+              <button key={v} role="radio" aria-checked={handsMode === v} className="tv-txt" onClick={() => setHandsMode(v)}>
+                {icon} {label}
+              </button>
+            ))}
+          </span>
+          {tvShowPlayers && (
+            <button className="tv-txt" aria-pressed={trendOn} onClick={() => setTrendOn(!trendOn)}>
+              📈 {t('tv.trend')}
+            </button>
+          )}
+          {/* The phone's cast, answered from the sofa. Only here once the phone has
+              actually asked for it — or once this screen has said no, which is what
+              keeps the way back on screen. */}
+          {(tvShowStartStack || tvStartStackHidden) && (
+            <button className="tv-txt" aria-pressed={showStartStack} onClick={toggleStartStack}>
+              🃏 {t('tv.castShort')}
+            </button>
+          )}
+          {/* Display size — a laptop standing in for the TV needs everything bigger. */}
+          <span className="tv-zoom" title={t('tv.displaySize')}>
+            <button
+              onClick={() => setTvScale(tvScale - TV_SCALE_STEP)}
+              disabled={tvScale <= TV_SCALE_MIN}
+              aria-label={`${t('tv.displaySize')} −`}
+            >
+              A<sup>−</sup>
+            </button>
+            <span className="tv-zoom-v">{Math.round(tvScale * 100)}%</span>
+            <button
+              onClick={() => setTvScale(tvScale + TV_SCALE_STEP)}
+              disabled={tvScale >= TV_SCALE_MAX}
+              aria-label={`${t('tv.displaySize')} +`}
+            >
+              A<sup>+</sup>
             </button>
           </span>
-        )}
-        {showTimer && (
-          <>
-            <button onClick={() => goLevel(levelIdx - 1)} aria-label={t('table.prevLevel')}><span style={{ transform: 'rotate(180deg)', display: 'inline-flex' }}><IconChevron size={22} /></span></button>
-            <button onClick={resetLevel} aria-label={t('tv.resetLevel')}><IconReset size={20} /></button>
-            <button className="tv-play" onClick={togglePlay} aria-label={running ? t('table.pause') : t('table.play')}>{running ? <IconPause size={30} /> : <IconPlay size={30} />}</button>
-            <button onClick={() => goLevel(levelIdx + 1)} aria-label={t('table.nextLevelBtn')}><IconChevron size={22} /></button>
-            {onBreak ? (
-              <button className="tv-txt tv-exit" onClick={cancelBreak}>{t('tv.cancelBreak')}</button>
-            ) : (
-              <button className="tv-txt" onClick={takeBreak}>{t('tv.break')}</button>
-            )}
-          </>
-        )}
-        {/* Display size — a laptop standing in for the TV needs everything bigger. */}
-        <span className="tv-zoom" title={t('tv.displaySize')}>
-          <button
-            onClick={() => setTvScale(tvScale - TV_SCALE_STEP)}
-            disabled={tvScale <= TV_SCALE_MIN}
-            aria-label={`${t('tv.displaySize')} −`}
-          >
-            A<sup>−</sup>
-          </button>
-          <span className="tv-zoom-v">{Math.round(tvScale * 100)}%</span>
-          <button
-            onClick={() => setTvScale(tvScale + TV_SCALE_STEP)}
-            disabled={tvScale >= TV_SCALE_MAX}
-            aria-label={`${t('tv.displaySize')} +`}
-          >
-            A<sup>+</sup>
-          </button>
-        </span>
-        {/* Arranging the panels — on every big screen, whether or not a phone is
-            driving it (see `arrangesForItself`). */}
-        {arranging ? (
-          <>
-            <button className="tv-txt" onClick={resetLayout} disabled={isDefaultTvLayout(layout)}>
-              {t('tv.resetLayout')}
+        </div>
+
+        <div className="tv-group" role="group" aria-label={t('tv.groupScreen')}>
+          {arranging ? (
+            <>
+              <button className="tv-txt" onClick={resetLayout} disabled={isDefaultTvLayout(layout)}>
+                {t('tv.resetLayout')}
+              </button>
+              <button className="tv-txt tv-arrange-done" onClick={() => setArranging(false)}>
+                ✓ {t('tv.arrangeDone')}
+              </button>
+            </>
+          ) : (
+            <button className="tv-txt" onClick={() => setArranging(true)}>⠿ {t('tv.arrange')}</button>
+          )}
+          {pairQr && <button className="tv-txt" onClick={() => setShowQr(true)}>📱 {t('tv.showQr')}</button>}
+          {/* The phone sets the language while it drives the screen, so the switch
+              is only offered to a screen running on its own. */}
+          {!paired && (
+            <span className="tv-seg" role="radiogroup" aria-label={t('tv.toggleLanguage')}>
+              {(['de', 'en'] as const).map((l) => (
+                <button
+                  key={l}
+                  role="radio"
+                  aria-checked={(state.settings.language ?? 'de') === l}
+                  className="tv-txt"
+                  onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { language: l } })}
+                >
+                  {l.toUpperCase()}
+                </button>
+              ))}
+            </span>
+          )}
+          {/* The two things a TV browser has no keyboard for. */}
+          {canFullscreen && (
+            <button className="tv-txt tv-full" onClick={toggleFullscreen}>
+              {isFull ? `⤡ ${t('tv.exitFullscreen')}` : `⛶ ${t('tv.fullscreen')}`}
             </button>
-            <button className="tv-txt tv-arrange-done" onClick={() => setArranging(false)}>
-              ✓ {t('tv.arrangeDone')}
-            </button>
-          </>
-        ) : (
-          <button className="tv-txt" onClick={() => setArranging(true)}>⠿ {t('tv.arrange')}</button>
-        )}
-        {pairQr && <button className="tv-txt" onClick={() => setShowQr(true)}>📱 {t('tv.showQr')}</button>}
-        {tvShowPlayers && (
-          <button
-            className="tv-txt"
-            onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { showTrend: showTrend === false } })}
-          >
-            {showTrend !== false ? '✓ ' : ''}📈 {t('tv.trend')}
+          )}
+          {iosNeedsHomeScreen && <span className="tv-build">{t('tv.iosFullscreen')}</span>}
+          <button className="tv-txt" onClick={reloadTv} aria-label={t('tv.refresh')}>
+            ⟳ {t('tv.refresh')}
           </button>
-        )}
-        {/* The phone's cast, answered from the sofa. Only here once the phone has
-            actually asked for it — or once this screen has said no, which is what
-            keeps the way back on screen. */}
-        {(tvShowStartStack || tvStartStackHidden) && (
-          <button className="tv-txt" onClick={toggleStartStack}>
-            {showStartStack ? `✓ 🃏 ${t('tv.castOff')}` : `🃏 ${t('tv.castOn')}`}
-          </button>
-        )}
-        <button className="tv-txt" onClick={() => setHandout({ raw: '', mode: 'money' })}>
-          💶 {t('tv.handout')}
-        </button>
-        <button className="tv-txt" onClick={spinRound}>{t('tv.whoDrinks')}</button>
-        <button
-          className="tv-txt"
-          onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { language: state.settings.language === 'en' ? 'de' : 'en' } })}
-          aria-label={t('tv.toggleLanguage')}
-        >
-          {state.settings.language === 'en' ? 'DE' : 'EN'}
-        </button>
-        {/* The two things a TV browser has no keyboard for. */}
-        {canFullscreen && (
-          <button className="tv-txt tv-full" onClick={toggleFullscreen}>
-            {isFull ? `⤡ ${t('tv.exitFullscreen')}` : `⛶ ${t('tv.fullscreen')}`}
-          </button>
-        )}
-        {iosNeedsHomeScreen && <span className="tv-build">{t('tv.iosFullscreen')}</span>}
-        <button className="tv-txt" onClick={reloadTv} aria-label={t('tv.refresh')}>
-          ⟳ {t('tv.refresh')}
-        </button>
-        {/* The commit on the screen, next to the button that changes it. Four
-            characters of noise in the controls row, and the difference between
-            "the fix is not working" and "the fix is not on this screen yet". */}
-        <span className="tv-build" title={t('tv.build')}>{__BUILD_ID__}</span>
-        <button className="tv-txt tv-exit" onClick={onClose}>{deviceIsTv ? t('tv.exitTv') : t('tv.exit')}</button>
+          {/* The commit on the screen, next to the button that changes it: the
+              difference between "the fix is not working" and "the fix is not on
+              this screen yet". */}
+          <span className="tv-build" title={t('tv.build')}>{__BUILD_ID__}</span>
+          <button className="tv-txt tv-exit" onClick={onClose}>✕ {deviceIsTv ? t('tv.exitTv') : t('tv.exit')}</button>
+        </div>
       </div>
 
       {/* pairing QR on demand */}

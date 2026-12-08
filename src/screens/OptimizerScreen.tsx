@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import RollingNumber from '../components/RollingNumber';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
@@ -252,6 +252,35 @@ export default function OptimizerScreen() {
     );
   }
 
+  /* Dragging a slider re-runs the optimizer on every step. Two things made that
+     look like the screen was jumping (Nahuel's video, Fold open):
+     - the answer above changes height (3 chips → 2 → 1, the fail card…), the page
+       gets shorter, the browser pulls the scroll position up and the slider runs
+       away from the thumb. While scrubbing, the page may grow but never shrink:
+       its min-height ratchets up to the tallest it has been, and stays (a little
+       empty space at the bottom beats the page moving under your finger).
+     - odometer digits and the row stagger replay on every step. While scrubbing
+       the numbers swap instantly (`.is-scrubbing` in optimizer.css). */
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+  const startScrub = () => {
+    setScrubbing(true);
+    const stop = () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      // let the last deferred result land before the animations come back
+      window.setTimeout(() => setScrubbing(false), 250);
+    };
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || !scrubbing) return;
+    const h = el.offsetHeight;
+    if (h > (parseFloat(el.style.minHeight) || 0)) el.style.minHeight = `${h}px`;
+  });
+
   const failReasons =
     s.autoSb && calc.rows ? calc.rows.flatMap((r) => r.result.reasons.map((m) => `SB ${r.sb}: ${m}`)) : (result?.reasons ?? []);
   const lockCount = Object.keys(s.locks).length;
@@ -259,7 +288,13 @@ export default function OptimizerScreen() {
   const unpay = new Set(chosen?.unpayable ?? []);
 
   return (
-    <div className="opt">
+    <div
+      className={`opt ${scrubbing ? 'is-scrubbing' : ''}`}
+      ref={rootRef}
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).matches?.('input[type="range"]')) startScrub();
+      }}
+    >
       {/* ---- slim sticky answer, only while the stacks are off screen ---- */}
       {chosen && (
         <button
@@ -578,16 +613,16 @@ export default function OptimizerScreen() {
                 min={4}
                 max={limitMax}
                 onChange={(v) => set({ limit: v })}
-                display={t('opt.totalDisplay', { n: limit, pp: maxPP })}
+                display={`${limit} → ${maxPP}`}
+                unit={t('opt.perHead')}
                 stepper
                 less={t('opt.less')}
                 more={t('opt.more')}
               />
-              {leftover > 0 && (
-                <div className="opt-note">
-                  {t(leftover === 1 ? 'opt.leftOne' : 'opt.leftN', { n: leftover })}
-                </div>
-              )}
+              {/* always there, so the sliders below do not hop when it comes and goes */}
+              <div className={`opt-note opt-left-note ${leftover > 0 ? '' : 'is-empty'}`} aria-hidden={leftover > 0 ? undefined : true}>
+                {leftover > 0 ? t(leftover === 1 ? 'opt.leftOne' : 'opt.leftN', { n: leftover }) : t('opt.leftOne', { n: 1 })}
+              </div>
               <Slider
                 label={t('opt.target')}
                 value={s.targetBB}
@@ -737,18 +772,23 @@ function Slider(props: {
   step?: number;
   onChange: (v: number) => void;
   display?: string;
+  /** small trailing word(s) after the figure — kept apart so the figure never wraps */
+  unit?: string;
   stepper?: boolean;
   less?: string;
   more?: string;
 }) {
-  const { label, value, min, max, step = 1, onChange, display, stepper, less = '−', more = '+' } = props;
+  const { label, value, min, max, step = 1, onChange, display, unit, stepper, less = '−', more = '+' } = props;
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
   return (
     <div className="opt-slider">
       <div className="opt-slider-head">
         <span className="opt-field-label">{label}</span>
-        <span className="opt-slider-value" aria-live="polite">{display ?? value}</span>
+        <span className="opt-slider-value" aria-live="polite">
+          {display ?? value}
+          {unit && <small className="opt-slider-unit"> {unit}</small>}
+        </span>
       </div>
       <div className={stepper ? 'slider-row' : undefined}>
         {stepper && (
@@ -766,7 +806,7 @@ function Slider(props: {
           style={{ ['--pct' as string]: `${pct}%` }}
           onChange={(e) => onChange(+e.target.value)}
           aria-label={label}
-          aria-valuetext={display ?? String(value)}
+          aria-valuetext={`${display ?? value}${unit ? ` ${unit}` : ''}`}
         />
         {stepper && (
           <button className="slider-step" onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={`${label}: ${more}`}>

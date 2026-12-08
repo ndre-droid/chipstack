@@ -244,3 +244,14 @@
   font-size: var(--text-body);
 }
 .opt-saved-form input:focus { outline: none; border-color: var(--input-border-focus); box-shadow: var(--focus-ring); }
+
+/* ---- steady while scrubbing (see OptimizerScreen: startScrub) ---- */
+.opt-slider-head .opt-field-label { min-width: 0; }
+.opt-slider-value { white-space: nowrap; flex-shrink: 0; }
+.opt-slider-unit { font-family: var(--font-body); font-size: var(--text-label); font-weight: 600; color: var(--color-text-muted); }
+.opt-left-note.is-empty { visibility: hidden; }
+.opt.is-scrubbing .roll-strip { transition: none; }
+.opt.is-scrubbing .opt-deal-rows tr { animation: none; }
+.opt.is-scrubbing .opt-meter-bar i { transition: none; }
+.opt-grid.is-stale .opt-col-main > * { transition: none; }
+.opt.is-scrubbing .opt-grid.is-stale .opt-col-main > * { opacity: 1; }

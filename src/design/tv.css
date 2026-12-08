@@ -1251,3 +1251,26 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 @container (min-width: 440px) { .tv[data-tv-skin='scifi'] .tvh-name { font-size: 0.74em; } }
 /* the stat figure and its "100 BB" suffix stay one line */
 .tv-stat-v { white-space: nowrap; }
+
+/* ---- control row, regrouped (2026-12): Spiel · Anzeige · Bildschirm ---- */
+.tv-controls { column-gap: clamp(18px, 3.2vmin, 48px); row-gap: clamp(6px, 1vmin, 14px); }
+.tv-group {
+  display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center;
+  gap: clamp(6px, 0.9vmin, 12px);
+}
+/* segmented pill: chips / hands / alternate, DE / EN */
+.tv-seg {
+  display: inline-flex; align-items: center;
+  background: var(--tv-panel); border: 1px solid var(--tv-line);
+  border-radius: 999px; padding: 3px; gap: 2px;
+}
+.tv-controls .tv-seg button { background: none; border: none; }
+.tv-controls .tv-seg button[aria-checked='true'] { background: var(--acc); color: var(--on-acc); }
+/* toggles: lit when on */
+.tv-controls button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 22%, var(--tv-panel));
+  border-color: color-mix(in srgb, var(--acc) 60%, transparent);
+  color: var(--tv-fg);
+}
+/* a remote's D-pad must always see where it is */
+.tv-controls button:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; }

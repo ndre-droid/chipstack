@@ -1140,6 +1140,16 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.sideCycle': 'Alternate',
     'tv.sideDesc': 'For newcomers: the hand ranking stays on the TV all night. Alternate switches every 20 seconds.',
 
+    'opt.perHead': 'each',
+
+    'tv.groupGame': 'Game',
+    'tv.groupShow': 'Display',
+    'tv.groupScreen': 'Screen',
+    'tv.sideChipsShort': 'Chips',
+    'tv.sideHandsShort': 'Hands',
+    'tv.sideCycleShort': 'Alternate',
+    'tv.castShort': 'Starting stack',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2270,6 +2280,16 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.sideHands': 'Poker-Hände',
     'tv.sideCycle': 'Im Wechsel',
     'tv.sideDesc': 'Für Einsteiger: Die Rangfolge der Hände bleibt den ganzen Abend sichtbar. Im Wechsel: alle 20 Sekunden umschalten.',
+
+    'opt.perHead': 'pro Kopf',
+
+    'tv.groupGame': 'Spiel',
+    'tv.groupShow': 'Anzeige',
+    'tv.groupScreen': 'Bildschirm',
+    'tv.sideChipsShort': 'Chips',
+    'tv.sideHandsShort': 'Hände',
+    'tv.sideCycleShort': 'Wechsel',
+    'tv.castShort': 'Startstack',
 
   },
 };
