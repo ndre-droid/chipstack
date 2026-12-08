@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { VitePWA } from 'vite-plugin-pwa';
+import tvCompat from './scripts/postcss-tv-compat.mjs';
 
 /* Which build is on the screen?
    A TV has no address bar and no devtools, so "is the big screen even running the
@@ -25,6 +26,8 @@ const single = process.env.SINGLE_FILE === '1';
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
+  // Fallbacks for TV browsers on older Chromium (LG webOS 22/24) — see the script.
+  css: { postcss: { plugins: [tvCompat()] } },
   plugins: [
     react(),
     ...(single

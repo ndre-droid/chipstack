@@ -182,6 +182,16 @@ sound would hijack the user's Sonos).
 
 ---
 
+- **TV second pass (2026-12-08, branch `redesign/felt-gold`)**: side panels (chip values / poker
+  hands) fill their column and size rows to it (`lib/useFitRows.ts`, ResizeObserver → `--row-fit`);
+  control row fades after 6 s idle (`data-idle`), OLED pixel orbit on `.tv-grid` (±3 px / 4 min),
+  Casino lining figures, 10-foot label sizes. **Old TV engines:** LG webOS 22 = Chromium 87,
+  webOS 24 = Chromium 108 — neither has `color-mix()` (111); 87 also lacks cq units/`:has()`.
+  `scripts/postcss-tv-compat.mjs` (wired in vite.config `css.postcss`) writes computed rgba
+  fallbacks + cq-free fallbacks at build time. Verify with a stripped-CSS render (postcss strip of
+  color-mix / @container / cq / :has) — the TV only runs **Pages = `main`**, so none of the
+  redesign is on the TV until merged.
+
 ## Environment / gotchas (READ FIRST)
 
 - **Windows.** Bash tool = Git Bash; PowerShell tool also available. Paths like `/c/Users/...`.

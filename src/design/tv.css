@@ -1082,7 +1082,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 }
 
 .tv-hands {
-  --row: calc(clamp(34px, 6.1vmin, 104px) * var(--tv-fs-legend, 1));
+  --row: min(calc(clamp(34px, 7.2vmin, 120px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1157,9 +1157,97 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   .tvh-name { -webkit-line-clamp: 1; }
 }
 .tvh-head + .tvh-row .tvh-name { color: var(--acc); }
-.tv[data-tv-compact] .tv-hands { --row: calc(clamp(30px, 5.6vmin, 90px) * var(--tv-fs-legend, 1)); }
+.tv[data-tv-compact] .tv-hands { --row: min(calc(clamp(30px, 5.6vmin, 90px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px)); }
 @media (prefers-reduced-motion: reduce) { .tv-hands, .tv-legend { animation: none; } }
 
 /* Orbitron runs ~40% wider than the other faces: shrink the hand names a notch
    so "Straight Flush" stays on one line and all ten rows fit the panel. */
 .tv[data-tv-skin='scifi'] .tvh-name { font-size: 0.84em; letter-spacing: 0; }
+
+
+/* ==========================================================================
+   Big screen, second pass (2026-12) — built for the wall, not the window.
+   ========================================================================== */
+
+/* 1. Side panels fill their column.
+   In the automatic layout the right column used to be a list sitting at the top
+   with half the column empty under it at 1080p, and the poker hands ran past the
+   bottom at 720p. Now the chip values / hands take whatever the column has left
+   and their rows are sized to it (useFitRows writes --row-fit). Landscape only:
+   standing up, the page scrolls and there is no "what is left" to fill. */
+@media (min-aspect-ratio: 1001/1000) {
+  .tv-grid[data-mode='auto'] .tv-side > .tv-cell-legend { flex: 1 1 0; min-height: 0; }
+}
+.tv-legend,
+.tv-hands {
+  background: var(--tv-panel);
+  border: 1px solid var(--tv-line);
+  border-radius: 16px;
+  padding: clamp(10px, 1.8vmin, 22px);
+  overflow: hidden;
+}
+
+/* 2. Chip values: a row per chip, sized by the panel — bigger chips and numbers
+   wherever there is room, never past the bottom where there is not. */
+.tv-legend {
+  --row: min(calc(clamp(30px, 8.4vmin, 140px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px));
+}
+.tv-legend-row { height: var(--row); padding: 0; gap: calc(var(--row) * 0.3); }
+.tv-legend-row + .tv-legend-row { border-top: 1px solid var(--tv-line); }
+.tv-legend-row .chip-svg { width: calc(var(--row) * 0.66); height: calc(var(--row) * 0.66); }
+.tv-legend-v { font-size: calc(var(--row) * 0.42); }
+.tv-legend-m { font-size: calc(var(--row) * 0.34); }
+.tv[data-tv-compact] .tv-legend-row { padding: 0; }
+
+/* 3. Ten-foot labels. Small caps headers were 13px at 1080p — fine at arm's
+   length, unreadable from the sofa. */
+.tv-stat-k { font-size: calc(clamp(12px, 1.55vmin, 26px) * var(--tv-fs-stats, 1)); }
+.tv-legend-h,
+.tv-players-h { font-size: calc(clamp(12px, 1.55vmin, 26px) * var(--tv-fs-legend, 1)); }
+.tv-players-h { font-size: calc(clamp(12px, 1.55vmin, 26px) * var(--tv-fs-players, 1)); }
+.tv-next { font-size: calc(clamp(15px, 2vmin, 38px) * var(--tv-fs-level, 1)); }
+
+/* 4. A soft light on the blinds — the one thing everybody looks up for. */
+.tv-cell-clock::before {
+  content: '';
+  position: absolute;
+  inset: 8% 4%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 9%, transparent), transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+.tv.has-bg .tv-cell-clock::before { display: none; }
+
+/* 5. The control row steps back when nobody is using it (TvMode: data-idle), and
+   the pointer goes with it. Focus inside the row keeps it up for D-pad users. */
+.tv-controls { transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
+.tv[data-idle] .tv-controls:not(:focus-within) { opacity: 0; transform: translateY(10px); }
+.tv[data-idle] { cursor: none; }
+@media (prefers-reduced-motion: reduce) { .tv-controls { transition: opacity 200ms linear; } .tv[data-idle] .tv-controls:not(:focus-within) { transform: none; } }
+
+/* 6. OLED care. A poker night is four hours of the same frame on a 65" OLED. The
+   board drifts by a couple of pixels every four minutes, round a small square —
+   too little to see from the table, enough that no edge sits on the same pixels
+   all night. Off while arranging, where the grid lines must stay put. */
+@keyframes tv-orbit {
+  0%      { transform: translate(0, 0); }
+  12.5%   { transform: translate(2px, 1px); }
+  25%     { transform: translate(3px, -1px); }
+  37.5%   { transform: translate(1px, -2px); }
+  50%     { transform: translate(-1px, -2px); }
+  62.5%   { transform: translate(-3px, 0); }
+  75%     { transform: translate(-2px, 2px); }
+  87.5%   { transform: translate(0, 2px); }
+}
+.tv-grid:not([data-arranging]) { animation: tv-orbit 1920s step-end infinite; }
+
+/* 7. Casino's Playfair defaults to old-style figures: "€80" read as "€8o" and
+   "2.000" as "2.ooo". Lining figures everywhere on that skin. A feature setting
+   rather than font-variant-numeric, so the many tabular-nums rules keep working. */
+.tv[data-tv-skin='casino'] { font-feature-settings: 'lnum' 1; }
+
+/* Sci-Fi with the rule line showing: Orbitron's width needs one more notch, or
+   "Höchste Karte" ends in an ellipsis. */
+@container (min-width: 440px) { .tv[data-tv-skin='scifi'] .tvh-name { font-size: 0.74em; } }
+/* the stat figure and its "100 BB" suffix stay one line */
+.tv-stat-v { white-space: nowrap; }

@@ -1,5 +1,6 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { useT } from '../lib/i18n';
+import { useFitRows } from '../lib/useFitRows';
 
 /**
  * Poker hand ranking for the big screen — the cheat sheet newcomers keep looking
@@ -45,8 +46,10 @@ function SuitIcon({ suit }: { suit: Suit }) {
 
 function TvHands() {
   const t = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  useFitRows(ref, HANDS.length, '.tvh-head');
   return (
-    <div className="tv-hands" role="list" aria-label={t('hands.title')}>
+    <div className="tv-hands" ref={ref} role="list" aria-label={t('hands.title')}>
       <div className="tv-legend-h tvh-head">
         <span>{t('hands.title')}</span>
         <span className="tvh-order">▲ {t('hands.strongest')}</span>

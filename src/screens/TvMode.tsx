@@ -44,6 +44,7 @@ import Sparkline from '../components/Sparkline';
 import { useBackHandler } from '../lib/backHandler';
 import { useWakeLock } from '../lib/useWakeLock';
 import { useTvAwake } from '../lib/useTvAwake';
+import { useFitRows } from '../lib/useFitRows';
 import {
   FULLSCREEN_EVENTS,
   enterFullscreen,
@@ -58,6 +59,8 @@ import { quipsFor, penaltiesFor, houseRulesFor } from '../lib/quips';
 // the user's Sonos (the TV grabs the speaker group from their phone). So all cues
 // are visual (flash / overlays) + haptic (navigator.vibrate) — never audio.
 
+/** quiet time before the control row fades off the wall */
+const TV_CONTROLS_IDLE_MS = 6000;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /**
@@ -201,7 +204,7 @@ const TvRoster = memo(function TvRoster({
               // running profit/loss underneath it
               <span className="tv-players-amt tv-stackcell">
                 <span className="tv-stack-money">{money(p.stackMoney, currency)}</span>
-                {p.net !== null && (
+                {p.net !== null && p.net !== 0 && (
                   <small className={`tv-stack-net ${p.net >= 0 ? 'pos' : 'neg'}`}>
                     {p.net >= 0 ? '+' : '−'}{money(Math.abs(p.net), currency)}
                   </small>
@@ -250,17 +253,18 @@ const TvLegend = memo(function TvLegend({
 }) {
   const t = useT();
   const { money } = useFmt();
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = rows.filter((d) => !(retiredBelow > 0 && d.value < retiredBelow));
+  useFitRows(ref, shown.length, '.tv-legend-h');
   return (
-    <div className="tv-legend">
+    <div className="tv-legend" ref={ref}>
       <div className="tv-legend-h">{t('tv.chipValues')}</div>
       {/* A retired chip used to stay on the list, greyed out and labelled "out". The
           intent was to explain where it went; the effect was a 5 still drawn on the
           wall at 25/50, which is indistinguishable from the app still offering it. The
           board announces the colour-up when it happens ("Colour up the 25s → 50"), so
           the list can just be the chips that are in play. */}
-      {rows
-        .filter((d) => !(retiredBelow > 0 && d.value < retiredBelow))
-        .map((d) => (
+      {shown.map((d) => (
           <div className="tv-legend-row" key={d.id}>
             <Chip value={d.value} color={d.color} accent={d.accent} size={chipSize} shape={d.shape} />
             <span className="tv-legend-v">{d.value}</span>
@@ -1762,6 +1766,32 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     return () => window.removeEventListener('keydown', onKey);
   }, [overlayOpen]);
 
+  /* The control row is for the rare moment somebody walks up with the remote; the
+     rest of the night it is clutter on the wall (and, on an OLED, the one strip of
+     UI that never moves). It fades out after a few quiet seconds and comes back on
+     ANY input — Magic Remote pointer, D-pad, a gamepad's cursor, a touch. Focus
+     inside it keeps it up (CSS :focus-within), so a remote walking the row with the
+     arrow keys never loses sight of where it is. Never while arranging or while an
+     overlay is up: both are moments somebody is actively operating the screen. */
+  const [idle, setIdle] = useState(false);
+  const holdControls = arranging || overlayOpen;
+  useEffect(() => {
+    if (holdControls) { setIdle(false); return; }
+    let timer = 0;
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), TV_CONTROLS_IDLE_MS);
+    };
+    const evs = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    evs.forEach((e) => window.addEventListener(e, wake, { passive: true, capture: true }));
+    wake();
+    return () => {
+      window.clearTimeout(timer);
+      evs.forEach((e) => window.removeEventListener(e, wake, { capture: true }));
+    };
+  }, [holdControls]);
+
   // "Can I still buy in?" — the same answer the phone shows, on the wall.
   const lateReg = lateRegState(isCash ? 0 : state.settings.lateRegLevels ?? 0, levelIdx, seconds, minutesPerLevel);
 
@@ -1806,6 +1836,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-tv-focus-v={hasBg ? focusV : undefined}
       data-tv-compact={tvCompact ? '' : undefined}
       data-tv-gpu={gpu}
+      data-idle={idle ? '' : undefined}
       style={{
         ['--tv-scale']: tvScale,
         // per-role text size, on top of whatever the layout already worked out
