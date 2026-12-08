@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { useStore } from '../store';
 import type { Denomination } from '../types';
 import Chip from '../components/Chip';
+import TvHands from '../components/TvHands';
 import ChipStackViz from '../components/ChipStackViz';
 import { IconPlay, IconPause, IconChevron, IconReset } from '../components/Icons';
 import { useT, useFmt } from '../lib/i18n';
@@ -372,7 +373,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const t = useT();
   const { money, num } = useFmt();
   const { blindLevels } = state.session;
-  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvShowBustOrder, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
+  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvShowBustOrder, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
 
   /* Display size. Per-device and deliberately NOT part of LiveData: the laptop
      acting as the big screen needs its own zoom, and a phone must not shrink it.
@@ -421,6 +422,15 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const legendChipSize = Math.round(
     Math.max(22, Math.min(72, (viewportH / tvScale) * 0.042 * (state.settings.tvTextScale?.legend ?? 1))),
   );
+  /* The legend's place can hold the poker hand ranking instead — for a table with
+     newcomers — or both, taking turns every 20 s. */
+  const [cyclePhase, setCyclePhase] = useState(false);
+  useEffect(() => {
+    if (tvHands !== 'cycle') return;
+    const id = window.setInterval(() => setCyclePhase((v) => !v), 20000);
+    return () => window.clearInterval(id);
+  }, [tvHands]);
+  const sideShowsHands = tvHands === 'on' || (tvHands === 'cycle' && cyclePhase);
   const isCash = gameMode === 'cash';
   // Cash game with the timer off = no countdown. There's still a ladder, though:
   // a cash table raises the blinds when it feels like it, not on a clock, so the
@@ -610,6 +620,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvShowPlayers: data.tvShowPlayers,
                 tvRosterSort: data.tvRosterSort,
                 tvShowPayouts: data.tvShowPayouts,
+                tvHands: data.tvHands ?? 'off',
                 tvShowBustOrder: data.tvShowBustOrder,
                 breakMinutes: data.breakMinutes,
                 breakEvery: data.breakEvery,
@@ -1937,6 +1948,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         className="tv-grid"
         ref={gridRef}
         data-mode={placed ? 'grid' : 'auto'}
+        data-hands={sideShowsHands || undefined}
         data-arranging={arranging ? '' : undefined}
       >
         {/* Automatic layout: the panels still flow in three columns. Arranged: every
@@ -2071,7 +2083,11 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
 
         <Column side="right" on={!placed}>
         <TvCell id="legend" label={t('tv.panel.legend')} slot={shownLayout.legend} {...cellProps}>
-          <TvLegend rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} />
+          {sideShowsHands ? (
+            <TvHands key="hands" />
+          ) : (
+            <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} />
+          )}
         </TvCell>
 
         {payoutsPanel && (

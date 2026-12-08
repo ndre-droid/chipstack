@@ -40,6 +40,7 @@ const phone: Settings = {
   tvRosterSort: 'seat',
   rosterSort: 'chips',
   tvShowPayouts: false,
+  tvHands: 'off',
   tvShowBustOrder: false,
   breakMinutes: 5,
   breakAt: '22:30',

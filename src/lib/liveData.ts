@@ -29,6 +29,7 @@ export interface LiveData {
   /** roster order on the TV: seat order, biggest stack or biggest profit first */
   tvRosterSort: 'seat' | 'chips' | 'profit';
   tvShowPayouts: boolean;
+  tvHands?: 'off' | 'on' | 'cycle';
   tvShowBustOrder: boolean;
   breakMinutes: number;
   breakEvery: number;
@@ -84,6 +85,7 @@ export function dataOf(state: AppState): LiveData {
     tvShowPlayers: state.settings.tvShowPlayers ?? true,
     tvRosterSort: state.settings.tvRosterSort ?? 'seat',
     tvShowPayouts: state.settings.tvShowPayouts ?? false,
+    tvHands: state.settings.tvHands ?? 'off',
     tvShowBustOrder: state.settings.tvShowBustOrder ?? false,
     breakMinutes: state.settings.breakMinutes ?? 5,
     breakEvery: state.settings.breakEvery ?? 0,

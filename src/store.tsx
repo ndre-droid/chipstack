@@ -59,6 +59,7 @@ const defaultSettings: Settings = {
   tvRosterSort: 'seat',
   rosterSort: 'seat',
   tvShowPayouts: false,
+  tvHands: 'off',
   tvShowBustOrder: false,
   breakMinutes: 5,
   breakAt: null,
@@ -183,6 +184,7 @@ type Action =
       tvShowPlayers?: boolean;
       tvRosterSort?: 'seat' | 'chips' | 'profit';
       tvShowPayouts?: boolean;
+      tvHands?: 'off' | 'on' | 'cycle';
       tvShowBustOrder?: boolean;
       breakMinutes?: number;
       breakEvery?: number;
@@ -450,6 +452,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.tvShowPlayers !== undefined ? { tvShowPlayers: action.tvShowPlayers } : {}),
           ...(action.tvRosterSort !== undefined ? { tvRosterSort: action.tvRosterSort } : {}),
           ...(action.tvShowPayouts !== undefined ? { tvShowPayouts: action.tvShowPayouts } : {}),
+          ...(action.tvHands !== undefined ? { tvHands: action.tvHands } : {}),
           ...(action.tvShowBustOrder !== undefined ? { tvShowBustOrder: action.tvShowBustOrder } : {}),
           ...(action.breakMinutes !== undefined ? { breakMinutes: action.breakMinutes } : {}),
           ...(action.breakEvery !== undefined ? { breakEvery: action.breakEvery } : {}),
@@ -946,6 +949,7 @@ function migrate(raw: string | null): AppState {
      confidently wrong at a table, which is worse than asking for two drags. */
   settings.chipRulerCals = normalizeCalibrations(settings.chipRulerCals);
   if (typeof settings.tvShowPayouts !== 'boolean') settings.tvShowPayouts = false;
+  if (settings.tvHands !== 'on' && settings.tvHands !== 'cycle') settings.tvHands = 'off';
   if (typeof settings.tvShowBustOrder !== 'boolean') settings.tvShowBustOrder = false;
   if (typeof settings.breakMinutes !== 'number' || settings.breakMinutes < 1) settings.breakMinutes = 5;
   if (typeof settings.breakEvery !== 'number' || settings.breakEvery < 0) settings.breakEvery = 0;

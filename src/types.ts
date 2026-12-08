@@ -84,6 +84,8 @@ export interface Settings {
    *  in front of the whole table. Per-device, never synced. */
   rosterSort: 'seat' | 'chips' | 'profit';
   tvShowPayouts: boolean;   // show the prize-pool payout split on the TV
+  /** what the TV's chip-legend panel shows: chip values, the poker hand ranking, or both in turn */
+  tvHands: 'off' | 'on' | 'cycle';
   tvShowBustOrder: boolean; // show the knocked-out / finish order on the TV
   breakMinutes: number;     // length of a break, in minutes (default 5)
   /** Wall-clock time to break at, "HH:MM", or null. Level-based breaks answer

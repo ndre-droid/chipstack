@@ -325,6 +325,32 @@ function TvBroadcast() {
           <IconChevron size={16} />
         </span>
       </button>
+
+      {/* Chip values or the hand ranking on the TV — a switch flipped mid-game when
+          a newcomer sits down, so it stays out here, big, not inside the drawer. */}
+      <div className="card tv-side-pick">
+        <div className="tv-side-pick-k">{t('tv.sideShows')}</div>
+        <div className="segmented tv-side-seg" role="radiogroup" aria-label={t('tv.sideShows')}>
+          {([
+            ['off', '🪙', t('tv.sideChips')],
+            ['on', '🃏', t('tv.sideHands')],
+            ['cycle', '🔁', t('tv.sideCycle')],
+          ] as const).map(([id, ic, label]) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={(settings.tvHands ?? 'off') === id}
+              className={(settings.tvHands ?? 'off') === id ? 'active' : ''}
+              onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { tvHands: id } })}
+            >
+              <span className="tv-side-ic" aria-hidden>{ic}</span>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="faint tv-side-desc">{t('tv.sideDesc')}</div>
+      </div>
+
       {open && (
         <>
           {/* TV style */}

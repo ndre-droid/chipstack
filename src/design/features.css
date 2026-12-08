@@ -1928,3 +1928,20 @@ input[type='color'] { cursor: pointer; }
 /* clock strip: the level and blinds never break mid-figure */
 .table-sticky .ts-main { flex: none; }
 .ts-level, .ts-blinds, .ts-time { white-space: nowrap; }
+
+/* ---- TV side panel: chip values / poker hands (TvBroadcast) ---- */
+.tv-side-pick-k { font-weight: 600; font-size: var(--text-label); margin-bottom: var(--sp-2); }
+.tv-side-seg button {
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  font-size: var(--text-label);
+  padding-inline: var(--sp-1);
+}
+.tv-side-seg { container-type: inline-size; }
+@container (max-width: 330px) { .tv-side-seg button { font-size: var(--text-caption); } }
+.tv-side-ic { font-family: var(--font-emoji); font-size: var(--emoji-md); line-height: 1; }
+.tv-side-desc { margin-top: var(--sp-2); font-size: var(--text-caption); }
