@@ -16,6 +16,7 @@ import { Toggle } from '../components/Toggle';
 import MoneyInput from '../components/MoneyInput';
 import StackTuner from '../components/StackTuner';
 import Support from '../components/Support';
+import { removablePlayerId } from '../lib/rosterTrim';
 
 export default function PlanScreen() {
   const { state, dispatch } = useStore();
@@ -49,6 +50,7 @@ export default function PlanScreen() {
   const lateRebuyUnits = moneyToUnits(lateRebuyAmount || buyIn, unit);
   const numPlayers = playerCount;
   const rosterSeated = state.ledger.length > 0;
+  const removableId = rosterSeated ? removablePlayerId(state.ledger, session.buyIn) : null;
   // early rebuys happen at the starting blinds, so the small chips must stretch to cover them too
   const startingStacks = stacksNeededOf(session);
 
@@ -513,24 +515,44 @@ export default function PlanScreen() {
               <div>
                 <div style={{ fontWeight: 600 }}>{t('plan.playersAtTable')}</div>
                 <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>
-                  {rosterSeated ? t('plan.playersFromRoster') : t('plan.playersDesc')}
+                  {!rosterSeated
+                    ? t('plan.playersDesc')
+                    : removableId
+                      ? t('plan.playersSeated')
+                      : t('plan.playersAllPlaying')}
                 </div>
               </div>
               <div className="spacer" />
-              {/* Once people are actually seated the roster owns this number — two places
-                  to edit it meant planning chips for four while six played. */}
-              {rosterSeated ? (
-                <div className="plan-count-locked">
-                  <b>{numPlayers}</b>
-                  <span>{t('plan.atTable')}</span>
-                </div>
-              ) : (
-                <div className="stepper">
-                  <button onClick={() => dispatch({ type: 'SET_PLAYER_COUNT', n: numPlayers - 1 })}>−</button>
-                  <span className="val">{numPlayers}</span>
-                  <button onClick={() => dispatch({ type: 'SET_PLAYER_COUNT', n: numPlayers + 1 })}>+</button>
-                </div>
-              )}
+              {/* Once people are seated the roster owns this number (two places to edit
+                  it meant planning chips for four while six played), so here the
+                  stepper seats and unseats people instead of just changing a figure:
+                  "+" seats a placeholder, "−" takes the newest seat nothing has happened
+                  to yet (lib/rosterTrim). Anybody with money on the table stays put. */}
+              <div className="stepper">
+                <button
+                  aria-label={t('plan.playerFewer')}
+                  disabled={rosterSeated ? !removableId : numPlayers <= 1}
+                  onClick={() =>
+                    rosterSeated
+                      ? removableId && dispatch({ type: 'LEDGER_REMOVE', id: removableId })
+                      : dispatch({ type: 'SET_PLAYER_COUNT', n: numPlayers - 1 })
+                  }
+                >
+                  −
+                </button>
+                <span className="val">{numPlayers}</span>
+                <button
+                  aria-label={t('plan.playerMore')}
+                  disabled={numPlayers >= 30}
+                  onClick={() =>
+                    rosterSeated
+                      ? dispatch({ type: 'LEDGER_ADD_MANY', n: 1 })
+                      : dispatch({ type: 'SET_PLAYER_COUNT', n: numPlayers + 1 })
+                  }
+                >
+                  +
+                </button>
+              </div>
             </div>
           </div>
 

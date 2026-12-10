@@ -1150,6 +1150,11 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.sideCycleShort': 'Alternate',
     'tv.castShort': 'Starting stack',
 
+    'plan.playerFewer': 'One player fewer',
+    'plan.playerMore': 'One player more',
+    'plan.playersSeated': 'Also changes the players on the Table tab.',
+    'plan.playersAllPlaying': 'Everybody has played already — remove people on the Table tab.',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2290,6 +2295,11 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.sideHandsShort': 'Hände',
     'tv.sideCycleShort': 'Wechsel',
     'tv.castShort': 'Startstack',
+
+    'plan.playerFewer': 'Ein Spieler weniger',
+    'plan.playerMore': 'Ein Spieler mehr',
+    'plan.playersSeated': 'Ändert auch die Spieler im Tisch-Tab.',
+    'plan.playersAllPlaying': 'Alle haben schon gespielt — Spieler im Tisch-Tab entfernen.',
 
   },
 };

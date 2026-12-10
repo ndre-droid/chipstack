@@ -244,14 +244,6 @@ export default function OptimizerScreen() {
     set({ locks: next });
   };
 
-  if (!denoms.length) {
-    return (
-      <div className="opt">
-        <div className="card">{t('opt.noInventory')}</div>
-      </div>
-    );
-  }
-
   /* Dragging a slider re-runs the optimizer on every step. Two things made that
      look like the screen was jumping (Nahuel's video, Fold open):
      - the answer above changes height (3 chips → 2 → 1, the fail card…), the page
@@ -280,6 +272,14 @@ export default function OptimizerScreen() {
     const h = el.offsetHeight;
     if (h > (parseFloat(el.style.minHeight) || 0)) el.style.minHeight = `${h}px`;
   });
+
+  if (!denoms.length) {
+    return (
+      <div className="opt">
+        <div className="card">{t('opt.noInventory')}</div>
+      </div>
+    );
+  }
 
   const failReasons =
     s.autoSb && calc.rows ? calc.rows.flatMap((r) => r.result.reasons.map((m) => `SB ${r.sb}: ${m}`)) : (result?.reasons ?? []);
