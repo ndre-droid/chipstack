@@ -1957,3 +1957,29 @@ input[type='color'] { cursor: pointer; }
 .tv-mod-ic { font-family: var(--font-emoji); font-size: var(--emoji-md); line-height: 1; text-align: center; }
 .tv-mod-label { font-weight: 600; font-size: var(--text-label); }
 .tv-mod-desc { font-size: var(--text-caption); }
+/* stat tiles under the "Pot, Spieler, Ø-Stack" switch */
+.tv-mod-tiles { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); padding-bottom: var(--sp-2); }
+.tv-mod-tiles .chip-toggle {
+  min-height: 40px; padding: 0 var(--sp-3); border-radius: 999px;
+  border: 1px solid var(--color-border); background: transparent;
+  color: var(--color-text-muted); font: inherit; font-size: var(--text-caption); font-weight: 600;
+}
+.tv-mod-tiles .chip-toggle.on { background: color-mix(in srgb, var(--color-accent) 18%, transparent); border-color: var(--color-accent); color: var(--color-text); }
+/* four choices now: let them wrap two-by-two on a closed Fold */
+.tv-side-seg { flex-wrap: wrap; }
+
+/* ---- big-screen section on the Table tab slides in and out ---- */
+.tv-bc-body {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-3, 320ms) var(--ease-out, ease-out), opacity var(--dur-2, 200ms) ease;
+  opacity: 0;
+}
+.tv-bc-body.is-open { grid-template-rows: 1fr; opacity: 1; }
+.tv-bc-inner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .tv-bc-body { transition: none; } }
+.tv-bc-more {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  min-height: 48px; padding: 0 var(--sp-4); margin: var(--sp-2) 0;
+  border-radius: var(--radius-md, 12px); border: 1px solid var(--color-border);
+  background: transparent; color: var(--color-text); font: inherit; font-weight: 600; font-size: var(--text-label);
+}

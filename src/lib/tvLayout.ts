@@ -23,7 +23,7 @@ export type { TvLayout, TvPanelId, TvSlot, TvTextRole, TvTextScale };
 export const TV_COLS = 12;
 export const TV_ROWS = 10;
 
-export const TV_PANEL_IDS: readonly TvPanelId[] = ['stats', 'roster', 'bust', 'clock', 'legend', 'payouts'];
+export const TV_PANEL_IDS: readonly TvPanelId[] = ['stats', 'roster', 'bust', 'clock', 'legend', 'payouts', 'hands'];
 
 /** No panel may be squeezed past the point where its own content still reads. */
 export const TV_MIN_W = 2;
@@ -37,6 +37,9 @@ export const DEFAULT_TV_LAYOUT: TvLayout = {
   clock: { col: 4, row: 1, w: 6, h: 10 },
   legend: { col: 10, row: 1, w: 3, h: 6 },
   payouts: { col: 10, row: 7, w: 3, h: 4 },
+  // only on screen with chips AND hands both shown; shares the payouts corner by
+  // default (payouts are tournament-only) — move it on an arranged screen
+  hands: { col: 10, row: 7, w: 3, h: 4 },
 };
 
 const clampInt = (n: unknown, lo: number, hi: number, fallback: number): number => {

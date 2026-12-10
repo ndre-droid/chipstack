@@ -1,4 +1,4 @@
-import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useStore } from '../store';
 import type { Denomination } from '../types';
@@ -333,6 +333,7 @@ function TvCell({
   dragId,
   onGrab,
   placed,
+  onHide,
   children,
 }: {
   id: TvPanelId;
@@ -345,6 +346,8 @@ function TvCell({
   /** false while the screen is still on its automatic three-column layout, where the
    *  panels flow rather than sit in named cells */
   placed: boolean;
+  /** "take it off the wall" while arranging; absent for the clock, which is the point */
+  onHide?: (id: TvPanelId) => void;
   children: React.ReactNode;
 }) {
   return (
@@ -363,6 +366,11 @@ function TvCell({
           >
             ⠿ {label}
           </button>
+          {onHide && (
+            <button className="tv-cell-hide" onClick={() => onHide(id)} aria-label={`${label} — ${'✕'}`} title="✕">
+              ✕
+            </button>
+          )}
           <button
             className="tv-cell-size"
             onPointerDown={(e) => onGrab(id, 'resize', e)}
@@ -391,7 +399,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const t = useT();
   const { money, num } = useFmt();
   const { blindLevels } = state.session;
-  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvShowBustOrder, tvShowNames, tvShowStats, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
+  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvShowBustOrder, tvShowNames, tvShowStats, tvStatTiles, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
 
   /* Display size. Per-device and deliberately NOT part of LiveData: the laptop
      acting as the big screen needs its own zoom, and a phone must not shrink it.
@@ -665,6 +673,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvShowBustOrder: data.tvShowBustOrder,
                 tvShowNames: data.tvShowNames ?? true,
                 tvShowStats: data.tvShowStats ?? true,
+                tvStatTiles: data.tvStatTiles,
                 tvShowLegend: data.tvShowLegend ?? true,
                 breakMinutes: data.breakMinutes,
                 breakEvery: data.breakEvery,
@@ -682,6 +691,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvPenalties: data.tvPenalties,
                 tvHouseRules: data.tvHouseRules,
                 tvLayout: data.tvLayout ?? null,
+                tvLayoutAt: data.tvLayoutAt ?? 0,
                 tvTextScale: data.tvTextScale ?? undefined,
                 moments: data.moments,
                 counting: data.counting ?? null,
@@ -857,9 +867,30 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   };
 
   /** Back to the stock three columns — and, on a paired screen, back to following
-   *  the phone. */
+   *  the phone (which then also decides again which panels are up). */
   const resetLayout = () =>
     dispatch({ type: 'UPDATE_SETTINGS', patch: { tvLayout: null, tvLayoutOwn: false } });
+
+  /* ---- which panels are on the wall, decided on the wall ----
+     ✕ on a panel while arranging takes it off; the tray brings it back. The same
+     switches as the phone's "Was der TV zeigt" card, so both stay in step; on a
+     screen the phone drives, choosing here claims the arrangement like moving a
+     panel does (`tvLayoutOwn`), or the next push would put it straight back. */
+  const tiles = tvStatTiles ?? { pot: true, players: true, avg: true, bounty: true };
+  const claim = arrangesForItself ? { tvLayoutOwn: true } : {};
+  const setTile = (k: keyof typeof tiles, on: boolean) =>
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvStatTiles: { ...tiles, [k]: on }, ...claim } });
+  const hidePanel = (id: TvPanelId) => {
+    const patch: Partial<typeof state.settings> =
+      id === 'stats' ? { tvShowStats: false }
+      : id === 'roster' ? { tvShowPlayers: false }
+      : id === 'bust' ? { tvShowBustOrder: false }
+      : id === 'payouts' ? { tvShowPayouts: false }
+      : id === 'legend' ? { tvShowLegend: false }
+      : {};
+    if (id === 'hands') return setHandsMode('off');
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { ...patch, ...claim } });
+  };
 
   const onGrab = (id: TvPanelId, mode: GrabMode, e: React.PointerEvent) => {
     const grid = gridRef.current;
@@ -942,6 +973,34 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      takes over the moment there is an arrangement to honour (or while one is being
      made), because THEN the placement is the user's answer, not a guess. */
   const placed = arranging || state.settings.tvLayout !== null;
+
+  /* Arranging on the phone (the Fold's inner screen is nearly square) for a 16:9
+     TV: while arranging, the grid is framed at the TV's shape, so what is dragged
+     into place here is what the TV shows — the arrangement travels to it live. */
+  const framed = arranging && !(isTv || deviceIsTv);
+  useLayoutEffect(() => {
+    const g = gridRef.current;
+    if (!g) return;
+    const reset = () => { g.style.width = ''; g.style.height = ''; g.style.alignSelf = ''; g.style.flex = ''; };
+    if (!framed) { reset(); return; }
+    const fit = () => {
+      reset();
+      // layout px, not the screen px of getBoundingClientRect: the whole TV is
+      // scaled by --tv-scale, and the size set below is in layout px
+      const r = { width: g.offsetWidth, height: g.offsetHeight };
+      if (!r.width || !r.height) return;
+      const ratio = 16 / 9;
+      const w = r.width / r.height > ratio ? r.height * ratio : r.width;
+      const h = w / ratio;
+      g.style.flex = '0 0 auto';
+      g.style.alignSelf = 'center';
+      g.style.width = `${Math.floor(w)}px`;
+      g.style.height = `${Math.floor(h)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => { window.removeEventListener('resize', fit); reset(); };
+  }, [framed]);
   /** What every cell needs to know about the arranging session, in one spread. */
   const cellProps = { arranging, dragId: draft?.id ?? null, onGrab, placed };
 
@@ -1854,6 +1913,43 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       </div>
     </div>
   );
+  const handsCenter = handsMode === 'both' && !showTimer && !placed;
+  /* the stats panel is only "up" while it has at least one tile to show */
+  const bountyTile = tiles.bounty && bountyMode && !isCash && bountyPool > 0;
+  const statsShown = tvShowStats !== false && (tiles.pot || tiles.players || tiles.avg || bountyTile);
+  /** everything the arrange tray can bring back: [key, label] */
+  const offWall: [string, string][] = [
+    ...(tvShowStats === false ? [['panel:stats', `📊 ${t('tv.modStats')}`] as [string, string]] : []),
+    ...(!tiles.pot ? [['tile:pot', `▫ ${isCash ? t('tv.onTable') : t('tv.prizePool')}`] as [string, string]] : []),
+    ...(!tiles.players ? [['tile:players', `▫ ${t('tv.playersLeft')}`] as [string, string]] : []),
+    ...(!tiles.avg ? [['tile:avg', `▫ ${t('tv.avgStack')}`] as [string, string]] : []),
+    ...(!tiles.bounty && bountyMode && !isCash ? [['tile:bounty', `▫ ${t('tv.bountyPool')}`] as [string, string]] : []),
+    ...(!tvShowPlayers ? [['panel:roster', `👥 ${t('tv.modPlayers')}`] as [string, string]] : []),
+    ...(tvShowLegend === false ? [['panel:legend', `🪙 ${t('tv.panel.legend')}`] as [string, string]] : []),
+    ...(handsMode !== 'both' ? [['panel:hands', `🃏 ${t('tv.panel.hands')}`] as [string, string]] : []),
+    ...(!isCash && !tvShowPayouts ? [['panel:payouts', `💰 ${t('tv.panel.payouts')}`] as [string, string]] : []),
+    ...(!isCash && !tvShowBustOrder ? [['panel:bust', `💀 ${t('tv.panel.bust')}`] as [string, string]] : []),
+  ];
+  const bringBack = (key: string) => {
+    const [kind, k] = key.split(':');
+    if (kind === 'tile') {
+      dispatch({
+        type: 'UPDATE_SETTINGS',
+        patch: { tvStatTiles: { ...tiles, [k]: true }, tvShowStats: true, ...claim },
+      });
+      return;
+    }
+    if (k === 'hands') return setHandsMode('both');
+    const patch: Partial<typeof state.settings> =
+      k === 'stats' ? { tvShowStats: true }
+      : k === 'roster' ? { tvShowPlayers: true }
+      : k === 'legend' ? { tvShowLegend: true }
+      : k === 'payouts' ? { tvShowPayouts: true }
+      : k === 'bust' ? { tvShowBustOrder: true }
+      : {};
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { ...patch, ...claim } });
+  };
+
   const bustPanel = !isCash && tvShowBustOrder && bustOrder.length > 0 && (
     <div className="tv-players">
       <div className="tv-players-h">{t('tv.knockedOut')}</div>
@@ -1877,6 +1973,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-tv-compact={tvCompact ? '' : undefined}
       data-tv-gpu={gpu}
       data-idle={idle ? '' : undefined}
+      /* a real TV on the wall (not the Fold's table preview): the control row
+         floats over the picture instead of taking a quarter of its height */
+      data-wall={isTv || deviceIsTv ? '' : undefined}
       style={{
         ['--tv-scale']: tvScale,
         // per-role text size, on top of whatever the layout already worked out
@@ -2019,36 +2118,47 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         className="tv-grid"
         ref={gridRef}
         data-mode={placed ? 'grid' : 'auto'}
-        data-hands={(tvShowLegend !== false && sideShowsHands) || undefined}
+        data-hands={((tvShowLegend !== false && sideShowsHands) || handsMode === 'both') || undefined}
         /* modules switched off leave a column empty: the clock takes the room */
-        data-left-empty={tvShowStats === false && !(tvShowPlayers && roster.length > 0) && !bustPanel ? '' : undefined}
-        data-right-empty={tvShowLegend === false && !payoutsPanel ? '' : undefined}
+        data-left-empty={!statsShown && !(tvShowPlayers && roster.length > 0) && !bustPanel ? '' : undefined}
+        data-right-empty={tvShowLegend === false && !(handsMode === 'both' && !handsCenter) && !payoutsPanel ? '' : undefined}
+        data-hands-center={handsCenter ? '' : undefined}
         data-arranging={arranging ? '' : undefined}
       >
         {/* Automatic layout: the panels still flow in three columns. Arranged: every
             cell names its own place and the wrappers get out of the way. */}
         <Column side="left" on={!placed}>
-        {tvShowStats !== false && (
-        <TvCell id="stats" label={t('tv.panel.stats')} slot={shownLayout.stats} {...cellProps}>
+        {statsShown && (
+        <TvCell id="stats" label={t('tv.panel.stats')} slot={shownLayout.stats} onHide={hidePanel} {...cellProps}>
           {/* Wrapped so a short screen (a laptop standing in for the TV) can lay the
               tiles two-up instead of eating the roster's vertical space. */}
           <div className="tv-stats" data-2up={statsTwoUp ? '' : undefined}>
-            <div className="tv-stat">
-              <span className="tv-stat-k">{isCash ? t('tv.onTable') : t('tv.prizePool')}</span>
-              <span className="tv-stat-v">{money(poolMoney, currency)}</span>
-            </div>
-            <div className="tv-stat">
-              <span className="tv-stat-k">{t('tv.playersLeft')}</span>
-              <span className="tv-stat-v">{playersLeft}</span>
-            </div>
-            <div className="tv-stat">
-              <span className="tv-stat-k">{t('tv.avgStack')}</span>
-              <span className="tv-stat-v">{num(avgStack)}<small> · {avgBB} BB</small></span>
-            </div>
-            {bountyMode && !isCash && bountyPool > 0 && (
+            {tiles.pot && (
+              <div className="tv-stat">
+                <span className="tv-stat-k">{isCash ? t('tv.onTable') : t('tv.prizePool')}</span>
+                <span className="tv-stat-v">{money(poolMoney, currency)}</span>
+                {arranging && <button className="tv-stat-hide" onClick={() => setTile('pot', false)} aria-label="✕">✕</button>}
+              </div>
+            )}
+            {tiles.players && (
+              <div className="tv-stat">
+                <span className="tv-stat-k">{t('tv.playersLeft')}</span>
+                <span className="tv-stat-v">{playersLeft}</span>
+                {arranging && <button className="tv-stat-hide" onClick={() => setTile('players', false)} aria-label="✕">✕</button>}
+              </div>
+            )}
+            {tiles.avg && (
+              <div className="tv-stat">
+                <span className="tv-stat-k">{t('tv.avgStack')}</span>
+                <span className="tv-stat-v">{num(avgStack)}<small> · {avgBB} BB</small></span>
+                {arranging && <button className="tv-stat-hide" onClick={() => setTile('avg', false)} aria-label="✕">✕</button>}
+              </div>
+            )}
+            {tiles.bounty && bountyMode && !isCash && bountyPool > 0 && (
               <div className="tv-stat">
                 <span className="tv-stat-k">🎯 {t('tv.bountyPool')}</span>
                 <span className="tv-stat-v">{money(bountyPool, currency)}<small> · {money(bountyAmt, currency)} {t('tv.each')}</small></span>
+                {arranging && <button className="tv-stat-hide" onClick={() => setTile('bounty', false)} aria-label="✕">✕</button>}
               </div>
             )}
           </div>
@@ -2056,7 +2166,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         )}
 
         {tvShowPlayers && roster.length > 0 && (
-          <TvCell id="roster" label={t('tv.panel.roster')} slot={shownLayout.roster} {...cellProps}>
+          <TvCell id="roster" label={t('tv.panel.roster')} slot={shownLayout.roster} onHide={hidePanel} {...cellProps}>
             <TvRoster
               rows={sortedRoster}
               rosterRows={rosterRows}
@@ -2075,7 +2185,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         )}
 
         {bustPanel && (
-          <TvCell id="bust" label={t('tv.panel.bust')} slot={shownLayout.bust} {...cellProps}>
+          <TvCell id="bust" label={t('tv.panel.bust')} slot={shownLayout.bust} onHide={hidePanel} {...cellProps}>
             {bustPanel}
           </TvCell>
         )}
@@ -2157,9 +2267,19 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </main>
         </TvCell>
 
+        {/* Chips AND hands on a screen without a running clock: the centre has the
+            blinds and a lot of nothing under them, and the side column is too narrow
+            for ten hands next to seven chips. So the ranking goes under the blinds,
+            full width, rule lines and all. (A running clock needs that room.) */}
+        {handsCenter && (
+          <TvCell id="hands" label={t('tv.panel.hands')} slot={shownLayout.hands} onHide={hidePanel} {...cellProps}>
+            <TvHands key="hands-own" />
+          </TvCell>
+        )}
+
         <Column side="right" on={!placed}>
         {tvShowLegend !== false && (
-        <TvCell id="legend" label={t('tv.panel.legend')} slot={shownLayout.legend} {...cellProps}>
+        <TvCell id="legend" label={t('tv.panel.legend')} slot={shownLayout.legend} onHide={hidePanel} {...cellProps}>
           {sideShowsHands ? (
             <TvHands key="hands" />
           ) : (
@@ -2167,14 +2287,31 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           )}
         </TvCell>
         )}
+        {/* chips AND hands: the ranking gets a panel of its own, under the values
+            (with a running clock; without one it sits under the blinds, below) */}
+        {handsMode === 'both' && !handsCenter && (
+          <TvCell id="hands" label={t('tv.panel.hands')} slot={shownLayout.hands} onHide={hidePanel} {...cellProps}>
+            <TvHands key="hands-own" />
+          </TvCell>
+        )}
 
         {payoutsPanel && (
-          <TvCell id="payouts" label={t('tv.panel.payouts')} slot={shownLayout.payouts} {...cellProps}>
+          <TvCell id="payouts" label={t('tv.panel.payouts')} slot={shownLayout.payouts} onHide={hidePanel} {...cellProps}>
             {payoutsPanel}
           </TvCell>
         )}
         </Column>
       </div>
+
+      {/* While arranging: everything taken off the wall, one tap to bring it back. */}
+      {arranging && offWall.length > 0 && (
+        <div className="tv-offwall" role="group" aria-label={t('tv.offWall')}>
+          <span className="tv-offwall-k">{t('tv.offWall')}</span>
+          {offWall.map(([key, label]) => (
+            <button key={key} className="tv-txt" onClick={() => bringBack(key)}>＋ {label}</button>
+          ))}
+        </div>
+      )}
 
       {/* quip ticker */}
       {tvQuips && quips.length > 0 && <div className="tv-quip" key={quipIdx}>{quips[quipIdx % quips.length]}</div>}
@@ -2228,6 +2365,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 ['off', '🪙', t('tv.sideChipsShort')],
                 ['on', '🃏', t('tv.sideHandsShort')],
                 ['cycle', '🔁', t('tv.sideCycleShort')],
+                ['both', '➕', t('tv.sideBothShort')],
               ] as const
             ).map(([v, icon, label]) => (
               <button key={v} role="radio" aria-checked={handsMode === v} className="tv-txt" onClick={() => setHandsMode(v)}>
@@ -2274,7 +2412,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         <div className="tv-group" role="group" aria-label={t('tv.groupScreen')}>
           {arranging ? (
             <>
-              <button className="tv-txt" onClick={resetLayout} disabled={isDefaultTvLayout(layout)}>
+              <button className="tv-txt" onClick={resetLayout} disabled={isDefaultTvLayout(layout) && !state.settings.tvLayoutOwn}>
                 {t('tv.resetLayout')}
               </button>
               <button className="tv-txt tv-arrange-done" onClick={() => setArranging(false)}>

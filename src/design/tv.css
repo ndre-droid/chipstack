@@ -405,7 +405,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   border-radius: 16px;
 }
 .tv-cell.is-dragging { z-index: 4; outline-style: solid; outline-color: var(--acc); }
-.tv-cell.is-arranging > *:not(.tv-cell-grab):not(.tv-cell-size) { opacity: 0.55; pointer-events: none; }
+.tv-cell.is-arranging > *:not(.tv-cell-grab):not(.tv-cell-size):not(.tv-cell-hide) { opacity: 0.55; pointer-events: none; }
 .tv-cell-grab {
   position: absolute; top: 0; left: 0; right: 0; z-index: 2;
   display: flex; align-items: center; gap: 0.5em;
@@ -1283,3 +1283,85 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-grid[data-mode='auto'][data-left-empty][data-hands] { grid-template-columns: 1.45fr 1.35fr; }
 .tv-grid[data-mode='auto'][data-right-empty] { grid-template-columns: 1fr 1.7fr; }
 .tv-grid[data-mode='auto'][data-left-empty][data-right-empty] { grid-template-columns: 1fr; }
+
+/* ---- arranging on the wall (2026-12): ✕ per panel and per tile, tray to restore ---- */
+.tv-cell-hide {
+  position: absolute; top: 8px; right: 8px; z-index: 6;
+  width: clamp(32px, 4.4vmin, 56px); height: clamp(32px, 4.4vmin, 56px);
+  border-radius: 50%; border: 1px solid var(--tv-line);
+  background: var(--tv-bg-base, #111); color: var(--tv-fg);
+  font-size: clamp(14px, 2vmin, 24px); cursor: pointer;
+}
+.tv-cell-hide:hover, .tv-cell-hide:focus-visible { background: #b91c1c; color: #fff; outline: none; }
+.tv-stat { position: relative; }
+.tv-stat-hide {
+  /* bottom-left: the top edge of an arranged panel is its drag strip, the bottom
+     right its resize handle */
+  position: absolute; bottom: 4px; left: 4px; z-index: 3;
+  pointer-events: auto; /* the rest of an arranged panel is inert */
+  width: clamp(24px, 3vmin, 40px); height: clamp(24px, 3vmin, 40px);
+  border-radius: 50%; border: 1px solid var(--tv-line); background: var(--tv-bg-base, #111);
+  color: var(--tv-fg); font-size: clamp(11px, 1.4vmin, 18px); cursor: pointer;
+}
+.tv-stat-hide:hover, .tv-stat-hide:focus-visible { background: #b91c1c; color: #fff; outline: none; }
+.tv-offwall {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: clamp(6px, 1vmin, 12px); padding: clamp(6px, 1vmin, 12px) 0;
+}
+.tv-offwall-k { color: var(--tv-dim); font-size: calc(clamp(12px, 1.55vmin, 26px)); text-transform: uppercase; letter-spacing: .08em; }
+/* chips AND hands share the right column in the automatic layout */
+@media (min-aspect-ratio: 1001/1000) {
+  .tv-grid[data-mode='auto'] .tv-side > .tv-cell-hands { flex: 1 1 0; min-height: 0; }
+}
+
+/* ---- chips AND hands without a running clock: the ranking under the blinds ---- */
+@media (min-aspect-ratio: 1001/1000) {
+  .tv-grid[data-mode='auto'][data-hands-center] {
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.5fr);
+    grid-template-areas: 'left clock right' 'left hands right';
+  }
+  .tv-grid[data-mode='auto'][data-hands-center][data-left-empty] { grid-template-areas: 'clock right' 'hands right'; }
+  .tv-grid[data-mode='auto'][data-hands-center][data-right-empty] { grid-template-areas: 'left clock' 'left hands'; }
+  .tv-grid[data-mode='auto'][data-hands-center][data-left-empty][data-right-empty] { grid-template-areas: 'clock' 'hands'; }
+  .tv-grid[data-hands-center] > .tv-side:not(.tv-right) { grid-area: left; }
+  .tv-grid[data-hands-center] > .tv-side.tv-right { grid-area: right; }
+  .tv-grid[data-hands-center] > .tv-cell-clock { grid-area: clock; }
+  .tv-grid[data-hands-center] > .tv-cell-hands { grid-area: hands; min-height: 0; }
+  /* the centre column is the wide one here: keep the stock widths, not the
+     "hands in the side column" widening */
+  .tv-grid[data-mode='auto'][data-hands-center][data-hands] { grid-template-columns: 1fr 1.7fr 1fr; }
+  .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty] { grid-template-columns: 1.7fr 1fr; }
+  .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-right-empty] { grid-template-columns: 1fr 1.7fr; }
+  .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty][data-right-empty] { grid-template-columns: 1fr; }
+}
+/* with a clock running, both share the right column by how many rows each has */
+.tv-grid[data-mode='auto']:not([data-hands-center]) .tv-side > .tv-cell-legend:has(+ .tv-cell-hands) { flex-grow: 8; }
+.tv-grid[data-mode='auto']:not([data-hands-center]) .tv-side > .tv-cell-hands { flex-grow: 11; }
+
+/* ---- on the wall the control row floats (data-wall: a paired TV or a device set
+   as the TV). It used to take two or three rows of height all night for a few
+   seconds of use; now the panels get that height and the row rises over the
+   bottom edge on any input, then fades again (data-idle). The Fold's table
+   preview keeps it in the flow — there it is used constantly. */
+.tv[data-wall] .tv-controls {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+  padding: clamp(18px, 4vmin, 60px) clamp(12px, 3vmin, 72px) clamp(10px, 2.2vmin, 40px);
+  background: linear-gradient(to top, var(--tv-bg-base) 55%, transparent);
+}
+.tv[data-wall][data-idle] .tv-controls:not(:focus-within) { pointer-events: none; }
+
+/* ---- hands in two columns of five (the wide centre panel) ---- */
+.tv-hands[data-cols='2'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto repeat(5, var(--row));
+  grid-auto-flow: column;
+  column-gap: clamp(14px, 2.4vmin, 40px);
+  /* the header row must not soak up the spare height: useFitRows measures it */
+  align-content: start;
+}
+.tv-hands[data-cols='2'] > .tvh-head { grid-column: 1 / -1; }
+.tv-hands[data-cols='2'] .tvh-rule { display: none; }
+@container (min-width: 960px) { .tv-hands[data-cols='2'] .tvh-rule { display: block; } }
+/* rows 2 and 7 start a column: no hairline above them */
+.tv-hands[data-cols='2'] > .tvh-row:nth-child(7) { border-top: 0; }

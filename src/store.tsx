@@ -1,10 +1,13 @@
 import { createContext, useContext, useDeferredValue, useEffect, useMemo, useReducer, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale } from './types';
+import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale, TvStatTiles } from './types';
 
 import { applySharedSettings, shareableSettings } from './lib/settingsScope';
 import { normalizeCalibrations } from './lib/chipRuler';
 import { DEFAULT_TV_TEXT_SCALE, isDefaultTvLayout, normalizeTvLayout, normalizeTvTextScale } from './lib/tvLayout';
+
+/** Settings that make up the big screen's arrangement (see `tvLayoutAt`). */
+const ARRANGEMENT_KEYS = ['tvLayout', 'tvShowStats', 'tvStatTiles', 'tvShowPlayers', 'tvShowLegend', 'tvShowPayouts', 'tvShowBustOrder'] as const;
 import { pushTrail } from './lib/chipTrail';
 import { STATE_KEY } from './lib/stateKey';
 
@@ -63,6 +66,7 @@ const defaultSettings: Settings = {
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,
+  tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
   breakMinutes: 5,
   breakAt: null,
@@ -92,6 +96,7 @@ const defaultSettings: Settings = {
   tvLayout: null,
   tvTextScale: { ...DEFAULT_TV_TEXT_SCALE },
   tvLayoutOwn: false,
+  tvLayoutAt: 0,
   tvStartStackHidden: false,
   tableFromMirror: false,
   deviceIsTv: false,
@@ -187,10 +192,11 @@ type Action =
       tvShowPlayers?: boolean;
       tvRosterSort?: 'seat' | 'chips' | 'profit';
       tvShowPayouts?: boolean;
-      tvHands?: 'off' | 'on' | 'cycle';
+      tvHands?: 'off' | 'on' | 'cycle' | 'both';
       tvShowBustOrder?: boolean;
       tvShowNames?: boolean;
       tvShowStats?: boolean;
+      tvStatTiles?: TvStatTiles;
       tvShowLegend?: boolean;
       breakMinutes?: number;
       breakEvery?: number;
@@ -208,6 +214,7 @@ type Action =
       tvPenalties?: string[];
       tvHouseRules?: string[];
       tvLayout?: TvLayout | null;
+      tvLayoutAt?: number;
       tvTextScale?: TvTextScale;
       moments?: Moment[];
       counting?: CountingProgress | null;
@@ -354,9 +361,12 @@ function baseReducer(state: AppState, action: Action): AppState {
       const switchingStyle =
         (action.patch.skin !== undefined && action.patch.skin !== state.settings.skin) ||
         (action.patch.tvSkin !== undefined && action.patch.tvSkin !== state.settings.tvSkin);
-      const patch = switchingStyle && action.patch.customAccent === undefined
+      const base = switchingStyle && action.patch.customAccent === undefined
         ? { ...action.patch, customAccent: null }
         : action.patch;
+      // a hand edit to the arrangement is stamped, so the newest one wins across devices
+      const arranged = ARRANGEMENT_KEYS.some((k) => k in action.patch) && !('tvLayoutAt' in action.patch);
+      const patch = arranged ? { ...base, tvLayoutAt: Date.now() } : base;
       return { ...state, settings: { ...state.settings, ...patch } };
     }
     case 'UPDATE_SESSION':
@@ -434,6 +444,11 @@ function baseReducer(state: AppState, action: Action): AppState {
         settings: applySharedSettings(state.settings, { ...defaultSettings, ...action.settings }),
       };
     case 'LIVE_APPLY_REMOTE':
+      /* The arrangement from the phone is taken unless this screen arranged itself
+         MORE RECENTLY (tvLayoutOwn + an older stamp from the phone). Arranging on
+         the phone again — newer stamp — hands the screen back to it. */
+      const takeArr =
+        !state.settings.tvLayoutOwn || (action.tvLayoutAt ?? 0) > (state.settings.tvLayoutAt ?? 0);
       return {
         ...state,
         denominations: action.denominations,
@@ -455,14 +470,17 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.accents !== undefined ? { accents: action.accents } : {}),
           ...(action.tvQuips !== undefined ? { tvQuips: action.tvQuips } : {}),
           ...(action.tvCustomQuips !== undefined ? { tvCustomQuips: action.tvCustomQuips } : {}),
-          ...(action.tvShowPlayers !== undefined ? { tvShowPlayers: action.tvShowPlayers } : {}),
+          /* Which panels are on the wall is part of the arrangement: a screen that
+             was arranged on itself (`tvLayoutOwn`, below) keeps its own choice. */
+          ...(action.tvShowPlayers !== undefined && takeArr ? { tvShowPlayers: action.tvShowPlayers } : {}),
           ...(action.tvRosterSort !== undefined ? { tvRosterSort: action.tvRosterSort } : {}),
-          ...(action.tvShowPayouts !== undefined ? { tvShowPayouts: action.tvShowPayouts } : {}),
+          ...(action.tvShowPayouts !== undefined && takeArr ? { tvShowPayouts: action.tvShowPayouts } : {}),
           ...(action.tvHands !== undefined ? { tvHands: action.tvHands } : {}),
-          ...(action.tvShowBustOrder !== undefined ? { tvShowBustOrder: action.tvShowBustOrder } : {}),
+          ...(action.tvShowBustOrder !== undefined && takeArr ? { tvShowBustOrder: action.tvShowBustOrder } : {}),
           ...(action.tvShowNames !== undefined ? { tvShowNames: action.tvShowNames } : {}),
-          ...(action.tvShowStats !== undefined ? { tvShowStats: action.tvShowStats } : {}),
-          ...(action.tvShowLegend !== undefined ? { tvShowLegend: action.tvShowLegend } : {}),
+          ...(action.tvShowStats !== undefined && takeArr ? { tvShowStats: action.tvShowStats } : {}),
+          ...(action.tvStatTiles !== undefined && takeArr ? { tvStatTiles: action.tvStatTiles } : {}),
+          ...(action.tvShowLegend !== undefined && takeArr ? { tvShowLegend: action.tvShowLegend } : {}),
           ...(action.breakMinutes !== undefined ? { breakMinutes: action.breakMinutes } : {}),
           ...(action.breakEvery !== undefined ? { breakEvery: action.breakEvery } : {}),
           // mirror the phone's language so the TV's labels + number grouping match
@@ -486,12 +504,15 @@ function baseReducer(state: AppState, action: Action): AppState {
              (`tvLayoutOwn`, cleared by "Reset arrangement"). Without that, an edit
              made on the TV lived until the host's next push, which is why arranging
              used to be hidden on a paired screen entirely. */
-          ...(action.tvLayout !== undefined && !state.settings.tvLayoutOwn ? { tvLayout: action.tvLayout } : {}),
+          ...(action.tvLayout !== undefined && takeArr ? { tvLayout: action.tvLayout } : {}),
           /* Text size is NOT part of that claim. It rode along with `tvLayoutOwn`
              and so went dead the moment a screen was arranged on itself — the
              phone's steppers moved and the TV never changed, which is the whole
              point of having them (the TV has no keyboard to dial sizes in on). */
           ...(action.tvTextScale !== undefined ? { tvTextScale: action.tvTextScale } : {}),
+          ...(takeArr && state.settings.tvLayoutOwn && (action.tvLayoutAt ?? 0) > (state.settings.tvLayoutAt ?? 0)
+            ? { tvLayoutOwn: false, tvLayoutAt: action.tvLayoutAt ?? 0 }
+            : {}),
         },
       };
     /* Chip sets. `denominations` stays THE active box of chips that the rest of the
@@ -958,10 +979,15 @@ function migrate(raw: string | null): AppState {
      confidently wrong at a table, which is worse than asking for two drags. */
   settings.chipRulerCals = normalizeCalibrations(settings.chipRulerCals);
   if (typeof settings.tvShowPayouts !== 'boolean') settings.tvShowPayouts = false;
-  if (settings.tvHands !== 'on' && settings.tvHands !== 'cycle') settings.tvHands = 'off';
+  if (!['on', 'cycle', 'both'].includes(settings.tvHands as string)) settings.tvHands = 'off';
   if (typeof settings.tvShowBustOrder !== 'boolean') settings.tvShowBustOrder = false;
   if (typeof settings.tvShowNames !== 'boolean') settings.tvShowNames = true;
   if (typeof settings.tvShowStats !== 'boolean') settings.tvShowStats = true;
+  {
+    const st = (settings.tvStatTiles ?? {}) as Partial<TvStatTiles>;
+    const b = (v: unknown) => (typeof v === 'boolean' ? v : true);
+    settings.tvStatTiles = { pot: b(st.pot), players: b(st.players), avg: b(st.avg), bounty: b(st.bounty) };
+  }
   if (typeof settings.tvShowLegend !== 'boolean') settings.tvShowLegend = true;
   if (typeof settings.breakMinutes !== 'number' || settings.breakMinutes < 1) settings.breakMinutes = 5;
   if (typeof settings.breakEvery !== 'number' || settings.breakEvery < 0) settings.breakEvery = 0;
@@ -1003,8 +1029,10 @@ function migrate(raw: string | null): AppState {
   }
   settings.tvTextScale = normalizeTvTextScale(settings.tvTextScale);
   if (typeof settings.tvLayoutOwn !== 'boolean') settings.tvLayoutOwn = false;
-  // A screen with nothing of its own to keep has nothing to protect from the phone.
-  if (!settings.tvLayout) settings.tvLayoutOwn = false;
+  if (typeof settings.tvLayoutAt !== 'number' || !Number.isFinite(settings.tvLayoutAt)) settings.tvLayoutAt = 0;
+  /* (A screen with no layout of its own used to lose the claim here. Which panels
+     are shown is part of the arrangement now, so a screen that only switched panels
+     off on itself has something to keep too — "Reset arrangement" clears it.) */
   if (typeof settings.deviceIsTv !== 'boolean') settings.deviceIsTv = false;
   /* Absent on every store written before the flag existed. Seeded from `deviceIsTv`
      rather than from nothing: a device that is the big screen right now is showing a

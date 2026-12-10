@@ -29,10 +29,11 @@ export interface LiveData {
   /** roster order on the TV: seat order, biggest stack or biggest profit first */
   tvRosterSort: 'seat' | 'chips' | 'profit';
   tvShowPayouts: boolean;
-  tvHands?: 'off' | 'on' | 'cycle';
+  tvHands?: 'off' | 'on' | 'cycle' | 'both';
   tvShowBustOrder: boolean;
   tvShowNames?: boolean;
   tvShowStats?: boolean;
+  tvStatTiles?: import('../types').TvStatTiles;
   tvShowLegend?: boolean;
   breakMinutes: number;
   breakEvery: number;
@@ -63,6 +64,7 @@ export interface LiveData {
    *  TV has no pointer to arrange itself with, so both are dragged/dialled in on the
    *  phone and mirrored. Null layout = the stock three columns. */
   tvLayout: TvLayout | null;
+  tvLayoutAt?: number;
   tvTextScale: TvTextScale;
   /** logged hand-of-the-night moments, rotated on the TV */
   moments: Moment[];
@@ -92,6 +94,7 @@ export function dataOf(state: AppState): LiveData {
     tvShowBustOrder: state.settings.tvShowBustOrder ?? false,
     tvShowNames: state.settings.tvShowNames ?? true,
     tvShowStats: state.settings.tvShowStats ?? true,
+    tvStatTiles: state.settings.tvStatTiles,
     tvShowLegend: state.settings.tvShowLegend ?? true,
     breakMinutes: state.settings.breakMinutes ?? 5,
     breakEvery: state.settings.breakEvery ?? 0,
@@ -109,6 +112,7 @@ export function dataOf(state: AppState): LiveData {
     tvPenalties: state.settings.tvPenalties ?? [],
     tvHouseRules: state.settings.tvHouseRules ?? [],
     tvLayout: state.settings.tvLayout ?? null,
+    tvLayoutAt: state.settings.tvLayoutAt ?? 0,
     tvTextScale: state.settings.tvTextScale ?? DEFAULT_TV_TEXT_SCALE,
     moments: state.moments ?? [],
     counting: state.counting ?? null,

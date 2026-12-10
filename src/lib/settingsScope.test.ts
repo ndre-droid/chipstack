@@ -44,6 +44,7 @@ const phone: Settings = {
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,
+  tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
   breakMinutes: 5,
   breakAt: '22:30',
@@ -75,6 +76,7 @@ const phone: Settings = {
   tvPenalties: [],
   tvHouseRules: [],
   tvLayoutOwn: false,
+  tvLayoutAt: 0,
   deviceIsTv: false,
   tvScale: 1.4,
   liveSessionCode: '4711',
@@ -109,6 +111,7 @@ const tv: Settings = {
   tvScale: 1,
   // this big screen was arranged on itself, so it keeps its own arrangement
   tvLayoutOwn: true,
+  tvLayoutAt: 0,
   liveSessionCode: '2200',
   liveSessionRole: 'tv',
   guestName: null,

@@ -311,7 +311,8 @@ test('a gallery video plays behind the big screen', async ({ page }) => {
   });
   expect(clip.base64.length, 'MediaRecorder produced nothing to test with').toBeGreaterThan(100);
 
-  await page.getByRole('button', { name: /TV broadcast/ }).click();
+  // the section is open by default; the look-and-feel drawer sits behind its own button
+  await page.getByRole('button', { name: /Style, background/ }).click();
   const pick = page.locator('main.is-active input[type="file"][accept="video/*"]');
   await pick.setInputFiles({
     name: 'loop.webm',

@@ -31,6 +31,7 @@ export const DEVICE_LOCAL_SETTINGS = [
   // a big screen that was arranged on itself keeps its own arrangement, and one
   // that was told to put the cast stack away keeps THAT too
   'tvLayoutOwn',
+  'tvLayoutAt',
   'tvStartStackHidden',
   // whether the roster in this store was mirrored from a host phone (see lib/tvRole)
   'tableFromMirror',

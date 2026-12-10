@@ -1169,6 +1169,14 @@ const dict: Record<Lang, Record<string, string>> = {
 
     'plan.fineTuneEdited': 'adjusted by hand',
 
+    'tv.panel.hands': 'Poker hands',
+    'tv.offWall': 'Off the screen:',
+    'tv.sideBothShort': 'Both',
+    'tv.sideBoth': 'Both',
+    'tv.modTiles': 'Tiles',
+
+    'tv.moreSettings': 'Style, background & more',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2328,6 +2336,14 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.modTournament': 'Nur im Turnier',
 
     'plan.fineTuneEdited': 'von Hand angepasst',
+
+    'tv.panel.hands': 'Poker-Hände',
+    'tv.offWall': 'Ausgeblendet:',
+    'tv.sideBothShort': 'Beide',
+    'tv.sideBoth': 'Beide',
+    'tv.modTiles': 'Kacheln',
+
+    'tv.moreSettings': 'Stil, Hintergrund & mehr',
 
   },
 };

@@ -33,7 +33,14 @@ export type ChipAnim = 'off' | 'plan' | 'all';
 /* --- the big screen's arrangement (helpers + defaults live in lib/tvLayout) --- */
 
 /** The movable pieces of the big screen. */
-export type TvPanelId = 'stats' | 'roster' | 'bust' | 'clock' | 'legend' | 'payouts';
+export type TvPanelId = 'stats' | 'roster' | 'bust' | 'clock' | 'legend' | 'payouts' | 'hands';
+/** The tiles of the stats panel, each switchable on its own. */
+export interface TvStatTiles {
+  pot: boolean;
+  players: boolean;
+  avg: boolean;
+  bounty: boolean;
+}
 /** One panel's place on the TV grid: 1-based top-left cell plus how many it spans. */
 export interface TvSlot {
   col: number;
@@ -85,12 +92,14 @@ export interface Settings {
   rosterSort: 'seat' | 'chips' | 'profit';
   tvShowPayouts: boolean;   // show the prize-pool payout split on the TV
   /** what the TV's chip-legend panel shows: chip values, the poker hand ranking, or both in turn */
-  tvHands: 'off' | 'on' | 'cycle';
+  /** right-hand panel: chips, hands in their place, alternating, or both side by side */
+  tvHands: 'off' | 'on' | 'cycle' | 'both';
   tvShowBustOrder: boolean; // show the knocked-out / finish order on the TV
   /** Player names on the big screen. Off: every name becomes "Platz 3" (emoji
    *  stays) — everywhere on the TV, not only the roster. */
   tvShowNames: boolean;
   tvShowStats: boolean;     // the pot / players-left / average-stack tiles
+  tvStatTiles: TvStatTiles; // …and which of those tiles
   tvShowLegend: boolean;    // the right-hand panel (chip values / poker hands)
   breakMinutes: number;     // length of a break, in minutes (default 5)
   /** Wall-clock time to break at, "HH:MM", or null. Level-based breaks answer
@@ -205,6 +214,11 @@ export interface Settings {
    *  layout, and "Reset arrangement" clears it and hands the screen back to the
    *  phone. Per-device (never synced or shared). */
   tvLayoutOwn: boolean;
+  /** When the arrangement (positions or which panels are up) was last changed BY
+   *  HAND on this device, epoch ms. Travels with the phone's pushes: the newest
+   *  arrangement wins, on whichever device it was made — arrange on the Fold and the
+   *  TV follows, even after the TV had been arranged with a controller. */
+  tvLayoutAt: number;
   /** This screen was told to put the cast starting-stack away, and it stays away.
    *  `tvShowStartStack` is the PHONE's request and travels in LiveData, so a TV that
    *  simply cleared it had it pushed straight back on the host's next write — the

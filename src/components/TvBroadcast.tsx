@@ -94,6 +94,13 @@ function TvBroadcast() {
   const { settings } = state;
 
   const [open, setOpen] = useState(false);
+  const [shown, setShownState] = useState(() => {
+    try { return localStorage.getItem('chipstack.tvSectionOpen') !== '0'; } catch { return true; }
+  });
+  const setShown = (v: boolean) => {
+    setShownState(v);
+    try { localStorage.setItem('chipstack.tvSectionOpen', v ? '1' : '0'); } catch { /* private mode */ }
+  };
   const [urlCopied, setUrlCopied] = useState(false);
   const [bgBusy, setBgBusy] = useState(false);
   const [bgError, setBgError] = useState<string | null>(null);
@@ -318,13 +325,19 @@ function TvBroadcast() {
 
   return (
     <>
-      <button className="section-label collapsible-head" onClick={() => setOpen((v) => !v)}>
+      {/* The whole big-screen section slides in and out under its heading (and stays
+          the way it was left, on this phone): on a night where the TV is set up
+          once, it is a long stretch of the Table tab to scroll past. Inside, the two
+          things changed mid-game stay up top; the look-and-feel drawer below. */}
+      <button className="section-label collapsible-head" aria-expanded={shown} onClick={() => setShown(!shown)}>
         {t('table.tvBroadcast')}
         <span className="hint">{t('table.tvBroadcastHint')}</span>
-        <span className={`chevron ${open ? 'rot90' : ''}`} style={{ marginLeft: 8 }}>
+        <span className={`chevron ${shown ? 'rot90' : ''}`} style={{ marginLeft: 8 }}>
           <IconChevron size={16} />
         </span>
       </button>
+      <div className={`tv-bc-body ${shown ? 'is-open' : ''}`} inert={!shown}>
+      <div className="tv-bc-inner">
 
       {/* Chip values or the hand ranking on the TV — a switch flipped mid-game when
           a newcomer sits down, so it stays out here, big, not inside the drawer. */}
@@ -335,6 +348,7 @@ function TvBroadcast() {
             ['off', '🪙', t('tv.sideChips')],
             ['on', '🃏', t('tv.sideHands')],
             ['cycle', '🔁', t('tv.sideCycle')],
+            ['both', '➕', t('tv.sideBoth')],
           ] as const).map(([id, ic, label]) => (
             <button
               key={id}
@@ -375,9 +389,41 @@ function TvBroadcast() {
               {desc && <div className="faint tv-mod-desc">{desc}</div>}
             </div>
             <Toggle on={on} label={label} onChange={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { [key]: !on } })} />
+            {/* the stats panel's tiles, each on its own */}
+            {key === 'tvShowStats' && on && (
+              <div className="tv-mod-tiles" role="group" aria-label={t('tv.modTiles')}>
+                {(
+                  [
+                    ['pot', t('tv.onTable')],
+                    ['players', t('tv.playersLeft')],
+                    ['avg', t('tv.avgStack')],
+                    ['bounty', t('tv.bountyPool')],
+                  ] as const
+                ).map(([k, l]) => {
+                  const tiles = settings.tvStatTiles ?? { pot: true, players: true, avg: true, bounty: true };
+                  return (
+                    <button
+                      key={k}
+                      className={`chip-toggle ${tiles[k] ? 'on' : ''}`}
+                      aria-pressed={tiles[k]}
+                      onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { tvStatTiles: { ...tiles, [k]: !tiles[k] } } })}
+                    >
+                      {tiles[k] ? '✓ ' : ''}{l}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ))}
       </div>
+
+      <button className="tv-bc-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span>⚙ {t('tv.moreSettings')}</span>
+        <span className={`chevron ${open ? 'rot90' : ''}`}>
+          <IconChevron size={16} />
+        </span>
+      </button>
 
       {open && (
         <>
@@ -703,6 +749,8 @@ function TvBroadcast() {
           </div>
         </>
       )}
+      </div>
+      </div>
     </>
   );
 }

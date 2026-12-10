@@ -66,6 +66,7 @@ const settings = {
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,
+  tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
   breakMinutes: 7,
   breakAt: '22:30',
