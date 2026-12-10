@@ -1274,3 +1274,12 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 }
 /* a remote's D-pad must always see where it is */
 .tv-controls button:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; }
+
+/* ---- modules switched off (2026-12): an emptied side column goes, the clock
+   takes its room. Only the automatic layout — an arranged screen keeps its grid. */
+.tv-grid[data-mode='auto'][data-left-empty] > .tv-side:not(.tv-right),
+.tv-grid[data-mode='auto'][data-right-empty] > .tv-side.tv-right { display: none; }
+.tv-grid[data-mode='auto'][data-left-empty] { grid-template-columns: 1.7fr 1fr; }
+.tv-grid[data-mode='auto'][data-left-empty][data-hands] { grid-template-columns: 1.45fr 1.35fr; }
+.tv-grid[data-mode='auto'][data-right-empty] { grid-template-columns: 1fr 1.7fr; }
+.tv-grid[data-mode='auto'][data-left-empty][data-right-empty] { grid-template-columns: 1fr; }

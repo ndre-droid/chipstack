@@ -351,6 +351,34 @@ function TvBroadcast() {
         <div className="faint tv-side-desc">{t('tv.sideDesc')}</div>
       </div>
 
+      {/* What the big screen shows, one switch per module. Out here with the side
+          panel switch, not in the drawer: hiding the names is something decided at
+          the table ("not everybody wants their losses on the wall"). A module
+          switched off makes room — an emptied column goes and the clock widens. */}
+      <div className="card tv-modules">
+        <div className="tv-side-pick-k">{t('tv.modules')}</div>
+        {(
+          [
+            ['tvShowNames', '👤', t('tv.modNames'), t('tv.modNamesDesc'), settings.tvShowNames !== false],
+            ['tvShowPlayers', '👥', t('tv.modPlayers'), null, settings.tvShowPlayers !== false],
+            ['tvShowStats', '📊', t('tv.modStats'), null, settings.tvShowStats !== false],
+            ['tvShowLegend', '🪙', t('tv.modSide'), null, settings.tvShowLegend !== false],
+            ['tvShowPayouts', '💰', t('tv.modPayouts'), t('tv.modTournament'), settings.tvShowPayouts !== false],
+            ['tvShowBustOrder', '💀', t('tv.modBust'), t('tv.modTournament'), !!settings.tvShowBustOrder],
+            ['tvQuips', '💬', t('settings.quips'), null, !!settings.tvQuips],
+          ] as const
+        ).map(([key, ic, label, desc, on]) => (
+          <div className="tv-mod-row" key={key}>
+            <span className="tv-mod-ic" aria-hidden>{ic}</span>
+            <div className="tv-mod-text">
+              <div className="tv-mod-label">{label}</div>
+              {desc && <div className="faint tv-mod-desc">{desc}</div>}
+            </div>
+            <Toggle on={on} label={label} onChange={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { [key]: !on } })} />
+          </div>
+        ))}
+      </div>
+
       {open && (
         <>
           {/* TV style */}
@@ -385,19 +413,6 @@ function TvBroadcast() {
 
           {/* TV extras: quips + background */}
           <div className="card">
-            <div className="row">
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('settings.quips')}</div>
-                <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('settings.quipsDesc')}</div>
-              </div>
-              <div className="spacer" />
-              <Toggle
-                on={settings.tvQuips}
-                label={t('settings.quips')}
-                onChange={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { tvQuips: !settings.tvQuips } })}
-              />
-            </div>
-            <div className="divider" />
             {/* The trend line lives on the roster on both screens, but it is the TV
                 the question gets asked about — twelve rows across a room. */}
             <div className="row">

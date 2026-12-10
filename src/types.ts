@@ -87,6 +87,11 @@ export interface Settings {
   /** what the TV's chip-legend panel shows: chip values, the poker hand ranking, or both in turn */
   tvHands: 'off' | 'on' | 'cycle';
   tvShowBustOrder: boolean; // show the knocked-out / finish order on the TV
+  /** Player names on the big screen. Off: every name becomes "Platz 3" (emoji
+   *  stays) — everywhere on the TV, not only the roster. */
+  tvShowNames: boolean;
+  tvShowStats: boolean;     // the pot / players-left / average-stack tiles
+  tvShowLegend: boolean;    // the right-hand panel (chip values / poker hands)
   breakMinutes: number;     // length of a break, in minutes (default 5)
   /** Wall-clock time to break at, "HH:MM", or null. Level-based breaks answer
    *  "every N levels"; this answers "the pizza gets here at ten", which is the

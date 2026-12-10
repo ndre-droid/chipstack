@@ -1945,3 +1945,15 @@ input[type='color'] { cursor: pointer; }
 @container (max-width: 330px) { .tv-side-seg button { font-size: var(--text-caption); } }
 .tv-side-ic { font-family: var(--font-emoji); font-size: var(--emoji-md); line-height: 1; }
 .tv-side-desc { margin-top: var(--sp-2); font-size: var(--text-caption); }
+
+/* ---- TV modules card (TvBroadcast) ---- */
+.tv-modules { display: grid; gap: 0; }
+.tv-mod-row {
+  display: grid; grid-template-columns: var(--emoji-md) minmax(0, 1fr) auto;
+  align-items: center; gap: var(--sp-3);
+  min-height: 52px; padding-block: var(--sp-1);
+}
+.tv-mod-row + .tv-mod-row { border-top: 1px solid var(--color-border); }
+.tv-mod-ic { font-family: var(--font-emoji); font-size: var(--emoji-md); line-height: 1; text-align: center; }
+.tv-mod-label { font-weight: 600; font-size: var(--text-label); }
+.tv-mod-desc { font-size: var(--text-caption); }

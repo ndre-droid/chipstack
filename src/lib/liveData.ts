@@ -31,6 +31,9 @@ export interface LiveData {
   tvShowPayouts: boolean;
   tvHands?: 'off' | 'on' | 'cycle';
   tvShowBustOrder: boolean;
+  tvShowNames?: boolean;
+  tvShowStats?: boolean;
+  tvShowLegend?: boolean;
   breakMinutes: number;
   breakEvery: number;
   /** app language — so the TV mirrors the phone's language (labels + number grouping) */
@@ -87,6 +90,9 @@ export function dataOf(state: AppState): LiveData {
     tvShowPayouts: state.settings.tvShowPayouts ?? false,
     tvHands: state.settings.tvHands ?? 'off',
     tvShowBustOrder: state.settings.tvShowBustOrder ?? false,
+    tvShowNames: state.settings.tvShowNames ?? true,
+    tvShowStats: state.settings.tvShowStats ?? true,
+    tvShowLegend: state.settings.tvShowLegend ?? true,
     breakMinutes: state.settings.breakMinutes ?? 5,
     breakEvery: state.settings.breakEvery ?? 0,
     language: state.settings.language ?? 'en',

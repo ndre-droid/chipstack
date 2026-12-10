@@ -61,6 +61,9 @@ const defaultSettings: Settings = {
   tvShowPayouts: false,
   tvHands: 'off',
   tvShowBustOrder: false,
+  tvShowNames: true,
+  tvShowStats: true,
+  tvShowLegend: true,
   breakMinutes: 5,
   breakAt: null,
   levelAlerts: false,
@@ -186,6 +189,9 @@ type Action =
       tvShowPayouts?: boolean;
       tvHands?: 'off' | 'on' | 'cycle';
       tvShowBustOrder?: boolean;
+      tvShowNames?: boolean;
+      tvShowStats?: boolean;
+      tvShowLegend?: boolean;
       breakMinutes?: number;
       breakEvery?: number;
       language?: 'en' | 'de';
@@ -454,6 +460,9 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.tvShowPayouts !== undefined ? { tvShowPayouts: action.tvShowPayouts } : {}),
           ...(action.tvHands !== undefined ? { tvHands: action.tvHands } : {}),
           ...(action.tvShowBustOrder !== undefined ? { tvShowBustOrder: action.tvShowBustOrder } : {}),
+          ...(action.tvShowNames !== undefined ? { tvShowNames: action.tvShowNames } : {}),
+          ...(action.tvShowStats !== undefined ? { tvShowStats: action.tvShowStats } : {}),
+          ...(action.tvShowLegend !== undefined ? { tvShowLegend: action.tvShowLegend } : {}),
           ...(action.breakMinutes !== undefined ? { breakMinutes: action.breakMinutes } : {}),
           ...(action.breakEvery !== undefined ? { breakEvery: action.breakEvery } : {}),
           // mirror the phone's language so the TV's labels + number grouping match
@@ -951,6 +960,9 @@ function migrate(raw: string | null): AppState {
   if (typeof settings.tvShowPayouts !== 'boolean') settings.tvShowPayouts = false;
   if (settings.tvHands !== 'on' && settings.tvHands !== 'cycle') settings.tvHands = 'off';
   if (typeof settings.tvShowBustOrder !== 'boolean') settings.tvShowBustOrder = false;
+  if (typeof settings.tvShowNames !== 'boolean') settings.tvShowNames = true;
+  if (typeof settings.tvShowStats !== 'boolean') settings.tvShowStats = true;
+  if (typeof settings.tvShowLegend !== 'boolean') settings.tvShowLegend = true;
   if (typeof settings.breakMinutes !== 'number' || settings.breakMinutes < 1) settings.breakMinutes = 5;
   if (typeof settings.breakEvery !== 'number' || settings.breakEvery < 0) settings.breakEvery = 0;
   if (typeof settings.tvBackground !== 'string') settings.tvBackground = null;

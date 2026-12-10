@@ -1155,6 +1155,18 @@ const dict: Record<Lang, Record<string, string>> = {
     'plan.playersSeated': 'Also changes the players on the Table tab.',
     'plan.playersAllPlaying': 'Everybody has played already — remove people on the Table tab.',
 
+    'tv.seatN': 'Seat {n}',
+    'tv.names': 'Names',
+    'tv.modules': 'What the TV shows',
+    'tv.modNames': 'Player names',
+    'tv.modNamesDesc': 'Off: "Seat 3" instead, everywhere on the TV',
+    'tv.modPlayers': 'Player list',
+    'tv.modStats': 'Pot, players, average',
+    'tv.modSide': 'Chip values / hands',
+    'tv.modPayouts': 'Payouts',
+    'tv.modBust': 'Knocked out',
+    'tv.modTournament': 'Tournament only',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2300,6 +2312,18 @@ const dict: Record<Lang, Record<string, string>> = {
     'plan.playerMore': 'Ein Spieler mehr',
     'plan.playersSeated': 'Ändert auch die Spieler im Tisch-Tab.',
     'plan.playersAllPlaying': 'Alle haben schon gespielt — Spieler im Tisch-Tab entfernen.',
+
+    'tv.seatN': 'Platz {n}',
+    'tv.names': 'Namen',
+    'tv.modules': 'Was der TV zeigt',
+    'tv.modNames': 'Spielernamen',
+    'tv.modNamesDesc': 'Aus: „Platz 3“ statt Name, überall am TV',
+    'tv.modPlayers': 'Spielerliste',
+    'tv.modStats': 'Pot, Spieler, Ø-Stack',
+    'tv.modSide': 'Chipwerte / Hände',
+    'tv.modPayouts': 'Auszahlungen',
+    'tv.modBust': 'Ausgeschieden',
+    'tv.modTournament': 'Nur im Turnier',
 
   },
 };

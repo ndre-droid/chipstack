@@ -391,7 +391,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const t = useT();
   const { money, num } = useFmt();
   const { blindLevels } = state.session;
-  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvShowBustOrder, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
+  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvShowBustOrder, tvShowNames, tvShowStats, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
 
   /* Display size. Per-device and deliberately NOT part of LiveData: the laptop
      acting as the big screen needs its own zoom, and a phone must not shrink it.
@@ -467,16 +467,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const tvAccent = accents?.[effTvSkin] ?? 'amber';
   const { playerCount, buyIn } = state.session;
   const denominations = state.denominations;
-  const ledger = state.ledger;
+  const ledgerRaw = state.ledger;
   const counting = state.counting;
   /* How current the stacks are — the break banner nudges when they go stale. Read
      off the OLDEST stack in play and off `countedAt`, exactly as the phone's roster
      does, so the two screens cannot disagree about the same table. The trail is the
      wrong source: a count stamps a point onto every playing player, so it reports
      the last belief about a stack rather than the last look. See `lib/countAge.ts`. */
-  const oldestCount = oldestCountedAt(ledger);
+  const oldestCount = oldestCountedAt(ledgerRaw);
   const countAge = oldestCount === null ? null : Math.max(0, Date.now() - oldestCount);
-  const countStale = ledger.length > 0 && (countAge === null || countAge >= STALE_MS);
+  const countStale = ledgerRaw.length > 0 && (countAge === null || countAge >= STALE_MS);
   const countCue = (() => {
     if (countAge === null) return t('tv.countNever');
     const a = ageLabel(countAge);
@@ -493,7 +493,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      that test: a paired TV mirrors the host's roster into its own persisted store
      (LIVE_APPLY_REMOTE below), so every screen that was ever a TV reads as having a
      table. `tableFromMirror` is what separates the two — see lib/tvRole. */
-  const hasOwnTable = ownTable({ players: ledger.length, tableFromMirror });
+  const hasOwnTable = ownTable({ players: ledgerRaw.length, tableFromMirror });
   const isTv = firebaseConfigured && liveSessionRole === 'tv' && !!liveSessionCode;
   const isHostView = firebaseConfigured && liveSessionRole === 'host' && !!liveSessionCode;
   const synced = isTv || isHostView;
@@ -527,6 +527,18 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   );
   const [trendOn, setTrendOn] = useTvOverride(showTrend !== false, paired, (v) =>
     dispatch({ type: 'UPDATE_SETTINGS', patch: { showTrend: v } }),
+  );
+  const [namesOn, setNamesOn] = useTvOverride(tvShowNames !== false, paired, (v) =>
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvShowNames: v } }),
+  );
+  /* Names off: one substitution at the source, so EVERYTHING on this screen that
+     names a player — roster, bust order, KO banner, "who drinks", awards — reads
+     "Platz 3" instead. Seat = position in the night's roster, which does not move
+     when the roster is re-sorted by chips. The emoji stays: people still find
+     themselves, the room just does not get a list of names. */
+  const ledger = useMemo(
+    () => (namesOn ? ledgerRaw : ledgerRaw.map((p, i) => ({ ...p, name: t('tv.seatN', { n: i + 1 }) }))),
+    [ledgerRaw, namesOn, t],
   );
   const [cyclePhase, setCyclePhase] = useState(false);
   useEffect(() => {
@@ -651,6 +663,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvShowPayouts: data.tvShowPayouts,
                 tvHands: data.tvHands ?? 'off',
                 tvShowBustOrder: data.tvShowBustOrder,
+                tvShowNames: data.tvShowNames ?? true,
+                tvShowStats: data.tvShowStats ?? true,
+                tvShowLegend: data.tvShowLegend ?? true,
                 breakMinutes: data.breakMinutes,
                 breakEvery: data.breakEvery,
                 language: data.language,
@@ -2004,12 +2019,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         className="tv-grid"
         ref={gridRef}
         data-mode={placed ? 'grid' : 'auto'}
-        data-hands={sideShowsHands || undefined}
+        data-hands={(tvShowLegend !== false && sideShowsHands) || undefined}
+        /* modules switched off leave a column empty: the clock takes the room */
+        data-left-empty={tvShowStats === false && !(tvShowPlayers && roster.length > 0) && !bustPanel ? '' : undefined}
+        data-right-empty={tvShowLegend === false && !payoutsPanel ? '' : undefined}
         data-arranging={arranging ? '' : undefined}
       >
         {/* Automatic layout: the panels still flow in three columns. Arranged: every
             cell names its own place and the wrappers get out of the way. */}
         <Column side="left" on={!placed}>
+        {tvShowStats !== false && (
         <TvCell id="stats" label={t('tv.panel.stats')} slot={shownLayout.stats} {...cellProps}>
           {/* Wrapped so a short screen (a laptop standing in for the TV) can lay the
               tiles two-up instead of eating the roster's vertical space. */}
@@ -2034,6 +2053,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             )}
           </div>
         </TvCell>
+        )}
 
         {tvShowPlayers && roster.length > 0 && (
           <TvCell id="roster" label={t('tv.panel.roster')} slot={shownLayout.roster} {...cellProps}>
@@ -2138,6 +2158,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </TvCell>
 
         <Column side="right" on={!placed}>
+        {tvShowLegend !== false && (
         <TvCell id="legend" label={t('tv.panel.legend')} slot={shownLayout.legend} {...cellProps}>
           {sideShowsHands ? (
             <TvHands key="hands" />
@@ -2145,6 +2166,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} />
           )}
         </TvCell>
+        )}
 
         {payoutsPanel && (
           <TvCell id="payouts" label={t('tv.panel.payouts')} slot={shownLayout.payouts} {...cellProps}>
@@ -2213,6 +2235,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               </button>
             ))}
           </span>
+          <button className="tv-txt" aria-pressed={namesOn} onClick={() => setNamesOn(!namesOn)}>
+            👤 {t('tv.names')}
+          </button>
           {tvShowPlayers && (
             <button className="tv-txt" aria-pressed={trendOn} onClick={() => setTrendOn(!trendOn)}>
               📈 {t('tv.trend')}
