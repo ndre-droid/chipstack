@@ -1229,17 +1229,22 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    board drifts by a couple of pixels every four minutes, round a small square —
    too little to see from the table, enough that no edge sits on the same pixels
    all night. Off while arranging, where the grid lines must stay put. */
+/* left/top, NOT transform: a transform animation gives the grid its own
+   compositor layer, which the TV browser rasterised at a lower scale under the
+   TV zoom — cards and figures went visibly soft on a 65" panel. Stepping the
+   offsets moves it with a relayout every four minutes and keeps every pixel
+   painted at full resolution. */
 @keyframes tv-orbit {
-  0%      { transform: translate(0, 0); }
-  12.5%   { transform: translate(2px, 1px); }
-  25%     { transform: translate(3px, -1px); }
-  37.5%   { transform: translate(1px, -2px); }
-  50%     { transform: translate(-1px, -2px); }
-  62.5%   { transform: translate(-3px, 0); }
-  75%     { transform: translate(-2px, 2px); }
-  87.5%   { transform: translate(0, 2px); }
+  0%      { left: 0;    top: 0; }
+  12.5%   { left: 2px;  top: 1px; }
+  25%     { left: 3px;  top: -1px; }
+  37.5%   { left: 1px;  top: -2px; }
+  50%     { left: -1px; top: -2px; }
+  62.5%   { left: -3px; top: 0; }
+  75%     { left: -2px; top: 2px; }
+  87.5%   { left: 0;    top: 2px; }
 }
-.tv-grid:not([data-arranging]) { animation: tv-orbit 1920s step-end infinite; }
+.tv-grid:not([data-arranging]) { position: relative; animation: tv-orbit 1920s step-end infinite; }
 
 /* 7. Casino's Playfair defaults to old-style figures: "€80" read as "€8o" and
    "2.000" as "2.ooo". Lining figures everywhere on that skin. A feature setting

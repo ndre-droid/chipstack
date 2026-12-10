@@ -2453,7 +2453,11 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           {/* The commit on the screen, next to the button that changes it: the
               difference between "the fix is not working" and "the fix is not on
               this screen yet". */}
-          <span className="tv-build" title={t('tv.build')}>{__BUILD_ID__}</span>
+          {/* …and the pixels this browser actually paints: a 4K panel showing
+              "1920×1080" is a browser rendering at 1080p and the TV upscaling it. */}
+          <span className="tv-build" title={t('tv.build')}>
+            {__BUILD_ID__} · {Math.round(window.screen.width * (window.devicePixelRatio || 1))}×{Math.round(window.screen.height * (window.devicePixelRatio || 1))}
+          </span>
           <button className="tv-txt tv-exit" onClick={onClose}>✕ {deviceIsTv ? t('tv.exitTv') : t('tv.exit')}</button>
         </div>
       </div>
