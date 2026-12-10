@@ -208,7 +208,7 @@ export default function CashScreen() {
                     danger: true,
                     amount: {
                       label: t('newNight.buyIn'),
-                      initial: state.session.buyIn || 10,
+                      initial: 10,
                       currency: cur,
                       quick: [5, 10, 20, 50],
                     },

@@ -702,7 +702,7 @@ function PlayerRoster({
                       danger: true,
                       amount: {
                         label: t('newNight.buyIn'),
-                        initial: session.buyIn || 10,
+                        initial: 10,
                         currency: currency,
                         quick: [5, 10, 20, 50],
                       },

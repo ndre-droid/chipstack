@@ -1996,3 +1996,12 @@ input[type='color'] { cursor: pointer; }
 }
 .buyin-sync-text { flex: 1 1 14em; font-size: var(--text-caption); line-height: 1.4; }
 .handout-only-hint { font-size: var(--text-caption); margin: 6px 2px 0; }
+
+/* people picker: what the seats being added buy in for */
+.pp-buyin { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.pp-buyin-k { font-weight: 600; font-size: var(--text-label); }
+.pp-buyin .onb-quick { margin-top: 0; }
+.handout-picks-k { font-weight: 600; font-size: var(--text-label); margin: var(--sp-4) 2px 8px; }
+.handout-picks-k + .handout-picks { margin-top: 0; }
+.handout-picks[data-buyin] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.handout-picks[data-buyin] .handout-pick { padding-left: 2px; padding-right: 2px; }

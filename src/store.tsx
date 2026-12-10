@@ -234,7 +234,7 @@ type Action =
   | { type: 'CARRY_CLEAR' }
   | { type: 'PERSON_SAVE'; person: { id?: string; name: string; emoji?: string; payment?: string } }
   | { type: 'PERSON_REMOVE'; id: string }
-  | { type: 'LEDGER_SEAT_PEOPLE'; ids: string[] }
+  | { type: 'LEDGER_SEAT_PEOPLE'; ids: string[]; buyIn?: number }
   | { type: 'LEDGER_SEAT_LINEUP' }
   | { type: 'LEDGER_ADD'; name?: string; emoji?: string }
   | { type: 'LEDGER_ADD_MANY'; n: number }
@@ -639,7 +639,18 @@ function baseReducer(state: AppState, action: Action): AppState {
     case 'PERSON_REMOVE':
       return { ...state, people: state.people.filter((p) => p.id !== action.id) };
     case 'LEDGER_SEAT_PEOPLE': {
-      // seat saved people, skipping anybody already at the table
+      // seat saved people, skipping anybody already at the table. The sheet says
+      // what they are buying in for; on an empty table that amount IS tonight's
+      // buy-in, so it becomes the session's too (the stack card, the TV, the next
+      // seat all follow). Seating latecomers at another amount leaves it alone.
+      if (action.buyIn !== undefined && action.buyIn > 0) {
+        const amt = action.buyIn;
+        const base = state.ledger.length === 0 && Math.abs(amt - state.session.buyIn) >= 0.005
+          ? { ...state, session: { ...state.session, buyIn: amt, handoutAmount: null, handoutLevelIdx: null } }
+          : state;
+        const seatedWith = reducer({ ...base, session: { ...base.session, buyIn: amt } }, { type: 'LEDGER_SEAT_PEOPLE', ids: action.ids });
+        return { ...seatedWith, session: base.session };
+      }
       const seated = new Set(state.ledger.map((p) => p.personId).filter(Boolean));
       const now = Date.now();
       const add = state.people

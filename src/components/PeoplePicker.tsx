@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { useT } from '../lib/i18n';
+import { useT, useFmt } from '../lib/i18n';
+import MoneyInput from './MoneyInput';
 import { useBackHandler } from '../lib/backHandler';
 import { useConfirm } from './Confirm';
 import { EmojiPicker } from './EmojiPicker';
@@ -25,6 +26,15 @@ export default function PeoplePicker({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
   const [emojiId, setEmojiId] = useState<string | null>(null);
+  const { money } = useFmt();
+  const cur = state.settings.currency;
+  /* What the people being seated put in — shown, and changeable, right here: the
+     amount used to be whatever buy-in the PREVIOUS night had left behind, applied
+     without a word. */
+  const [amount, setAmount] = useState(state.session.buyIn || 10);
+  const [own, setOwn] = useState(false);
+  const QUICK = [5, 10, 20, 50];
+  const onQuick = QUICK.some((v) => Math.abs(amount - v) < 0.005);
 
   const people = [...state.people].sort(
     (a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0) || a.name.localeCompare(b.name),
@@ -47,7 +57,7 @@ export default function PeoplePicker({ onClose }: { onClose: () => void }) {
   };
 
   const seat = () => {
-    if (picked.size) dispatch({ type: 'LEDGER_SEAT_PEOPLE', ids: [...picked] });
+    if (picked.size && amount > 0) dispatch({ type: 'LEDGER_SEAT_PEOPLE', ids: [...picked], buyIn: amount });
     onClose();
   };
 
@@ -160,7 +170,31 @@ export default function PeoplePicker({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="cr-foot">
-        <button className="btn btn-primary btn-block" onClick={seat} disabled={picked.size === 0}>
+        <div className="pp-buyin">
+          <span className="pp-buyin-k">{t('people.buyInEach')}</span>
+          <div className="onb-quick">
+            {QUICK.map((v) => (
+              <button
+                key={v}
+                type="button"
+                className={`quick-chip ${!own && Math.abs(amount - v) < 0.005 ? 'is-set' : ''}`}
+                onClick={() => { setOwn(false); setAmount(v); }}
+              >
+                {money(v, cur)}
+              </button>
+            ))}
+            <button type="button" className={`quick-chip ${own || !onQuick ? 'is-set' : ''}`} onClick={() => setOwn(true)}>
+              ✎ {own || onQuick ? t('table.handoutCustom') : money(amount, cur)}
+            </button>
+          </div>
+          {own && (
+            <div className="input-affix">
+              <span className="affix">{cur}</span>
+              <MoneyInput value={amount} autoFocus ariaLabel={t('people.buyInEach')} placeholder={t('newNight.ownAmount')} onCommit={(v) => setAmount(Math.max(0, v))} />
+            </div>
+          )}
+        </div>
+        <button className="btn btn-primary btn-block" onClick={seat} disabled={picked.size === 0 || !(amount > 0)}>
           {picked.size ? t('people.seat', { n: picked.size }) : t('people.seatNone')}
         </button>
       </div>

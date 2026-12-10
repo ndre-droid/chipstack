@@ -28,6 +28,8 @@ interface Props {
  * table needs are precisely what the whole engine exists to avoid handing out (see
  * `handoutLevelOf`).
  */
+const BUY_IN_PRESETS = [5, 10, 20, 50];
+
 export default function StackTuner({ levelIdx, syncBuyIn }: Props) {
   const { state, dispatch } = useStore();
   const t = useT();
@@ -36,6 +38,14 @@ export default function StackTuner({ levelIdx, syncBuyIn }: Props) {
   const { buyIn, blindLevels } = session;
   const { currency } = settings;
   const [custom, setCustom] = useState(false);
+  /* Before anyone is seated (the Plan tab, or an empty table) the question this row
+     answers is "what is the buy-in" — so here it SETS the buy-in. Only once a game
+     is running does it become "how much am I handing over" (a €5 top-up), which is
+     what it always was and what kept being mistaken for the buy-in: 10 typed into
+     'Frei', everybody still on 20. */
+  const setsBuyIn = state.ledger.length === 0 || levelIdx === undefined;
+  const setBuyIn = (v: number) =>
+    dispatch({ type: 'UPDATE_SESSION', patch: { buyIn: Math.max(0, v), handoutAmount: null } });
 
   const amount = handoutAmountOf(session);
   const level = handoutLevelOf(session, levelIdx);
@@ -50,15 +60,17 @@ export default function StackTuner({ levelIdx, syncBuyIn }: Props) {
      knows about, and double the buy-in — deduplicated, because a night where the
      rebuy IS twice the buy-in should not get the same button twice. */
   const quick = useMemo(() => {
+    if (setsBuyIn) return BUY_IN_PRESETS;
     const out: number[] = [buyIn];
     for (const v of [session.lateRebuyAmount, buyIn * 2]) {
       if (v > 0 && !out.some((x) => Math.abs(x - v) < 0.005)) out.push(v);
     }
     return out;
-  }, [buyIn, session.lateRebuyAmount]);
+  }, [buyIn, session.lateRebuyAmount, setsBuyIn]);
 
   const pickAmount = (v: number) => {
     setCustom(false);
+    if (setsBuyIn) return setBuyIn(v);
     dispatch({
       type: 'UPDATE_SESSION',
       patch: { handoutAmount: Math.abs(v - buyIn) < 0.005 ? null : v },
@@ -79,26 +91,37 @@ export default function StackTuner({ levelIdx, syncBuyIn }: Props) {
     <div className="stack-tuner">
       {/* What to hand over, and for how much. The buy-in is the left-hand button,
           so the way back to the starting stack is always one tap. */}
-      <div className="handout-picks">
+      {setsBuyIn && <div className="handout-picks-k">{t('plan.buyIn')}</div>}
+      <div className="handout-picks" data-buyin={setsBuyIn || undefined}>
         {quick.map((v, i) => (
           <button
             key={v}
-            className={`handout-pick ${!custom && Math.abs(amount - v) < 0.005 ? 'active' : ''}`}
+            className={`handout-pick ${!custom && Math.abs((setsBuyIn ? buyIn : amount) - v) < 0.005 ? 'active' : ''}`}
             onClick={() => pickAmount(v)}
           >
-            {i === 0 && <small>{t('table.handoutStart')}</small>}
+            {!setsBuyIn && i === 0 && <small>{t('table.handoutStart')}</small>}
             {money(v, currency)}
           </button>
         ))}
         <button
-          className={`handout-pick ${custom ? 'active' : ''}`}
+          className={`handout-pick ${custom || (setsBuyIn && !quick.some((v) => Math.abs(buyIn - v) < 0.005)) ? 'active' : ''}`}
           onClick={() => setCustom((v) => !v)}
           aria-label={t('table.handoutAmount')}
         >
           <IconEdit size={16} /> {t('table.handoutCustom')}
         </button>
       </div>
-      {custom && (
+      {custom && setsBuyIn && (
+        <MoneyInput
+          className="input handout-amount"
+          value={buyIn}
+          autoFocus
+          ariaLabel={t('plan.buyIn')}
+          placeholder={t('newNight.ownAmount')}
+          onCommit={setBuyIn}
+        />
+      )}
+      {custom && !setsBuyIn && (
         <>
           <MoneyInput
             className="input handout-amount"
@@ -128,7 +151,7 @@ export default function StackTuner({ levelIdx, syncBuyIn }: Props) {
           )}
         </>
       )}
-      {syncBuyIn && <BuyInSync />}
+      {(syncBuyIn || setsBuyIn) && <BuyInSync />}
 
       {/* Which blinds these chips are for. Only shown when there is a ladder to
           walk: with one fixed level the question has no other answer. */}

@@ -1188,12 +1188,15 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.spotifyDisconnect': 'Disconnect Spotify',
 
     'newNight.buyIn': 'Buy-in for the new game',
-    'buyInSync.text': '{n} seated with {from} — the buy-in is now {to}.',
+    'buyInSync.text': 'At the table with {from}: {n} — the buy-in is now {to}.',
     'buyInSync.apply': 'Set them to {to}',
     'table.handoutAsBuyIn': 'Make {amount} the buy-in',
     'table.handoutOnlyHint': 'Only changes the chips handed out here — not the buy-in.',
 
     'newNight.ownAmount': 'Any amount',
+
+    'people.buyInEach': 'Buy-in each',
+
 
   },
   de: {
@@ -2374,12 +2377,15 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.spotifyDisconnect': 'Spotify trennen',
 
     'newNight.buyIn': 'Buy-in fürs neue Spiel',
-    'buyInSync.text': '{n} sitzen mit {from} — der Buy-in ist jetzt {to}.',
+    'buyInSync.text': 'Am Tisch mit {from}: {n} — der Buy-in ist jetzt {to}.',
     'buyInSync.apply': 'Auf {to} setzen',
     'table.handoutAsBuyIn': '{amount} als Buy-in übernehmen',
     'table.handoutOnlyHint': 'Ändert nur die hier ausgegebenen Chips — nicht den Buy-in.',
 
     'newNight.ownAmount': 'Eigener Betrag',
+
+    'people.buyInEach': 'Buy-in pro Person',
+
 
   },
 };
