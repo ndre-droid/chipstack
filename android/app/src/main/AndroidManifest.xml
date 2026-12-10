@@ -51,18 +51,6 @@
 
         </activity>
 
-        <!-- Only so the app may read what is playing (the music bubble on the TV):
-             notification access is granted to a listener service. -->
-        <service
-            android:name=".MediaListenerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
