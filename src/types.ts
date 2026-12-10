@@ -117,7 +117,9 @@ export interface Settings {
   /** phone: send what is playing to the TV (needs Android notification access) */
   tvNowPlaying: boolean;
   tvStatTiles: TvStatTiles; // …and which of those tiles
-  tvShowLegend: boolean;    // the right-hand panel (chip values / poker hands)
+  tvShowLegend: boolean;
+  /** where the music pill sits in the big screen's top row */
+  tvMusicPos?: 'left' | 'center' | 'right';    // the right-hand panel (chip values / poker hands)
   breakMinutes: number;     // length of a break, in minutes (default 5)
   /** Wall-clock time to break at, "HH:MM", or null. Level-based breaks answer
    *  "every N levels"; this answers "the pizza gets here at ten", which is the

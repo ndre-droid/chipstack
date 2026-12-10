@@ -734,6 +734,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvShowStats: data.tvShowStats ?? true,
                 tvStatTiles: data.tvStatTiles,
                 tvShowLegend: data.tvShowLegend ?? true,
+                tvMusicPos: data.tvMusicPos ?? 'right',
                 breakMinutes: data.breakMinutes,
                 breakEvery: data.breakEvery,
                 language: data.language,
@@ -844,6 +845,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             tvStatTiles: state.settings.tvStatTiles,
             tvShowPlayers: state.settings.tvShowPlayers,
             tvShowLegend: state.settings.tvShowLegend,
+            tvMusicPos: state.settings.tvMusicPos,
             tvShowPayouts: state.settings.tvShowPayouts,
             tvShowBustOrder: state.settings.tvShowBustOrder,
           }).filter(([, v]) => v !== undefined),
@@ -971,7 +973,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   /** Back to the stock three columns — and, on a paired screen, back to following
    *  the phone (which then also decides again which panels are up). */
   const resetLayout = () =>
-    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvLayout: null, tvLayoutOwn: false } });
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvLayout: null, tvLayoutOwn: false, tvMusicPos: 'right' } });
 
   /* ---- which panels are on the wall, decided on the wall ----
      ✕ on a panel while arranging takes it off; the tray brings it back. The same
@@ -982,6 +984,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const claim = arrangesForItself ? { tvLayoutOwn: true } : {};
   const setTile = (k: keyof typeof tiles, on: boolean) =>
     dispatch({ type: 'UPDATE_SETTINGS', patch: { tvStatTiles: { ...tiles, [k]: on }, ...claim } });
+  /* the music pill's corner — part of the arrangement, chosen on the wall with ‹ › */
+  const MUSIC_POS = ['left', 'center', 'right'] as const;
+  const musicPos = state.settings.tvMusicPos ?? 'right';
+  const moveMusic = (step: -1 | 1) => {
+    const i = Math.max(0, Math.min(2, MUSIC_POS.indexOf(musicPos) + step));
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvMusicPos: MUSIC_POS[i], ...claim } });
+  };
   const hidePanel = (id: TvPanelId) => {
     const patch: Partial<typeof state.settings> =
       id === 'stats' ? { tvShowStats: false }
@@ -2147,10 +2156,19 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       {(() => {
         const np = spotifyNp ?? state.nowPlaying;
         const hasPill = firebaseConfigured && (isTv || isHostView);
-        if (!hasPill && !np?.playing) return null;
+        if (!hasPill && !np?.playing && !arranging) return null;
         return (
-          <div className="tv-topbar">
-            <NowPlayingIsland np={np} />
+          <div className="tv-topbar" data-np={musicPos}>
+            <NowPlayingIsland
+              np={np}
+              arrange={arranging ? {
+                label: t('tv.music'),
+                pos: musicPos,
+                onMove: moveMusic,
+                left: t('tv.musicLeft'),
+                right: t('tv.musicRight'),
+              } : undefined}
+            />
             {firebaseConfigured && isTv && (
               <div className={`tv-connect-pill ${liveLost || hostStale ? 'lost' : paired ? 'live' : ''}`}>
                 {liveLost
@@ -2547,7 +2565,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         <div className="tv-group" role="group" aria-label={t('tv.groupScreen')}>
           {arranging ? (
             <>
-              <button className="tv-txt tv-arrange-btn" onClick={resetLayout} disabled={isDefaultTvLayout(layout) && !state.settings.tvLayoutOwn}>
+              <button className="tv-txt tv-arrange-btn" onClick={resetLayout} disabled={isDefaultTvLayout(layout) && !state.settings.tvLayoutOwn && musicPos === 'right'}>
                 {t('tv.resetLayout')}
               </button>
               <button className="tv-txt tv-arrange-done tv-arrange-btn" onClick={() => setArranging(false)}>

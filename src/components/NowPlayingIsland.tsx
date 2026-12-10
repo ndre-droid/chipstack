@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from 'react';
+import type React from 'react';
 import type { NowPlaying } from '../types';
 
 /**
@@ -24,7 +25,26 @@ function appOf(np: NowPlaying): { name: string; color: string } {
   return { name: np.appLabel || '', color: 'var(--acc)' };
 }
 
-function NowPlayingIsland({ np }: { np: NowPlaying | null | undefined }) {
+/** While the screen is being arranged: ‹ › on the pill move it between the corners. */
+export interface MusicArrange {
+  label: string;
+  pos: 'left' | 'center' | 'right';
+  onMove: (step: -1 | 1) => void;
+  left: string;
+  right: string;
+}
+
+function ArrowsAround({ a, children }: { a: MusicArrange; children: React.ReactNode }) {
+  return (
+    <>
+      <button className="tv-np-move" onClick={() => a.onMove(-1)} disabled={a.pos === 'left'} aria-label={a.left} title={a.left}>‹</button>
+      {children}
+      <button className="tv-np-move" onClick={() => a.onMove(1)} disabled={a.pos === 'right'} aria-label={a.right} title={a.right}>›</button>
+    </>
+  );
+}
+
+function NowPlayingIsland({ np, arrange }: { np: NowPlaying | null | undefined; arrange?: MusicArrange }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!np?.playing) return;
@@ -32,26 +52,47 @@ function NowPlayingIsland({ np }: { np: NowPlaying | null | undefined }) {
     return () => window.clearInterval(id);
   }, [np?.playing, np?.title]);
 
-  if (!np || !np.playing) return null;
-  const elapsed = np.startedAt !== undefined ? now - np.startedAt : undefined;
+  const elapsed = np?.startedAt !== undefined ? now - np.startedAt : undefined;
   // the phone went quiet (screen off, app closed): don't keep a finished song up
-  if (np.duration && elapsed !== undefined && elapsed > np.duration + 60_000) return null;
+  const stale = !!np?.duration && elapsed !== undefined && elapsed > np.duration + 60_000;
+  if (!np || !np.playing || stale) {
+    // nothing playing: only while arranging, a stand-in so there is something to move
+    if (!arrange) return null;
+    return (
+      <div className="tv-np" data-arranging="" data-empty="">
+        <div className="tv-np-in">
+          <ArrowsAround a={arrange}>
+            <span className="tv-np-art tv-np-art-none" aria-hidden>♫</span>
+            <span className="tv-np-title">{arrange.label}</span>
+          </ArrowsAround>
+        </div>
+      </div>
+    );
+  }
   const pct = np.duration && elapsed !== undefined ? Math.max(0, Math.min(1, elapsed / np.duration)) : null;
   const app = appOf(np);
 
   return (
     <div
       className="tv-np"
+      data-arranging={arrange ? '' : undefined}
       role="status"
       aria-live="polite"
       style={{ ['--np-app' as string]: app.color }}
     >
       <div className="tv-np-in" key={`${np.title}|${np.artist ?? ''}`}>
-        {np.art ? <img className="tv-np-art" src={np.art} alt="" /> : <span className="tv-np-art tv-np-art-none" aria-hidden>♫</span>}
-        <span className="tv-np-title">{np.title}</span>
-        {np.artist && <span className="tv-np-artist">{np.artist}</span>}
-        {app.name && <span className="tv-np-app" title={app.name} aria-label={app.name} />}
-        <span className="tv-np-eq" aria-hidden><i /><i /><i /></span>
+        {(() => {
+          const body = (
+            <>
+              {np.art ? <img className="tv-np-art" src={np.art} alt="" /> : <span className="tv-np-art tv-np-art-none" aria-hidden>♫</span>}
+              <span className="tv-np-title">{np.title}</span>
+              {np.artist && <span className="tv-np-artist">{np.artist}</span>}
+              {app.name && <span className="tv-np-app" title={app.name} aria-label={app.name} />}
+              <span className="tv-np-eq" aria-hidden><i /><i /><i /></span>
+            </>
+          );
+          return arrange ? <ArrowsAround a={arrange}>{body}</ArrowsAround> : body;
+        })()}
       </div>
       {pct !== null && (
         <div className="tv-np-bar" aria-hidden>

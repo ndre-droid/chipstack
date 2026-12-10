@@ -35,6 +35,7 @@ export interface LiveData {
   tvShowStats?: boolean;
   tvStatTiles?: import('../types').TvStatTiles;
   tvShowLegend?: boolean;
+  tvMusicPos?: 'left' | 'center' | 'right';
   breakMinutes: number;
   breakEvery: number;
   /** app language — so the TV mirrors the phone's language (labels + number grouping) */
@@ -97,6 +98,7 @@ export function dataOf(state: AppState): LiveData {
     tvShowStats: state.settings.tvShowStats ?? true,
     tvStatTiles: state.settings.tvStatTiles,
     tvShowLegend: state.settings.tvShowLegend ?? true,
+    tvMusicPos: state.settings.tvMusicPos ?? 'right',
     breakMinutes: state.settings.breakMinutes ?? 5,
     breakEvery: state.settings.breakEvery ?? 0,
     language: state.settings.language ?? 'en',

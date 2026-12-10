@@ -7,7 +7,7 @@ import { normalizeCalibrations } from './lib/chipRuler';
 import { DEFAULT_TV_TEXT_SCALE, isDefaultTvLayout, normalizeTvLayout, normalizeTvTextScale } from './lib/tvLayout';
 
 /** Settings that make up the big screen's arrangement (see `tvLayoutAt`). */
-const ARRANGEMENT_KEYS = ['tvLayout', 'tvShowStats', 'tvStatTiles', 'tvShowPlayers', 'tvShowLegend', 'tvShowPayouts', 'tvShowBustOrder'] as const;
+const ARRANGEMENT_KEYS = ['tvLayout', 'tvShowStats', 'tvStatTiles', 'tvShowPlayers', 'tvShowLegend', 'tvShowPayouts', 'tvShowBustOrder', 'tvMusicPos'] as const;
 import { pushTrail } from './lib/chipTrail';
 import { STATE_KEY } from './lib/stateKey';
 
@@ -69,6 +69,7 @@ const defaultSettings: Settings = {
   tvNowPlaying: false,
   tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
+  tvMusicPos: 'right',
   breakMinutes: 5,
   breakAt: null,
   levelAlerts: false,
@@ -200,6 +201,7 @@ type Action =
       tvShowStats?: boolean;
       tvStatTiles?: TvStatTiles;
       tvShowLegend?: boolean;
+      tvMusicPos?: 'left' | 'center' | 'right';
       breakMinutes?: number;
       breakEvery?: number;
       language?: 'en' | 'de';
@@ -492,6 +494,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.tvShowStats !== undefined && takeArr ? { tvShowStats: action.tvShowStats } : {}),
           ...(action.tvStatTiles !== undefined && takeArr ? { tvStatTiles: action.tvStatTiles } : {}),
           ...(action.tvShowLegend !== undefined && takeArr ? { tvShowLegend: action.tvShowLegend } : {}),
+          ...(action.tvMusicPos !== undefined && takeArr ? { tvMusicPos: action.tvMusicPos } : {}),
           ...(action.breakMinutes !== undefined ? { breakMinutes: action.breakMinutes } : {}),
           ...(action.breakEvery !== undefined ? { breakEvery: action.breakEvery } : {}),
           // mirror the phone's language so the TV's labels + number grouping match
@@ -1003,6 +1006,7 @@ function migrate(raw: string | null): AppState {
     settings.tvStatTiles = { pot: b(st.pot), players: b(st.players), avg: b(st.avg), bounty: b(st.bounty) };
   }
   if (typeof settings.tvShowLegend !== 'boolean') settings.tvShowLegend = true;
+  if (settings.tvMusicPos !== 'left' && settings.tvMusicPos !== 'center') settings.tvMusicPos = 'right';
   if (typeof settings.breakMinutes !== 'number' || settings.breakMinutes < 1) settings.breakMinutes = 5;
   if (typeof settings.breakEvery !== 'number' || settings.breakEvery < 0) settings.breakEvery = 0;
   if (typeof settings.tvBackground !== 'string') settings.tvBackground = null;

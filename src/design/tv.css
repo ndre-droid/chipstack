@@ -1431,6 +1431,23 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 /* progress: a hairline along the pill's foot, the colour of its border */
 .tv-np-bar { position: absolute; left: 1.2em; right: 1.2em; bottom: 0; height: 1px; background: transparent; }
 .tv-np-bar i { display: block; height: 100%; background: color-mix(in srgb, var(--acc) 70%, transparent); transition: width 1s linear; }
+/* where the pill sits (Settings.tvMusicPos) — right, beside Live, is the default */
+.tv-topbar[data-np='left'] { justify-content: flex-start; }
+.tv-topbar[data-np='left'] > .tv-connect-pill { margin-left: auto; }
+.tv-topbar[data-np='center'] { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.tv-topbar[data-np='center'] > .tv-np { grid-column: 2; max-width: calc(70 * var(--tv-vmin)); }
+.tv-topbar[data-np='center'] > .tv-connect-pill { grid-column: 3; justify-self: end; }
+/* arranging: the same dashed accent outline the panels wear, and ‹ › to move it */
+.tv-np[data-arranging] { outline: 2px dashed color-mix(in srgb, var(--acc) 55%, transparent); outline-offset: 2px; overflow: visible; }
+.tv-np[data-empty] { opacity: 0.75; }
+.tv-np-move {
+  flex-shrink: 0; display: grid; place-items: center;
+  width: 1.5em; height: 1.5em; margin: -0.15em 0; border-radius: 999px;
+  background: var(--tv-panel); border: 1px solid var(--tv-line); color: var(--acc);
+  font: inherit; font-size: 1.1em; line-height: 1; cursor: pointer;
+}
+.tv-np-move:hover:not(:disabled), .tv-np-move:focus-visible { border-color: var(--acc); }
+.tv-np-move:disabled { opacity: 0.3; cursor: default; }
 @keyframes tv-np-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 @keyframes tv-np-swap { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
 @keyframes tv-np-eq { from { height: 22%; } to { height: 100%; } }

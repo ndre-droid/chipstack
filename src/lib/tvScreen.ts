@@ -37,6 +37,7 @@ export interface TvArrangement {
   tvStatTiles?: unknown;
   tvShowPlayers?: boolean;
   tvShowLegend?: boolean;
+  tvMusicPos?: 'left' | 'center' | 'right';
   tvShowPayouts?: boolean;
   tvShowBustOrder?: boolean;
 }
