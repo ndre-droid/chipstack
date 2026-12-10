@@ -34,14 +34,22 @@ import './design/motion.css'; // morphs: table clock, level-up island, nav pill
 import './design/theme-scifi.css'; // style: Sci-Fi (Settings → Stil)
 import './design/theme-casino.css'; // style: Casino Felt
 import App from './App.tsx';
+import { completeSpotifyLogin } from './lib/spotify';
 import ErrorBoundary from './components/ErrorBoundary.tsx';
 
 /* The boundary sits OUTSIDE App on purpose: App mounts the store, and a state this
    build cannot load is the crash most worth surviving. See components/ErrorBoundary. */
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+/* A page load that is Spotify handing back a login (?code=…) trades it for tokens
+   and returns to the TV screen first; every other load renders straight away. */
+completeSpotifyLogin()
+  .catch(() => false)
+  .then((navigating) => {
+    if (navigating) return;
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </StrictMode>,
+    );
+  });

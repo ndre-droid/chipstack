@@ -1181,6 +1181,9 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.modMusicDesc': 'Song from Spotify, SoundCloud, YouTube … as a bubble',
     'tv.modMusicAccess': 'Allow "notification access" for ChipStack in the settings that just opened',
 
+    'tv.spotifyConnect': 'Connect Spotify',
+    'tv.spotifyDisconnect': 'Disconnect Spotify',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2352,6 +2355,9 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.modMusic': 'Musik am TV',
     'tv.modMusicDesc': 'Song aus Spotify, SoundCloud, YouTube … als Blase',
     'tv.modMusicAccess': 'Im eben geöffneten Menü „Benachrichtigungszugriff“ für ChipStack erlauben',
+
+    'tv.spotifyConnect': 'Spotify verbinden',
+    'tv.spotifyDisconnect': 'Spotify trennen',
 
   },
 };

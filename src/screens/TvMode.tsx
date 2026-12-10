@@ -6,6 +6,8 @@ import type { Denomination } from '../types';
 import Chip from '../components/Chip';
 import TvHands from '../components/TvHands';
 import NowPlayingIsland from '../components/NowPlayingIsland';
+import { spotifyDisconnect, spotifyLoginPossible, startSpotifyLogin } from '../lib/spotify';
+import { useSpotifyConnected, useSpotifyNowPlaying } from '../lib/useSpotifyNowPlaying';
 import ChipStackViz from '../components/ChipStackViz';
 import { IconPlay, IconPause, IconChevron, IconReset } from '../components/Icons';
 import { useT, useFmt } from '../lib/i18n';
@@ -594,6 +596,17 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     () => (namesOn ? ledgerRaw : ledgerRaw.map((p, i) => ({ ...p, name: t('tv.seatN', { n: i + 1 }) }))),
     [ledgerRaw, namesOn, t],
   );
+  /* Spotify, asked by this screen itself (lib/spotify): logged in once here, the
+     bubble shows whatever the account plays. Showing it is a per-screen choice. */
+  const spotifyOn = useSpotifyConnected();
+  const [spotifyShow, setSpotifyShowState] = useState(() => {
+    try { return localStorage.getItem('chipstack.spotify.show') !== '0'; } catch { return true; }
+  });
+  const setSpotifyShow = (v: boolean) => {
+    setSpotifyShowState(v);
+    try { localStorage.setItem('chipstack.spotify.show', v ? '1' : '0'); } catch { /* private mode */ }
+  };
+  const spotifyNp = useSpotifyNowPlaying(spotifyOn && spotifyShow);
   const [cyclePhase, setCyclePhase] = useState(false);
   useEffect(() => {
     if (handsMode !== 'cycle') return;
@@ -1466,8 +1479,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   };
 
   const players = useMemo(
-    () => (ledger.length ? ledger.map((p) => p.name || 'Player') : Array.from({ length: playerCount }, (_, i) => `Seat ${i + 1}`)),
-    [ledger, playerCount],
+    () => (ledger.length ? ledger.map((p) => p.name || 'Player') : Array.from({ length: playerCount }, (_, i) => t('tv.seatN', { n: i + 1 }))),
+    [ledger, playerCount, t],
   );
   const penalties = useMemo(() => {
     const custom = (tvPenalties ?? []).map((p) => p.trim()).filter(Boolean);
@@ -1562,8 +1575,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               knockouts: p.knockouts || 0,
             };
           })
-        : Array.from({ length: playerCount }, (_, i) => ({ id: String(i), name: `Seat ${i + 1}`, amount: buyIn, out: false, net: null as number | null, since: null as number | null, stackMoney: null as number | null, emoji: '', chips: 0, trail: [] as number[], trailBase: 0, knockouts: 0 })),
-    [ledger, playerCount, buyIn, unitValue],
+        : Array.from({ length: playerCount }, (_, i) => ({ id: String(i), name: t('tv.seatN', { n: i + 1 }), amount: buyIn, out: false, net: null as number | null, since: null as number | null, stackMoney: null as number | null, emoji: '', chips: 0, trail: [] as number[], trailBase: 0, knockouts: 0 })),
+    [ledger, playerCount, buyIn, unitValue, t],
   );
 
   // roster order: as entered, or biggest stack / biggest profit first. Players who
@@ -2220,7 +2233,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </div>
       )}
 
-      <NowPlayingIsland np={state.nowPlaying} />
+      <NowPlayingIsland np={spotifyNp ?? state.nowPlaying} />
 
       <div
         className="tv-grid"
@@ -2535,6 +2548,20 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             <button className="tv-txt" onClick={() => setArranging(true)}>⠿ {t('tv.arrange')}</button>
           )}
           {pairQr && <button className="tv-txt" onClick={() => setShowQr(true)}>📱 {t('tv.showQr')}</button>}
+          {/* Spotify's song as a bubble on top: connect once on this screen */}
+          {spotifyLoginPossible() &&
+            (spotifyOn ? (
+              <>
+                <button className="tv-txt" aria-pressed={spotifyShow} onClick={() => setSpotifyShow(!spotifyShow)}>
+                  🎵 Spotify
+                </button>
+                <button className="tv-txt" onClick={spotifyDisconnect} aria-label={t('tv.spotifyDisconnect')} title={t('tv.spotifyDisconnect')}>
+                  ⏏
+                </button>
+              </>
+            ) : (
+              <button className="tv-txt" onClick={() => void startSpotifyLogin()}>🎵 {t('tv.spotifyConnect')}</button>
+            ))}
           {/* The phone sets the language while it drives the screen, so the switch
               is only offered to a screen running on its own. */}
           {!paired && (
