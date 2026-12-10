@@ -38,6 +38,13 @@ export default function PlanScreen() {
 
   const [showMins, setShowMins] = useState(false);
   const [showChips, setShowChips] = useState(false);
+  const [showFineTune, setShowFineTuneState] = useState(() => {
+    try { return localStorage.getItem('chipstack.fineTuneOpen') !== '0'; } catch { return true; }
+  });
+  const setShowFineTune = (v: boolean) => {
+    setShowFineTuneState(v);
+    try { localStorage.setItem('chipstack.fineTuneOpen', v ? '1' : '0'); } catch { /* private mode */ }
+  };
   const [showLater, setShowLater] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [durationPick, setDurationPick] = useState<number | null>(null);
@@ -376,11 +383,22 @@ export default function PlanScreen() {
           )}
           </Support>
 
-          {/* live-adjust editor */}
-          <div className="section-label">
+          {/* live-adjust editor — folds away: most nights the automatic stack is the
+              answer and these steppers are a screen of scrolling past. Remembered on
+              this phone. Folded with hand edits active, the header says so, so a
+              changed stack is never a mystery. */}
+          <button
+            className="section-label collapsible-head"
+            aria-expanded={showFineTune}
+            onClick={() => setShowFineTune(!showFineTune)}
+          >
             {t('plan.fineTune')}
-            <span className="hint">{t('plan.fineTuneHint')}</span>
-          </div>
+            <span className="hint">{showFineTune ? t('plan.fineTuneHint') : edited ? t('plan.fineTuneEdited') : ''}</span>
+            <span className={`chevron ${showFineTune ? 'rot90' : ''}`} style={{ marginLeft: 8 }}>
+              <IconChevron size={16} />
+            </span>
+          </button>
+          {showFineTune && (
           <div className="card adjust-card">
             {editorDenoms.map((d) => {
               const c = displayCounts[d.id] ?? 0;
@@ -414,6 +432,7 @@ export default function PlanScreen() {
               )}
             </div>
           </div>
+          )}
 
           {/* breakdown table */}
           <div className="card mt12">

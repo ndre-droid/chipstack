@@ -1167,6 +1167,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.modBust': 'Knocked out',
     'tv.modTournament': 'Tournament only',
 
+    'plan.fineTuneEdited': 'adjusted by hand',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2324,6 +2326,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.modPayouts': 'Auszahlungen',
     'tv.modBust': 'Ausgeschieden',
     'tv.modTournament': 'Nur im Turnier',
+
+    'plan.fineTuneEdited': 'von Hand angepasst',
 
   },
 };
