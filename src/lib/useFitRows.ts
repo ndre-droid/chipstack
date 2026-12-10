@@ -22,7 +22,10 @@ export function useFitRows(ref: RefObject<HTMLElement | null>, count: number, he
       const head = el.querySelector<HTMLElement>(headSelector);
       const cs = getComputedStyle(el);
       const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-      const headH = head ? head.getBoundingClientRect().height + parseFloat(getComputedStyle(head).marginBottom || '0') : 0;
+      // offsetHeight, not getBoundingClientRect: the panel's own clientHeight is in
+      // layout px, and the bounding box is in SCREEN px — under the TV zoom or the
+      // phone's shrunken mirror the two differ and the rows came out the wrong size.
+      const headH = head ? head.offsetHeight + parseFloat(getComputedStyle(head).marginBottom || '0') : 0;
       const avail = el.clientHeight - pad - headH;
       if (avail > 0) el.style.setProperty('--row-fit', `${Math.floor(avail / count)}px`);
     };

@@ -1,5 +1,6 @@
+import { createPortal } from 'react-dom';
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useStore } from '../store';
 import type { Denomination } from '../types';
 import Chip from '../components/Chip';
@@ -46,6 +47,7 @@ import { useBackHandler } from '../lib/backHandler';
 import { useWakeLock } from '../lib/useWakeLock';
 import { useTvAwake } from '../lib/useTvAwake';
 import { useFitRows } from '../lib/useFitRows';
+import { fitScale, tvShape, useTvScreen, type TvScreenReport } from '../lib/tvScreen';
 import {
   FULLSCREEN_EVENTS,
   enterFullscreen,
@@ -395,6 +397,18 @@ function TvCell({
 /** Backoff between attempts to claim a pairing code after one has failed. */
 const PAIR_RETRY_MS = [2000, 4000, 8000, 15000, 30000];
 
+/**
+ * The control row's home. On the TV it sits in the picture, as always. In the
+ * phone's mirror the picture is the TV's, shrunk — and the phone's buttons are not
+ * part of it: they are portalled into a dock beside/under the picture at the
+ * phone's own size, so they neither shrink to nothing nor cover what the room sees.
+ * `undefined` = not mirrored (render in place); `null` = dock not mounted yet.
+ */
+function Dock({ target, children }: { target: HTMLElement | null | undefined; children: ReactNode }) {
+  if (target === undefined) return <>{children}</>;
+  return target ? createPortal(children, target) : null;
+}
+
 export default function TvMode({ onClose, onCount }: { onClose: () => void; onCount?: () => void }) {
   const { state, dispatch } = useStore();
   const t = useT();
@@ -406,7 +420,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      acting as the big screen needs its own zoom, and a phone must not shrink it.
      `null` = never set on this device, so pick a starting point from the device
      itself (a real TV browser keeps 1). */
-  const tvScale = state.settings.tvScale ?? autoTvScale();
+  /* The phone's preview is a MIRROR of the wall, not a second dashboard: it lays the
+     big screen out on a canvas the size of the TV's own viewport, at the TV's own
+     zoom, and shows that scaled down (see the wrapper at the bottom and
+     lib/tvScreen). Every device that is not itself the big screen previews this
+     way; with no TV heard from yet, a 1920x1080 living-room TV is assumed. */
+  const mirror = !deviceIsTv && liveSessionRole !== 'tv';
+  const tvScreen = useTvScreen();
+  const tvScale = mirror ? tvScreen.scale : (state.settings.tvScale ?? autoTvScale());
   const setTvScale = (n: number) =>
     dispatch({ type: 'UPDATE_SETTINGS', patch: { tvScale: clampTvScale(n) } });
 
@@ -422,12 +443,36 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      threshold the side panels can't all stand full height, so the stat tiles go
      two-up instead of squeezing the players roster out. A media query can't see
      this — it would only see the untouched viewport. */
-  const [viewportH, setViewportH] = useState(typeof window === 'undefined' ? 1080 : window.innerHeight);
+  const [win, setWin] = useState(() =>
+    typeof window === 'undefined' ? { w: 1920, h: 1080 } : { w: window.innerWidth, h: window.innerHeight },
+  );
   useEffect(() => {
-    const onResize = () => setViewportH(window.innerHeight);
+    const onResize = () => setWin({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  /* The canvas the big screen is laid out on: this window on the TV, the TV's
+     reported viewport in the mirror. Everything that used to read the window —
+     the compact switch, the roster's size cap, the --tv-vmin unit, wide vs tall —
+     reads this instead, so both ends compute the same picture. */
+  const canvasW = mirror ? tvScreen.w : win.w;
+  const canvasH = mirror ? tvScreen.h : win.h;
+  const viewportH = canvasH;
+  /* The mirror's dock (the phone's own buttons, outside the picture). Standing up
+     there is room under a 16:9 picture, so the dock sits below it and the picture
+     fits what is left; lying down there is not, so the picture takes the whole
+     window and the dock floats over its foot, fading out like the TV's own row. */
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
+  const [dockH, setDockH] = useState(0);
+  const dockBelow = mirror && win.h > win.w;
+  useEffect(() => {
+    if (!dock || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setDockH(dock.offsetHeight));
+    ro.observe(dock);
+    return () => ro.disconnect();
+  }, [dock]);
+  /** how far the mirror shrinks the TV canvas to fit this window */
+  const mirrorK = mirror ? fitScale(tvScreen, win.w, dockBelow ? Math.max(120, win.h - dockH) : win.h) : 1;
   const tvCompact = viewportH / tvScale < 860;
   /* What this screen can afford to paint. A TV stick or a set-top browser has a
      fraction of a laptop's fill rate, and the big screen leans on exactly the two
@@ -767,6 +812,48 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [synced, liveSessionCode, isTv]);
 
+  /* What this screen tells the phone about itself, so the phone's mirror is laid out
+     on the same canvas: the viewport, the zoom, and — when this screen was arranged
+     on itself — that arrangement, so the phone adopts it instead of keeping its own.
+     No `undefined` anywhere: Firestore refuses a write that carries one. */
+  const ownArr = isTv && state.settings.tvLayoutOwn;
+  const screenReport = useRef<TvScreenReport>({ w: canvasW, h: canvasH, scale: tvScale });
+  const reportNow: TvScreenReport = {
+    w: canvasW,
+    h: canvasH,
+    scale: tvScale,
+    arr: ownArr
+      ? (Object.fromEntries(
+          Object.entries({
+            at: state.settings.tvLayoutAt ?? 0,
+            tvLayout: state.settings.tvLayout ?? null,
+            tvShowStats: state.settings.tvShowStats,
+            tvStatTiles: state.settings.tvStatTiles,
+            tvShowPlayers: state.settings.tvShowPlayers,
+            tvShowLegend: state.settings.tvShowLegend,
+            tvShowPayouts: state.settings.tvShowPayouts,
+            tvShowBustOrder: state.settings.tvShowBustOrder,
+          }).filter(([, v]) => v !== undefined),
+        ) as unknown as TvScreenReport['arr'])
+      : null,
+  };
+  screenReport.current = reportNow;
+  const reportSig = JSON.stringify(reportNow);
+  /* Said at once when it changes (the window resized, the zoom was stepped, the
+     panels were dragged with the remote) rather than on the next 25s beat — a
+     moment's pause so a resize or a drag is one write, not thirty. */
+  useEffect(() => {
+    if (!firebaseConfigured || !isTv || !liveSessionCode) return;
+    const id = window.setTimeout(() => {
+      void import('../lib/liveSession')
+        .then(({ tvHeartbeat }) => tvHeartbeat(liveSessionCode, screenReport.current))
+        .catch(() => {
+          /* the regular beat carries it next time */
+        });
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [reportSig, isTv, liveSessionCode]);
+
   // This device is the TV: beat a heartbeat into the session doc so the host phone
   // can show a live "● TV connected / ⚠ TV offline" status and know a silent drop.
   useEffect(() => {
@@ -775,7 +862,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     const beat = () =>
       import('../lib/liveSession')
         .then(({ tvHeartbeat }) => {
-          if (!stopped) return tvHeartbeat(liveSessionCode);
+          if (!stopped) return tvHeartbeat(liveSessionCode, screenReport.current);
         })
         .catch(() => {
           /* transient — the next beat retries */
@@ -979,7 +1066,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   /* Arranging on the phone (the Fold's inner screen is nearly square) for a 16:9
      TV: while arranging, the grid is framed at the TV's shape, so what is dragged
      into place here is what the TV shows — the arrangement travels to it live. */
-  const framed = arranging && !(isTv || deviceIsTv);
+  const framed = arranging && !(isTv || deviceIsTv) && !mirror; // the mirror is already the TV's exact shape
   useLayoutEffect(() => {
     const g = gridRef.current;
     if (!g) return;
@@ -1586,7 +1673,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
          Asking for MORE than fits still cannot win: the rows that overflow are
          counted into the header rather than dropped silently. */
       const cap =
-        Math.min(ROW_MAX_FS, ROW_MAX_VMIN * Math.min(window.innerWidth, window.innerHeight)) * playersScale;
+        Math.min(ROW_MAX_FS, ROW_MAX_VMIN * Math.min(canvasW, canvasH)) * playersScale;
       const floor = ROW_MIN_FS * Math.min(1, playersScale);
       const target = avail / rosterRows;
       const next = Math.max(floor, Math.min(cap, (currentFs * target) / rowH));
@@ -1637,7 +1724,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     // rowFs is a dependency on purpose: re-measuring after the size changed is how
     // this converges. The list's height comes from `flex: 1 1 0`, so it cannot be
     // pushed around by the font size it is being measured for.
-  }, [rosterRows, rosterCols, rowFs, sortedRoster.length, viewportH, tvScale, statsTwoUp, playersScale]);
+  }, [rosterRows, rosterCols, rowFs, sortedRoster.length, viewportH, canvasW, canvasH, tvScale, statsTwoUp, playersScale]);
 
   // header hint for the right-hand column — it only says "buy-in" while nobody has
   // a counted stack to value.
@@ -1966,7 +2053,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     </div>
   );
 
-  return (
+  const screenEl = (
     <div
       className={`tv ${hasBg ? 'has-bg' : ''}`}
       data-tv-skin={effTvSkin}
@@ -1977,9 +2064,22 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-idle={idle ? '' : undefined}
       /* a real TV on the wall (not the Fold's table preview): the control row
          floats over the picture instead of taking a quarter of its height */
-      data-wall={isTv || deviceIsTv ? '' : undefined}
+      data-wall={isTv || deviceIsTv || mirror ? '' : undefined}
+      data-mirror={mirror ? '' : undefined}
+      data-tv-shape={tvShape({ w: canvasW, h: canvasH })}
       style={{
         ['--tv-scale']: tvScale,
+        ...(mirror
+          ? {
+              ['--tv-vw']: `${canvasW / 100}px`,
+              ['--tv-vh']: `${canvasH / 100}px`,
+              ['--tv-vmin']: `${Math.min(canvasW, canvasH) / 100}px`,
+              /* the phone's own buttons inside the picture (controls, arranging
+                 handles) are grown back to a finger's size — they are not part
+                 of what the TV shows, so they may differ */
+              ['--tv-mirror-boost']: Math.min(1.8, Math.max(1, 0.45 / (mirrorK * tvScale))),
+            }
+          : {}),
         // per-role text size, on top of whatever the layout already worked out
         ...tvTextVars(textScale),
         ...(accentStyle ?? {}),
@@ -2065,12 +2165,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           phone and waits for a second one to drive it) — but that is a thing to say,
           not a reason to remove the only way in. Showing this device's own game with
           no pairing at all is what the Table tab's "Big screen" button is for. */}
+      {/* phone-only offer: in the mirror it goes to the dock, so the picture keeps
+          the TV's exact geometry (in the TV's flow it would push the grid down) */}
+      <Dock target={mirror ? dock : undefined}>
       {firebaseConfigured && !deviceIsTv && !synced && (
         <div className="tv-use-tv-wrap">
           <button className="tv-connect-pill use-tv" onClick={useAsTv}>📺 {t('tv.useAsTv')}</button>
           {hasOwnTable && <div className="tv-use-tv-warn">{t('tv.useAsTvWarn')}</div>}
         </div>
       )}
+      </Dock>
 
       {/* This device is the TV, waiting for a phone — show the code to type on the phone */}
       {firebaseConfigured && isTv && !paired && liveSessionCode && (
@@ -2307,6 +2411,10 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </Column>
       </div>
 
+      {/* quip ticker */}
+      {tvQuips && quips.length > 0 && <div className="tv-quip" key={quipIdx}>{quips[quipIdx % quips.length]}</div>}
+
+      <Dock target={mirror ? dock : undefined}>
       {/* While arranging: everything taken off the wall, one tap to bring it back. */}
       {arranging && offWall.length > 0 && (
         <div className="tv-offwall" role="group" aria-label={t('tv.offWall')}>
@@ -2317,8 +2425,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </div>
       )}
 
-      {/* quip ticker */}
-      {tvQuips && quips.length > 0 && <div className="tv-quip" key={quipIdx}>{quips[quipIdx % quips.length]}</div>}
 
       {/* controls (for the phone holding the session) */}
       <div className="tv-controls">
@@ -2394,7 +2500,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             </button>
           )}
           {/* Display size — a laptop standing in for the TV needs everything bigger. */}
-          <span className="tv-zoom" title={t('tv.displaySize')}>
+          {/* The zoom belongs to the screen it is set on — in the mirror it is the
+              TV's, reported, and stepping it here would change nothing on the wall. */}
+          {!mirror && <span className="tv-zoom" title={t('tv.displaySize')}>
             <button
               onClick={() => setTvScale(tvScale - TV_SCALE_STEP)}
               disabled={tvScale <= TV_SCALE_MIN}
@@ -2410,16 +2518,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             >
               A<sup>+</sup>
             </button>
-          </span>
+          </span>}
         </div>
 
         <div className="tv-group" role="group" aria-label={t('tv.groupScreen')}>
           {arranging ? (
             <>
-              <button className="tv-txt" onClick={resetLayout} disabled={isDefaultTvLayout(layout) && !state.settings.tvLayoutOwn}>
+              <button className="tv-txt tv-arrange-btn" onClick={resetLayout} disabled={isDefaultTvLayout(layout) && !state.settings.tvLayoutOwn}>
                 {t('tv.resetLayout')}
               </button>
-              <button className="tv-txt tv-arrange-done" onClick={() => setArranging(false)}>
+              <button className="tv-txt tv-arrange-done tv-arrange-btn" onClick={() => setArranging(false)}>
                 ✓ {t('tv.arrangeDone')}
               </button>
             </>
@@ -2465,6 +2573,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           <button className="tv-txt tv-exit" onClick={onClose}>✕ {deviceIsTv ? t('tv.exitTv') : t('tv.exit')}</button>
         </div>
       </div>
+      </Dock>
 
       {/* pairing QR on demand */}
       {showQr && pairQr && (
@@ -2639,6 +2748,37 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           <div className="tv-overlay-hint">{t('tv.tapToDismiss')}</div>
         </div>
       )}
+    </div>
+  );
+
+  if (!mirror) return screenEl;
+  /* The mirror: the big screen at the TV's own size, shrunk to fit this window.
+     `.tv` is `position: fixed`, and the transform on the canvas makes the canvas its
+     containing block — so it fills the TV-sized box exactly as it fills the TV. */
+  return (
+    <div className="tv-mirror" data-dock={dockBelow ? 'below' : 'over'}>
+      <div
+        className="tv-mirror-stage"
+        style={{ width: Math.floor(tvScreen.w * mirrorK), height: Math.floor(tvScreen.h * mirrorK) }}
+      >
+        <div
+          className="tv-mirror-canvas"
+          style={{ width: tvScreen.w, height: tvScreen.h, transform: `scale(${mirrorK})` }}
+        >
+          {screenEl}
+        </div>
+      </div>
+      {/* `tv` for the look (skin, accent, the button styles), re-seated by
+          .tv-mirror-dock so it is a strip, not a second full screen. */}
+      <div
+        ref={setDock}
+        className="tv tv-mirror-dock"
+        data-tv-skin={effTvSkin}
+        data-tv-accent={tvAccent}
+        data-idle={idle && !dockBelow ? '' : undefined}
+        data-arranging={arranging ? '' : undefined}
+        style={{ ...tvTextVars(textScale), ...(accentStyle ?? {}) } as CSSProperties}
+      />
     </div>
   );
 }

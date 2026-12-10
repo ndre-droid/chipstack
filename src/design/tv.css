@@ -18,6 +18,13 @@
 .tv[data-tv-accent='crimson'] { --acc-bright: #ff6b6b; --acc-deep: #c4342f; }
 .tv[data-tv-accent='coral'] { --acc-bright: #ff7a4d; --acc-deep: #d1381c; }
 
+/* The big screen's viewport units, as variables. On the TV itself they ARE the
+   viewport; on the phone's mirror (TvMode, `data-mirror`) they are set in px from
+   the TV's own reported screen, so the same rules lay the same picture out on a
+   canvas the size of the television and the phone just shows it scaled down.
+   Plain vmin there would resolve against the PHONE and give a different screen. */
+:root { --tv-vw: 1vw; --tv-vh: 1vh; --tv-vmin: 1vmin; }
+
 html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overflow: hidden; }
 /* The big-screen link with its scan code beside it — a tablet playing the TV can
    read the code with its own camera instead of typing the URL. */
@@ -70,8 +77,8 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   display: flex; flex-direction: column;
   /* The quip ticker used to sit flush against the buttons below it (and a long,
      wrapping quip or a control row that wraps ran right into them). */
-  gap: clamp(6px, 1vmin, 18px);
-  padding: clamp(12px, 3vmin, 72px);
+  gap: clamp(6px, calc(1 * var(--tv-vmin)), 18px);
+  padding: clamp(12px, calc(3 * var(--tv-vmin)), 72px);
   background: var(--tv-bg);
   color: var(--tv-fg);
   overflow: hidden;
@@ -129,7 +136,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   background: color-mix(in srgb, var(--tv-bg-base, #05060f) 52%, transparent);
   border: 1px solid var(--tv-line);
   border-radius: 16px;
-  padding: clamp(8px, 1.5vmin, 22px) clamp(10px, 1.8vmin, 24px);
+  padding: clamp(8px, calc(1.5 * var(--tv-vmin)), 22px) clamp(10px, calc(1.8 * var(--tv-vmin)), 24px);
   backdrop-filter: blur(8px);
 }
 .tv.has-bg .tv-quip {
@@ -137,13 +144,13 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   width: fit-content; max-width: 92%;
   background: color-mix(in srgb, var(--tv-bg-base, #05060f) 48%, transparent);
   border-radius: 999px;
-  padding-left: clamp(16px, 3vmin, 44px); padding-right: clamp(16px, 3vmin, 44px);
+  padding-left: clamp(16px, calc(3 * var(--tv-vmin)), 44px); padding-right: clamp(16px, calc(3 * var(--tv-vmin)), 44px);
   backdrop-filter: blur(6px);
 }
 .tv.has-bg .tv-controls button { backdrop-filter: blur(6px); }
 .tv.has-bg .tv-time,
 .tv.has-bg .tv-blinds,
-.tv.has-bg .tv-level { text-shadow: 0 clamp(2px, 0.4vmin, 8px) clamp(12px, 2.2vmin, 46px) rgba(0, 0, 0, 0.72); }
+.tv.has-bg .tv-level { text-shadow: 0 clamp(2px, calc(0.4 * var(--tv-vmin)), 8px) clamp(12px, calc(2.2 * var(--tv-vmin)), 46px) rgba(0, 0, 0, 0.72); }
 /* Focal-aware clock: push the big clock to the calm side, away from the subject.
    Grid rows are tall (align-items:center), so align-self moves the content-height
    clock block within its cell. */
@@ -212,7 +219,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv[data-tv-skin='scifi'] .tv-time { letter-spacing: 0; }
 /* Orbitron is twice as wide as the condensed faces: the big blinds get a width cap
    of their own, or "10 / 20" breaks onto two lines in a narrower centre column. */
-.tv[data-tv-skin='scifi'] .tv-clock-static .tv-blinds { font-size: calc(min(clamp(44px, 11vmin, 240px), 17cqw) * var(--tv-fs-blinds, 1)); }
+.tv[data-tv-skin='scifi'] .tv-clock-static .tv-blinds { font-size: calc(min(clamp(44px, calc(11 * var(--tv-vmin)), 240px), 17cqw) * var(--tv-fs-blinds, 1)); }
 .tv-clock-static .tv-blinds { white-space: nowrap; }
 .tv[data-tv-skin='scifi'] .tv-time,
 .tv[data-tv-skin='scifi'] .tv-blinds { text-shadow: 0 0 22px color-mix(in srgb, var(--acc) 50%, transparent); }
@@ -246,15 +253,15 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv[data-tv-skin='pokernacht'] .tv-blinds {
   display: inline-block;
   padding: 0.04em 0.34em 0.1em;
-  border-left: clamp(3px, 0.45vmin, 9px) solid var(--acc);
+  border-left: clamp(3px, calc(0.45 * var(--tv-vmin)), 9px) solid var(--acc);
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--acc) 16%, transparent) 0%,
     transparent 92%);
 }
 /* the roster reads as a stack of name bars, the way a broadcast keys them in */
 .tv[data-tv-skin='pokernacht'] .tv-players-row {
-  padding: clamp(2px, 0.45vmin, 8px) clamp(6px, 0.9vmin, 14px);
-  border-left: clamp(2px, 0.35vmin, 7px) solid var(--acc);
+  padding: clamp(2px, calc(0.45 * var(--tv-vmin)), 8px) clamp(6px, calc(0.9 * var(--tv-vmin)), 14px);
+  border-left: clamp(2px, calc(0.35 * var(--tv-vmin)), 7px) solid var(--acc);
   background: linear-gradient(90deg,
     rgba(255, 255, 255, 0.055) 0%,
     rgba(255, 255, 255, 0.015) 60%,
@@ -268,8 +275,8 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 }
 .tv[data-tv-skin='pokernacht'] .tv-players-h { letter-spacing: 0.14em; }
 .tv[data-tv-skin='pokernacht'] .tv-stat {
-  border-left: clamp(2px, 0.35vmin, 7px) solid color-mix(in srgb, var(--acc) 55%, transparent);
-  padding-left: clamp(6px, 0.9vmin, 14px);
+  border-left: clamp(2px, calc(0.35 * var(--tv-vmin)), 7px) solid color-mix(in srgb, var(--acc) 55%, transparent);
+  padding-left: clamp(6px, calc(0.9 * var(--tv-vmin)), 14px);
 }
 .tv[data-tv-skin='pokernacht'] .tv-stat-k { letter-spacing: 0.14em; }
 /* Metal, on the two biggest gold things only: the blinds and the wordmark. The
@@ -316,7 +323,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-grid {
   flex: 1; min-height: 0;
   display: grid;
-  gap: clamp(12px, 2.5vmin, 40px);
+  gap: clamp(12px, calc(2.5 * var(--tv-vmin)), 40px);
   align-items: stretch;
 }
 .tv-grid[data-mode='auto'] {
@@ -338,7 +345,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    overflow and collide with the quip line below the grid. Cap them and let the
    column scroll instead; the roster's own list already scrolls inside it. */
 .tv-side {
-  display: flex; flex-direction: column; gap: clamp(8px, 1.6vmin, 20px);
+  display: flex; flex-direction: column; gap: clamp(8px, calc(1.6 * var(--tv-vmin)), 20px);
   min-height: 0; max-height: 100%;
   overflow-y: auto; overflow-x: hidden;
   scrollbar-width: none;
@@ -375,8 +382,8 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    to be able to give — full-height padding and a full-height figure in a three-row
    cell simply do not fit. They shrink here and stay their designed size in the
    automatic layout, where the column hands them the room they ask for. */
-.tv-grid[data-mode='grid'] .tv-stat { min-height: 0; padding: clamp(6px, 1.1vmin, 16px) clamp(9px, 1.5vmin, 20px); }
-.tv-grid[data-mode='grid'] .tv-stat-v { font-size: calc(clamp(15px, 2.1vmin, 38px) * var(--tv-fs-stats, 1)); }
+.tv-grid[data-mode='grid'] .tv-stat { min-height: 0; padding: clamp(6px, calc(1.1 * var(--tv-vmin)), 16px) clamp(9px, calc(1.5 * var(--tv-vmin)), 20px); }
+.tv-grid[data-mode='grid'] .tv-stat-v { font-size: calc(clamp(15px, calc(2.1 * var(--tv-vmin)), 38px) * var(--tv-fs-stats, 1)); }
 .tv-grid[data-mode='grid'] > .tv-cell > .tv-legend::-webkit-scrollbar,
 .tv-grid[data-mode='grid'] > .tv-cell > .tv-stats::-webkit-scrollbar { width: 0; height: 0; }
 /* Automatic: panels keep their natural height — without this, a column that is one
@@ -386,7 +393,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    knocked-out list both switched on it was squeezed to a quarter of that, which is
    how an eight-handed table ended up showing three names. */
 .tv-side > .tv-cell { flex-shrink: 0; }
-.tv-side > .tv-cell-roster { flex: 1 1 auto; min-height: max(clamp(60px, 9vmin, 200px), 46%); }
+.tv-side > .tv-cell-roster { flex: 1 1 auto; min-height: max(clamp(60px, calc(9 * var(--tv-vmin)), 200px), 46%); }
 
 /* ---- arranging the big screen --------------------------------------------
    Dragging happens on a grab bar and a resize corner, never on the panel itself:
@@ -397,7 +404,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
     repeating-linear-gradient(to right, color-mix(in srgb, var(--acc) 26%, transparent) 0 1px, transparent 1px calc(100% / 12)),
     repeating-linear-gradient(to bottom, color-mix(in srgb, var(--acc) 26%, transparent) 0 1px, transparent 1px calc(100% / 10));
   outline: 1px solid color-mix(in srgb, var(--acc) 30%, transparent);
-  outline-offset: clamp(4px, 0.8vmin, 12px);
+  outline-offset: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px);
 }
 .tv-cell.is-arranging {
   outline: 2px dashed color-mix(in srgb, var(--acc) 55%, transparent);
@@ -409,16 +416,16 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-cell-grab {
   position: absolute; top: 0; left: 0; right: 0; z-index: 2;
   display: flex; align-items: center; gap: 0.5em;
-  padding: clamp(4px, 0.7vmin, 10px) clamp(8px, 1.2vmin, 16px);
+  padding: clamp(4px, calc(0.7 * var(--tv-vmin)), 10px) clamp(8px, calc(1.2 * var(--tv-vmin)), 16px);
   background: color-mix(in srgb, var(--acc) 92%, #000); color: var(--on-acc);
   font-family: var(--tv-head); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-  font-size: clamp(10px, 1.3vmin, 22px);
+  font-size: clamp(10px, calc(1.3 * var(--tv-vmin)), 22px);
   border-radius: 14px 14px 0 0; cursor: grab; white-space: nowrap; overflow: hidden;
 }
 .tv-cell.is-dragging .tv-cell-grab { cursor: grabbing; }
 .tv-cell-size {
   position: absolute; right: 0; bottom: 0; z-index: 2;
-  width: clamp(18px, 2.4vmin, 40px); height: clamp(18px, 2.4vmin, 40px);
+  width: clamp(18px, calc(2.4 * var(--tv-vmin)), 40px); height: clamp(18px, calc(2.4 * var(--tv-vmin)), 40px);
   background: var(--acc); border-radius: 12px 0 12px 0; cursor: nwse-resize;
 }
 .tv-controls .tv-arrange-done { color: var(--acc); font-weight: 800; }
@@ -429,15 +436,15 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-controls button:disabled { opacity: 0.35; }
 /* the legend's rows carry their own vertical padding, so an extra gap doubles it */
 .tv-legend { display: flex; flex-direction: column; min-height: 0; }
-.tv-stats { display: flex; flex-direction: column; gap: clamp(8px, 1.6vmin, 20px); }
+.tv-stats { display: flex; flex-direction: column; gap: clamp(8px, calc(1.6 * var(--tv-vmin)), 20px); }
 /* Short canvas (a laptop as the big screen): the tiles go side by side and lose
    some bulk, so the players roster keeps its rows. Set from JS — see tvCompact. */
 /* `data-2up` is the same treatment asked for by a big roster rather than a short
    screen — see statsTwoUp in TvMode. */
 .tv[data-tv-compact] .tv-stats, .tv-stats[data-2up] { display: grid; grid-template-columns: 1fr 1fr; }
-.tv[data-tv-compact] .tv-stat, .tv-stats[data-2up] .tv-stat { padding: clamp(8px, 1.2vmin, 18px) clamp(10px, 1.6vmin, 22px); }
-.tv[data-tv-compact] .tv-stat-v, .tv-stats[data-2up] .tv-stat-v { font-size: calc(clamp(17px, 2.5vmin, 42px) * var(--tv-fs-stats, 1)); }
-.tv[data-tv-compact] .tv-legend-row { padding: clamp(2px, 0.4vmin, 8px) 0; }
+.tv[data-tv-compact] .tv-stat, .tv-stats[data-2up] .tv-stat { padding: clamp(8px, calc(1.2 * var(--tv-vmin)), 18px) clamp(10px, calc(1.6 * var(--tv-vmin)), 22px); }
+.tv[data-tv-compact] .tv-stat-v, .tv-stats[data-2up] .tv-stat-v { font-size: calc(clamp(17px, calc(2.5 * var(--tv-vmin)), 42px) * var(--tv-fs-stats, 1)); }
+.tv[data-tv-compact] .tv-legend-row { padding: clamp(2px, calc(0.4 * var(--tv-vmin)), 8px) 0; }
 /* last resort on a very short screen: the chip legend gives way, not the payouts.
    The panel sits in a cell now, so the cell is what has to be allowed to shrink —
    without this the legend kept its full height and pushed the column past the row. */
@@ -448,11 +455,11 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   background: var(--tv-panel);
   border: 1px solid var(--tv-line);
   border-radius: 16px;
-  padding: clamp(10px, 1.8vmin, 22px);
+  padding: clamp(10px, calc(1.8 * var(--tv-vmin)), 22px);
   display: flex; flex-direction: column; gap: 3px;
 }
-.tv-stat-k { font-family: var(--tv-head); font-size: calc(clamp(10px, 1.2vmin, 17px) * var(--tv-fs-stats, 1)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tv-dim); }
-.tv-stat-v { font-family: var(--tv-num); font-weight: 700; font-size: calc(clamp(20px, 3.2vmin, 54px) * var(--tv-fs-stats, 1)); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.tv-stat-k { font-family: var(--tv-head); font-size: calc(clamp(10px, calc(1.2 * var(--tv-vmin)), 17px) * var(--tv-fs-stats, 1)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tv-dim); }
+.tv-stat-v { font-family: var(--tv-num); font-weight: 700; font-size: calc(clamp(20px, calc(3.2 * var(--tv-vmin)), 54px) * var(--tv-fs-stats, 1)); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .tv-stat-v small { font-size: 0.48em; color: var(--tv-dim); font-weight: 600; }
 
 /* live players roster on the TV (names + amounts, mirrored from the host) */
@@ -460,17 +467,17 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   background: var(--tv-panel);
   border: 1px solid var(--tv-line);
   border-radius: 16px;
-  padding: clamp(10px, 1.8vmin, 22px);
-  display: flex; flex-direction: column; gap: clamp(4px, 0.8vmin, 10px);
+  padding: clamp(10px, calc(1.8 * var(--tv-vmin)), 22px);
+  display: flex; flex-direction: column; gap: clamp(4px, calc(0.8 * var(--tv-vmin)), 10px);
   min-height: 0;
 }
-.tv-players-h { display: flex; align-items: baseline; justify-content: space-between; font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.08em; color: var(--tv-dim); font-size: calc(clamp(11px, 1.35vmin, 22px) * var(--tv-fs-players, 1)); }
+.tv-players-h { display: flex; align-items: baseline; justify-content: space-between; font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.08em; color: var(--tv-dim); font-size: calc(clamp(11px, calc(1.35 * var(--tv-vmin)), 22px) * var(--tv-fs-players, 1)); }
 .tv-players-h-sub { color: var(--tv-faint); letter-spacing: 0.06em; }
-.tv-players-list { display: flex; flex-direction: column; gap: clamp(2px, 0.5vmin, 8px); overflow-y: auto; min-height: 0; }
-.tv-players-row { display: flex; align-items: baseline; gap: clamp(6px, 1.2vmin, 18px); min-width: 0; }
+.tv-players-list { display: flex; flex-direction: column; gap: clamp(2px, calc(0.5 * var(--tv-vmin)), 8px); overflow-y: auto; min-height: 0; }
+.tv-players-row { display: flex; align-items: baseline; gap: clamp(6px, calc(1.2 * var(--tv-vmin)), 18px); min-width: 0; }
 .tv-players-row.out { opacity: 0.42; text-decoration: line-through; }
-.tv-players-name { font-weight: 600; font-size: calc(clamp(14px, 1.7vmin, 34px) * var(--tv-fs-players, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv-players-amt { margin-left: auto; font-family: var(--tv-num); color: var(--tv-dim); font-size: calc(clamp(12px, 1.5vmin, 30px) * var(--tv-fs-players, 1)); }
+.tv-players-name { font-weight: 600; font-size: calc(clamp(14px, calc(1.7 * var(--tv-vmin)), 34px) * var(--tv-fs-players, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-players-amt { margin-left: auto; font-family: var(--tv-num); color: var(--tv-dim); font-size: calc(clamp(12px, calc(1.5 * var(--tv-vmin)), 30px) * var(--tv-fs-players, 1)); }
 
 /* ---- Roster density -------------------------------------------------------
    The players list is the one panel that MUST show all of its rows: nobody can
@@ -478,10 +485,10 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    drops players off the bottom (an eight-handed table showed three names).
    Row size therefore follows how many rows one column carries — set from JSX as
    --tv-roster-rows — and past eight players the list goes two-up. */
-.tv-roster { --tv-roster-rows: 6; --tv-row-fs: calc(min(2.5vmin, calc(17vmin / var(--tv-roster-rows))) * var(--tv-fs-players, 1)); }
+.tv-roster { --tv-roster-rows: 6; --tv-row-fs: calc(min(calc(2.5 * var(--tv-vmin)), calc(calc(17 * var(--tv-vmin)) / var(--tv-roster-rows))) * var(--tv-fs-players, 1)); }
 /* flex-basis 0 on purpose: the list takes the height the panel gives it and never
    the other way round, so measuring it can't feed back into the size it measures. */
-.tv-roster .tv-players-list { flex: 1 1 0; gap: min(0.5vmin, calc(3vmin / var(--tv-roster-rows))); }
+.tv-roster .tv-players-list { flex: 1 1 0; gap: min(calc(0.5 * var(--tv-vmin)), calc(calc(3 * var(--tv-vmin)) / var(--tv-roster-rows))); }
 .tv-roster .tv-players-name { font-size: clamp(11px, var(--tv-row-fs), calc(52px * var(--tv-fs-players, 1))); }
 .tv-roster .tv-players-amt { font-size: clamp(11px, calc(var(--tv-row-fs) * 0.9), calc(42px * var(--tv-fs-players, 1))); }
 .tv-roster .tv-players-emoji { font-size: clamp(14px, calc(var(--tv-row-fs) * 1.1), 54px); }
@@ -491,7 +498,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    line. `flex-basis: 0` hands it all the slack without ever squeezing the name —
    growing only ever eats free space — and the drawing stretches horizontally to
    match (see `stretch` in Sparkline). The height is deliberately untouched. */
-.tv-roster .tv-spark { flex: 1 1 0; min-width: clamp(26px, 5vmin, 110px); }
+.tv-roster .tv-spark { flex: 1 1 0; min-width: clamp(26px, calc(5 * var(--tv-vmin)), 110px); }
 /* the stack trail is decoration — it is the first thing dropped once the rows
    get tight, so the names and the money keep their size */
 .tv-roster[data-dense] .tv-spark { display: none; }
@@ -500,9 +507,9 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-players-more { color: var(--acc); font-weight: 700; }
 
 .tv-break-cue {
-  margin-top: clamp(6px, 1.2vmin, 18px);
+  margin-top: clamp(6px, calc(1.2 * var(--tv-vmin)), 18px);
   font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.08em;
-  color: var(--acc); font-size: clamp(13px, 1.8vmin, 42px); font-weight: 700;
+  color: var(--acc); font-size: clamp(13px, calc(1.8 * var(--tv-vmin)), 42px); font-weight: 700;
 }
 /* The `cqw` halves of the two `min()`s below are the panel-relative caps. On a
    16:9 television the clock panel is over half the width and the cap lands well
@@ -510,8 +517,8 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    square panel — a Fold used as its own TV — the cap is what stops 20:00 from
    wrapping onto two lines. */
 .tv-clock { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.tv-level { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.18em; color: var(--tv-dim); font-size: calc(clamp(15px, 2vmin, 38px) * var(--tv-fs-level, 1)); }
-.tv-blinds { font-family: var(--font-display); font-weight: 700; color: var(--acc); font-size: calc(min(clamp(28px, 5.2vmin, 116px), 16cqw) * var(--tv-fs-blinds, 1)); letter-spacing: -0.01em; margin-top: clamp(2px, 0.6vmin, 8px); font-variant-numeric: tabular-nums; }
+.tv-level { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.18em; color: var(--tv-dim); font-size: calc(clamp(15px, calc(2 * var(--tv-vmin)), 38px) * var(--tv-fs-level, 1)); }
+.tv-blinds { font-family: var(--font-display); font-weight: 700; color: var(--acc); font-size: calc(min(clamp(28px, calc(5.2 * var(--tv-vmin)), 116px), 16cqw) * var(--tv-fs-blinds, 1)); letter-spacing: -0.01em; margin-top: clamp(2px, calc(0.6 * var(--tv-vmin)), 8px); font-variant-numeric: tabular-nums; }
 .tv-ante { color: var(--tv-dim); font-size: 0.48em; }
 /* line-height 1 packs the line box tighter than the faces' own ascent+descent, so
    the glyphs paint OUTSIDE the box and the countdown sat on top of the progress
@@ -520,7 +527,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    neither the clock nor the bar may be shrunk by the flex column when the panel is
    short — a shrunken box with full-size digits is the same overlap by another
    route. */
-.tv-time { font-family: var(--tv-digits); font-weight: 700; font-size: calc(min(clamp(68px, 17vmin, 380px), 27cqw) * var(--tv-fs-clock, 1)); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin: clamp(2px, 0.5vmin, 8px) 0; padding-bottom: 0.07em; flex-shrink: 0; white-space: nowrap; }
+.tv-time { font-family: var(--tv-digits); font-weight: 700; font-size: calc(min(clamp(68px, calc(17 * var(--tv-vmin)), 380px), 27cqw) * var(--tv-fs-clock, 1)); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin: clamp(2px, calc(0.5 * var(--tv-vmin)), 8px) 0; padding-bottom: 0.07em; flex-shrink: 0; white-space: nowrap; }
 /* Fixed-advance digit cell for the numbers that repaint every second (the level
    countdown, the shot clock). `font-variant-numeric: tabular-nums` only helps when
    the face actually ships tabular figures — the casino serif does not — so each
@@ -531,31 +538,31 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-d { display: inline-block; width: 1ch; text-align: center; font-style: normal; }
 .tv-d-sep { font-style: normal; }
 .tv-time.urgent { color: var(--color-danger); }
-.tv-progress { width: min(84%, 64vmin); height: clamp(6px, 1vmin, 12px); background: var(--tv-line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+.tv-progress { width: min(84%, calc(64 * var(--tv-vmin))); height: clamp(6px, calc(1 * var(--tv-vmin)), 12px); background: var(--tv-line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
 .tv-progress i { display: block; width: 100%; height: 100%; background: var(--acc); border-radius: 999px; transform-origin: left; transition: transform 1s linear; }
-.tv-next { font-family: var(--tv-body); color: var(--tv-faint); font-size: calc(clamp(14px, 1.7vmin, 34px) * var(--tv-fs-level, 1)); margin-top: clamp(6px, 1.2vmin, 16px); }
+.tv-next { font-family: var(--tv-body); color: var(--tv-faint); font-size: calc(clamp(14px, calc(1.7 * var(--tv-vmin)), 34px) * var(--tv-fs-level, 1)); margin-top: clamp(6px, calc(1.2 * var(--tv-vmin)), 16px); }
 /* Cash game, timer off: no countdown — make the fixed blinds the hero instead. */
-.tv-clock-static .tv-blinds { font-size: calc(min(clamp(52px, 13vmin, 280px), 30cqw) * var(--tv-fs-blinds, 1)); margin-top: clamp(6px, 1.4vmin, 20px); }
+.tv-clock-static .tv-blinds { font-size: calc(min(clamp(52px, calc(13 * var(--tv-vmin)), 280px), 30cqw) * var(--tv-fs-blinds, 1)); margin-top: clamp(6px, calc(1.4 * var(--tv-vmin)), 20px); }
 
-.tv-legend-h { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.08em; color: var(--tv-dim); font-size: calc(clamp(11px, 1.35vmin, 22px) * var(--tv-fs-legend, 1)); margin-bottom: 6px; }
-.tv-legend-row { display: flex; align-items: center; gap: clamp(7px, 1.3vmin, 22px); padding: clamp(3px, 0.7vmin, 12px) 0; }
-.tv-legend-row .chip-svg { width: calc(clamp(26px, 3.2vmin, 72px) * var(--tv-fs-legend, 1)); height: calc(clamp(26px, 3.2vmin, 72px) * var(--tv-fs-legend, 1)); flex-shrink: 0; }
-.tv-legend-v { font-family: var(--tv-num); font-weight: 700; font-size: calc(clamp(15px, 1.9vmin, 40px) * var(--tv-fs-legend, 1)); min-width: 2.6em; }
+.tv-legend-h { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.08em; color: var(--tv-dim); font-size: calc(clamp(11px, calc(1.35 * var(--tv-vmin)), 22px) * var(--tv-fs-legend, 1)); margin-bottom: 6px; }
+.tv-legend-row { display: flex; align-items: center; gap: clamp(7px, calc(1.3 * var(--tv-vmin)), 22px); padding: clamp(3px, calc(0.7 * var(--tv-vmin)), 12px) 0; }
+.tv-legend-row .chip-svg { width: calc(clamp(26px, calc(3.2 * var(--tv-vmin)), 72px) * var(--tv-fs-legend, 1)); height: calc(clamp(26px, calc(3.2 * var(--tv-vmin)), 72px) * var(--tv-fs-legend, 1)); flex-shrink: 0; }
+.tv-legend-v { font-family: var(--tv-num); font-weight: 700; font-size: calc(clamp(15px, calc(1.9 * var(--tv-vmin)), 40px) * var(--tv-fs-legend, 1)); min-width: 2.6em; }
 /* Chips the blinds have left behind: still in the box, no longer worth handing out.
    Dimmed rather than removed — they are physically on the felt until the colour-up. */
-.tv-legend-m { margin-left: auto; font-family: var(--tv-num); color: var(--tv-dim); font-size: calc(clamp(13px, 1.6vmin, 32px) * var(--tv-fs-legend, 1)); }
+.tv-legend-m { margin-left: auto; font-family: var(--tv-num); color: var(--tv-dim); font-size: calc(clamp(13px, calc(1.6 * var(--tv-vmin)), 32px) * var(--tv-fs-legend, 1)); }
 
-.tv-quip { flex-shrink: 0; text-align: center; font-style: italic; color: var(--tv-faint); font-size: calc(clamp(14px, 1.7vmin, 34px) * var(--tv-fs-quips, 1)); padding: clamp(4px, 0.9vmin, 18px) 0; animation: quip-in 0.5s ease; }
+.tv-quip { flex-shrink: 0; text-align: center; font-style: italic; color: var(--tv-faint); font-size: calc(clamp(14px, calc(1.7 * var(--tv-vmin)), 34px) * var(--tv-fs-quips, 1)); padding: clamp(4px, calc(0.9 * var(--tv-vmin)), 18px) 0; animation: quip-in 0.5s ease; }
 
-.tv-controls { flex-shrink: 0; display: flex; justify-content: center; align-items: center; gap: clamp(8px, 1.4vmin, 18px); flex-wrap: wrap; }
-.tv-controls button { background: var(--tv-panel); border: 1px solid var(--tv-line); color: var(--tv-fg); border-radius: 999px; padding: clamp(8px, 1.1vmin, 14px) clamp(11px, 1.5vmin, 20px); display: grid; place-items: center; transition: background 0.15s; }
+.tv-controls { flex-shrink: 0; display: flex; justify-content: center; align-items: center; gap: clamp(8px, calc(1.4 * var(--tv-vmin)), 18px); flex-wrap: wrap; }
+.tv-controls button { background: var(--tv-panel); border: 1px solid var(--tv-line); color: var(--tv-fg); border-radius: 999px; padding: clamp(8px, calc(1.1 * var(--tv-vmin)), 14px) clamp(11px, calc(1.5 * var(--tv-vmin)), 20px); display: grid; place-items: center; transition: background 0.15s; }
 .tv-controls button:hover { background: var(--tv-line); }
-.tv-controls .tv-play { background: var(--acc); color: var(--on-acc); width: clamp(46px, 5.6vmin, 82px); height: clamp(46px, 5.6vmin, 82px); border-radius: 50%; padding: 0; }
-.tv-controls .tv-txt { font-weight: 600; font-size: clamp(12px, 1.4vmin, 24px); }
+.tv-controls .tv-play { background: var(--acc); color: var(--on-acc); width: clamp(46px, calc(5.6 * var(--tv-vmin)), 82px); height: clamp(46px, calc(5.6 * var(--tv-vmin)), 82px); border-radius: 50%; padding: 0; }
+.tv-controls .tv-txt { font-weight: 600; font-size: clamp(12px, calc(1.4 * var(--tv-vmin)), 24px); }
 /* The build stamp: readable if you look for it, invisible if you don't. */
 .tv-controls .tv-build {
   align-self: center;
-  font-size: clamp(10px, 1.1vmin, 18px);
+  font-size: clamp(10px, calc(1.1 * var(--tv-vmin)), 18px);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
   opacity: 0.45;
@@ -606,38 +613,38 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    Driven from the sofa, so it is a keypad and three preset amounts rather than a
    text field: a TV has no keyboard, and a remote or a thumb on a phone mirroring
    the screen both want targets this size. */
-.tv-handout { justify-content: center; gap: clamp(10px, 2vmin, 28px); }
+.tv-handout { justify-content: center; gap: clamp(10px, calc(2 * var(--tv-vmin)), 28px); }
 .tv-handout-body {
   display: flex; align-items: center; justify-content: center;
-  gap: clamp(18px, 4vmin, 70px); width: 100%;
-  padding: 0 clamp(16px, 4vmin, 80px); min-height: 0;
+  gap: clamp(18px, calc(4 * var(--tv-vmin)), 70px); width: 100%;
+  padding: 0 clamp(16px, calc(4 * var(--tv-vmin)), 80px); min-height: 0;
 }
-.tv-handout-pad { display: flex; flex-direction: column; gap: clamp(6px, 1.2vmin, 16px); flex-shrink: 0; }
-.tv-handout-modes { display: flex; gap: clamp(6px, 1vmin, 14px); }
+.tv-handout-pad { display: flex; flex-direction: column; gap: clamp(6px, calc(1.2 * var(--tv-vmin)), 16px); flex-shrink: 0; }
+.tv-handout-modes { display: flex; gap: clamp(6px, calc(1 * var(--tv-vmin)), 14px); }
 .tv-handout-modes button,
 .tv-handout-quick button {
-  flex: 1; padding: clamp(7px, 1.1vmin, 16px) clamp(10px, 1.6vmin, 24px);
+  flex: 1; padding: clamp(7px, calc(1.1 * var(--tv-vmin)), 16px) clamp(10px, calc(1.6 * var(--tv-vmin)), 24px);
   border-radius: 999px; border: 1px solid var(--tv-line); background: var(--tv-panel);
-  color: var(--tv-fg); font-weight: 600; font-size: clamp(13px, 1.7vmin, 34px);
+  color: var(--tv-fg); font-weight: 600; font-size: clamp(13px, calc(1.7 * var(--tv-vmin)), 34px);
   white-space: nowrap;
 }
 .tv-handout-modes button.on { background: var(--acc); color: var(--on-acc); border-color: transparent; }
-.tv-handout-quick { display: flex; gap: clamp(6px, 1vmin, 14px); }
+.tv-handout-quick { display: flex; gap: clamp(6px, calc(1 * var(--tv-vmin)), 14px); }
 /* What has been typed so far, and what it comes to in the other unit — the two
    halves of the question "is 400 the right number?" */
-.tv-handout-amt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: clamp(2px, 0.6vmin, 8px) 0; }
+.tv-handout-amt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: clamp(2px, calc(0.6 * var(--tv-vmin)), 8px) 0; }
 .tv-handout-amt b {
   font-family: var(--tv-num); font-weight: 800; color: var(--acc);
-  font-size: clamp(38px, 7vmin, 150px); line-height: 1; font-variant-numeric: tabular-nums;
+  font-size: clamp(38px, calc(7 * var(--tv-vmin)), 150px); line-height: 1; font-variant-numeric: tabular-nums;
 }
-.tv-handout-amt small { color: var(--tv-faint); font-size: clamp(13px, 1.8vmin, 38px); }
+.tv-handout-amt small { color: var(--tv-faint); font-size: clamp(13px, calc(1.8 * var(--tv-vmin)), 38px); }
 .tv-handout-cur { font-size: 0.52em; color: var(--tv-dim); margin-right: 0.12em; }
-.tv-handout-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(6px, 1vmin, 14px); }
+.tv-handout-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(6px, calc(1 * var(--tv-vmin)), 14px); }
 .tv-handout-keys button {
-  width: clamp(58px, 8vmin, 150px); height: clamp(48px, 6.4vmin, 120px);
+  width: clamp(58px, calc(8 * var(--tv-vmin)), 150px); height: clamp(48px, calc(6.4 * var(--tv-vmin)), 120px);
   border-radius: var(--radius-control); border: 1px solid var(--tv-line); background: var(--tv-panel);
   color: var(--tv-fg); font-family: var(--tv-num); font-weight: 700;
-  font-size: clamp(20px, 3vmin, 60px); display: grid; place-items: center;
+  font-size: clamp(20px, calc(3 * var(--tv-vmin)), 60px); display: grid; place-items: center;
   transition: background 0.12s;
 }
 .tv-handout-keys button:hover { background: var(--tv-line); }
@@ -645,77 +652,78 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-handout-del { color: var(--tv-dim); }
 .tv-handout-chips {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: clamp(6px, 1.2vmin, 18px);
+  align-items: center; justify-content: center; gap: clamp(6px, calc(1.2 * var(--tv-vmin)), 18px);
 }
 .tv-handout-chips .stack-viz { margin: 0; }
-.tv-handout-empty { color: var(--tv-faint); font-size: clamp(16px, 2.4vmin, 50px); text-align: center; }
-.tv-handout-short { color: var(--color-danger); font-weight: 700; font-size: clamp(13px, 1.9vmin, 40px); text-align: center; }
-.tv-handout-for { color: var(--tv-dim); font-size: clamp(11px, 1.4vmin, 28px); text-align: center; letter-spacing: 0.04em; }
+.tv-handout-empty { color: var(--tv-faint); font-size: clamp(16px, calc(2.4 * var(--tv-vmin)), 50px); text-align: center; }
+.tv-handout-short { color: var(--color-danger); font-weight: 700; font-size: clamp(13px, calc(1.9 * var(--tv-vmin)), 40px); text-align: center; }
+.tv-handout-for { color: var(--tv-dim); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 28px); text-align: center; letter-spacing: 0.04em; }
 .tv-handout-close {
   background: var(--tv-panel); border: 1px solid var(--tv-line); color: var(--acc);
-  border-radius: 999px; padding: clamp(9px, 1.4vmin, 20px) clamp(16px, 2.4vmin, 40px);
-  font-weight: 800; font-size: clamp(13px, 1.8vmin, 38px);
+  border-radius: 999px; padding: clamp(9px, calc(1.4 * var(--tv-vmin)), 20px) clamp(16px, calc(2.4 * var(--tv-vmin)), 40px);
+  font-weight: 800; font-size: clamp(13px, calc(1.8 * var(--tv-vmin)), 38px);
 }/* Portrait, or a laptop standing in for the TV: keypad above the chips instead of
    beside them, or neither fits. */
-@media (max-aspect-ratio: 1/1) {
-  .tv-handout-body { flex-direction: column; gap: clamp(10px, 2vmin, 28px); }}
+/* (was @media (max-aspect-ratio: 1/1) — the CANVAS shape, see TvMode) */
+.tv[data-tv-shape='tall'] .tv-handout-body { flex-direction: column; gap: clamp(10px, calc(2 * var(--tv-vmin)), 28px); }
+
 
 /* manual blind stepper (cash game, timer off) — same pill shape as the zoom */
 .tv-blindstep {
-  display: inline-flex; align-items: center; gap: clamp(4px, 0.7vmin, 10px);
+  display: inline-flex; align-items: center; gap: clamp(4px, calc(0.7 * var(--tv-vmin)), 10px);
   background: var(--tv-panel); border: 1px solid var(--tv-line);
-  border-radius: 999px; padding: 0 clamp(6px, 1vmin, 14px);
+  border-radius: 999px; padding: 0 clamp(6px, calc(1 * var(--tv-vmin)), 14px);
 }
 .tv-controls .tv-blindstep button {
   background: none; border: none; border-radius: 999px;
-  padding: clamp(8px, 1.2vmin, 18px) clamp(6px, 0.9vmin, 14px);
+  padding: clamp(8px, calc(1.2 * var(--tv-vmin)), 18px) clamp(6px, calc(0.9 * var(--tv-vmin)), 14px);
 }
 .tv-controls .tv-blindstep button:disabled { opacity: 0.3; }
 .tv-blindstep-v {
   font-family: var(--tv-num); font-weight: 700; color: var(--acc);
-  font-size: clamp(13px, 1.7vmin, 32px); min-width: 7ch; text-align: center;
+  font-size: clamp(13px, calc(1.7 * var(--tv-vmin)), 32px); min-width: 7ch; text-align: center;
 }
 
 /* display-size stepper (A− 120% A+) */
 .tv-zoom {
-  display: inline-flex; align-items: center; gap: clamp(4px, 0.7vmin, 10px);
+  display: inline-flex; align-items: center; gap: clamp(4px, calc(0.7 * var(--tv-vmin)), 10px);
   background: var(--tv-panel); border: 1px solid var(--tv-line);
-  border-radius: 999px; padding: 0 clamp(6px, 1vmin, 14px);
+  border-radius: 999px; padding: 0 clamp(6px, calc(1 * var(--tv-vmin)), 14px);
 }
 .tv-zoom button {
   background: none; border: none; color: var(--tv-fg);
-  font-weight: 700; font-size: clamp(12px, 1.6vmin, 30px);
-  padding: clamp(8px, 1.2vmin, 18px) clamp(6px, 0.9vmin, 14px);
+  font-weight: 700; font-size: clamp(12px, calc(1.6 * var(--tv-vmin)), 30px);
+  padding: clamp(8px, calc(1.2 * var(--tv-vmin)), 18px) clamp(6px, calc(0.9 * var(--tv-vmin)), 14px);
   line-height: 1;
 }
 .tv-zoom button:disabled { opacity: 0.35; }
 .tv-zoom button sup { font-size: 0.8em; }
 .tv-zoom-v {
   font-family: var(--tv-body); color: var(--tv-dim);
-  font-size: clamp(11px, 1.4vmin, 26px); min-width: 4ch; text-align: center;
+  font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 26px); min-width: 4ch; text-align: center;
 }
 .tv-controls .tv-exit { color: #f0604d; }
 
 .tv-flash { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; background: color-mix(in srgb, var(--acc) 90%, #000); color: var(--on-acc); animation: tv-flash 0.4s ease; }
-.tv-flash > div:first-child { font-family: var(--font-display); font-size: clamp(44px, 12vmin, 320px); font-weight: 800; letter-spacing: -0.03em; }
-.tv-flash-sub { font-family: var(--tv-num); font-size: clamp(22px, 5vmin, 130px); font-weight: 700; }
+.tv-flash > div:first-child { font-family: var(--font-display); font-size: clamp(44px, calc(12 * var(--tv-vmin)), 320px); font-weight: 800; letter-spacing: -0.03em; }
+.tv-flash-sub { font-family: var(--tv-num); font-size: clamp(22px, calc(5 * var(--tv-vmin)), 130px); font-weight: 700; }
 @keyframes tv-flash { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
 
-.tv-overlay { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2vmin, 24px); background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(4px); }
-.tv-overlay-label { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.14em; color: var(--tv-dim); font-size: clamp(15px, 2.2vmin, 40px); }
-.tv-overlay-num { font-family: var(--tv-num); font-weight: 800; font-size: clamp(110px, 30vmin, 640px); line-height: 1; color: var(--acc); font-variant-numeric: tabular-nums; }
+.tv-overlay { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, calc(2 * var(--tv-vmin)), 24px); background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(4px); }
+.tv-overlay-label { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.14em; color: var(--tv-dim); font-size: clamp(15px, calc(2.2 * var(--tv-vmin)), 40px); }
+.tv-overlay-num { font-family: var(--tv-num); font-weight: 800; font-size: clamp(110px, calc(30 * var(--tv-vmin)), 640px); line-height: 1; color: var(--acc); font-variant-numeric: tabular-nums; }
 .tv-overlay-num.urgent { color: #f0604d; }
-.tv-overlay-name { font-weight: 800; font-size: clamp(40px, 10vmin, 260px); letter-spacing: -0.03em; text-align: center; }
+.tv-overlay-name { font-weight: 800; font-size: clamp(40px, calc(10 * var(--tv-vmin)), 260px); letter-spacing: -0.03em; text-align: center; }
 .tv-overlay-name.won { color: var(--acc); animation: tv-pop 0.4s ease; }
 @keyframes tv-pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-.tv-overlay-hint { color: var(--tv-faint); font-size: clamp(13px, 1.6vmin, 28px); }
+.tv-overlay-hint { color: var(--tv-faint); font-size: clamp(13px, calc(1.6 * var(--tv-vmin)), 28px); }
 
 /* ---- live-session connect pill + join keypad ---- */
 .tv-connect-pill {
   z-index: 3;
-  font-family: var(--tv-head); font-size: clamp(11px, 1.4vmin, 20px); font-weight: 600;
+  font-family: var(--tv-head); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 20px); font-weight: 600;
   color: var(--tv-dim); background: var(--tv-panel); border: 1px solid var(--tv-line);
-  padding: clamp(6px, 1vmin, 12px) clamp(12px, 1.6vmin, 20px); border-radius: 999px;
+  padding: clamp(6px, calc(1 * var(--tv-vmin)), 12px) clamp(12px, calc(1.6 * var(--tv-vmin)), 20px); border-radius: 999px;
 }
 .tv-connect-pill.live { color: var(--color-success); border-color: color-mix(in srgb, var(--color-success) 45%, transparent); }
 .tv-connect-pill.host { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
@@ -731,18 +739,18 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-connect-pill {
   position: static;
   align-self: flex-end;
-  margin-bottom: clamp(4px, 0.8vmin, 12px);
+  margin-bottom: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px);
 }
-.tv-join-hint { color: var(--tv-dim); font-size: clamp(12px, 1.6vmin, 22px); margin: 6px 0 0; text-align: center; max-width: 60vmin; }
+.tv-join-hint { color: var(--tv-dim); font-size: clamp(12px, calc(1.6 * var(--tv-vmin)), 22px); margin: 6px 0 0; text-align: center; max-width: calc(60 * var(--tv-vmin)); }
 .tv-join-display {
   font-family: var(--tv-num); font-weight: 700; letter-spacing: 0.3em;
-  font-size: clamp(28px, 6vmin, 70px); color: var(--acc); margin: clamp(10px, 2vmin, 24px) 0;
+  font-size: clamp(28px, calc(6 * var(--tv-vmin)), 70px); color: var(--acc); margin: clamp(10px, calc(2 * var(--tv-vmin)), 24px) 0;
 }
-.tv-join-error { color: var(--color-danger); font-size: clamp(12px, 1.6vmin, 20px); margin-bottom: 10px; }
-.tv-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, 1.4vmin, 16px); width: min(88vmin, 420px); }
+.tv-join-error { color: var(--color-danger); font-size: clamp(12px, calc(1.6 * var(--tv-vmin)), 20px); margin-bottom: 10px; }
+.tv-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, calc(1.4 * var(--tv-vmin)), 16px); width: min(calc(88 * var(--tv-vmin)), 420px); }
 .tv-key {
   aspect-ratio: 1.6; border-radius: 14px; background: var(--tv-panel); border: 1px solid var(--tv-line);
-  color: var(--tv-fg); font-family: var(--tv-num); font-weight: 700; font-size: clamp(18px, 3vmin, 36px);
+  color: var(--tv-fg); font-family: var(--tv-num); font-weight: 700; font-size: clamp(18px, calc(3 * var(--tv-vmin)), 36px);
   display: grid; place-items: center; transition: background 0.15s;
 }
 .tv-key:hover { background: var(--tv-line); }
@@ -758,57 +766,57 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-use-tv-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .tv-use-tv-wrap .tv-connect-pill { align-self: auto; margin-bottom: 0; }
 .tv-use-tv-warn {
-  color: var(--tv-faint); font-size: clamp(10px, 1.2vmin, 16px); line-height: 1.4;
-  max-width: 42ch; text-align: right; margin-bottom: clamp(4px, 0.8vmin, 12px);
+  color: var(--tv-faint); font-size: clamp(10px, calc(1.2 * var(--tv-vmin)), 16px); line-height: 1.4;
+  max-width: 42ch; text-align: right; margin-bottom: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px);
 }
 
 /* TV: waiting-for-phone pairing banner — the code to type on the phone */
 .tv-pair {
-  position: absolute; top: clamp(14px, 4vmin, 64px); left: 50%; transform: translateX(-50%); z-index: 4;
+  position: absolute; top: clamp(14px, calc(4 * var(--tv-vmin)), 64px); left: 50%; transform: translateX(-50%); z-index: 4;
   /* Wraps so the "wrong device" line can sit under the row rather than squeezing
      it; with nothing to wrap it is the same single row it always was. */
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
-  gap: clamp(12px, 2.4vmin, 34px);
+  gap: clamp(12px, calc(2.4 * var(--tv-vmin)), 34px);
   background: var(--tv-panel); border: 1px solid var(--tv-line); border-radius: 18px;
-  padding: clamp(10px, 1.6vmin, 20px) clamp(16px, 2.6vmin, 32px); max-width: 92vw;
+  padding: clamp(10px, calc(1.6 * var(--tv-vmin)), 20px) clamp(16px, calc(2.6 * var(--tv-vmin)), 32px); max-width: calc(92 * var(--tv-vw));
 }
 .tv-pair-lead { display: flex; flex-direction: column; gap: 2px; }
-.tv-pair-title { color: var(--tv-fg); font-weight: 700; font-size: clamp(14px, 2vmin, 30px); }
-.tv-pair-sub { color: var(--tv-dim); font-size: clamp(11px, 1.4vmin, 20px); }
-.tv-pair-code { display: flex; gap: clamp(6px, 1vmin, 12px); }
+.tv-pair-title { color: var(--tv-fg); font-weight: 700; font-size: clamp(14px, calc(2 * var(--tv-vmin)), 30px); }
+.tv-pair-sub { color: var(--tv-dim); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 20px); }
+.tv-pair-code { display: flex; gap: clamp(6px, calc(1 * var(--tv-vmin)), 12px); }
 .tv-pair-digit {
-  min-width: clamp(30px, 4.4vmin, 68px); padding: clamp(4px, 0.8vmin, 12px) clamp(6px, 0.8vmin, 10px);
+  min-width: clamp(30px, calc(4.4 * var(--tv-vmin)), 68px); padding: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px) clamp(6px, calc(0.8 * var(--tv-vmin)), 10px);
   text-align: center; background: var(--acc); color: var(--on-acc); border-radius: 10px;
   font-family: var(--tv-digits); font-weight: 800; font-variant-numeric: tabular-nums;
-  font-size: clamp(24px, 4.6vmin, 66px); line-height: 1.05;
+  font-size: clamp(24px, calc(4.6 * var(--tv-vmin)), 66px); line-height: 1.05;
 }
 .tv-pair-qr {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding-left: clamp(10px, 2vmin, 26px); margin-left: clamp(6px, 1.4vmin, 20px);
+  padding-left: clamp(10px, calc(2 * var(--tv-vmin)), 26px); margin-left: clamp(6px, calc(1.4 * var(--tv-vmin)), 20px);
   border-left: 1px solid var(--tv-line);
 }
 .tv-pair-qr img {
-  width: clamp(80px, 12vmin, 220px); height: auto; display: block;
+  width: clamp(80px, calc(12 * var(--tv-vmin)), 220px); height: auto; display: block;
   background: #fff; padding: 6px; border-radius: 8px;
 }
-.tv-pair-qr span { color: var(--tv-dim); font-size: clamp(10px, 1.2vmin, 16px); text-align: center; }
+.tv-pair-qr span { color: var(--tv-dim); font-size: clamp(10px, calc(1.2 * var(--tv-vmin)), 16px); text-align: center; }
 /* the way back to being a phone, for a device that became a TV by mistake */
 .tv-pair-wrong { flex-basis: 100%; color: var(--tv-dim); text-align: center;
-  font-size: clamp(11px, 1.3vmin, 18px); line-height: 1.4; max-width: 46ch; margin-inline: auto; }
+  font-size: clamp(11px, calc(1.3 * var(--tv-vmin)), 18px); line-height: 1.4; max-width: 46ch; margin-inline: auto; }
 
 /* TV: the pairing QR on demand — the pairing banner disappears once a phone is
    connected, and a second phone (or a phone that lost the app) still needs it. */
 .tv-qr-big {
-  width: clamp(160px, 34vmin, 660px); height: auto; display: block;
-  background: #fff; padding: clamp(8px, 1.4vmin, 20px); border-radius: 14px;
+  width: clamp(160px, calc(34 * var(--tv-vmin)), 660px); height: auto; display: block;
+  background: #fff; padding: clamp(8px, calc(1.4 * var(--tv-vmin)), 20px); border-radius: 14px;
 }
-.tv-qr-url { color: var(--tv-faint); font-size: clamp(11px, 1.4vmin, 26px); word-break: break-all; text-align: center; max-width: 80vw; }
+.tv-qr-url { color: var(--tv-faint); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 26px); word-break: break-all; text-align: center; max-width: calc(80 * var(--tv-vw)); }
 
 /* TV: brief "phone connected" cue */
 .tv-toast {
-  position: absolute; top: clamp(14px, 4vmin, 64px); left: 50%; transform: translateX(-50%); z-index: 6;
+  position: absolute; top: clamp(14px, calc(4 * var(--tv-vmin)), 64px); left: 50%; transform: translateX(-50%); z-index: 6;
   background: var(--acc); color: var(--on-acc); font-weight: 700;
-  font-size: clamp(14px, 1.9vmin, 30px); padding: clamp(8px, 1.4vmin, 16px) clamp(16px, 2.6vmin, 32px);
+  font-size: clamp(14px, calc(1.9 * var(--tv-vmin)), 30px); padding: clamp(8px, calc(1.4 * var(--tv-vmin)), 16px) clamp(16px, calc(2.6 * var(--tv-vmin)), 32px);
   border-radius: 999px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.32);
   animation: tv-toast-in 0.3s ease;
 }
@@ -828,41 +836,42 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    `data-mode='grid'` is deliberately left alone: those panels are where somebody
    dragged them, and rearranging them because the phone was turned would throw
    away the arrangement. */
-@media (max-aspect-ratio: 1 / 1) {
-  /* A flex column, not a one-column grid. The grid's rows are shares of a fixed
+/* (was @media (max-aspect-ratio: 1 / 1) — the CANVAS shape, see TvMode) */
+/* A flex column, not a one-column grid. The grid's rows are shares of a fixed
      height — which is exactly right lying down and unworkable standing up, where
      each panel wants the height its own contents need and the PAGE is what
      scrolls. Asking the grid for content-sized rows means every rule that caps a
      panel against its row (`max-height: 100%`) becomes circular; a flex column
      has none of that. */
-  .tv-grid[data-mode='auto'] {
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] {
     display: flex;
     flex-direction: column;
-    gap: clamp(10px, 2vmin, 22px);
+    gap: clamp(10px, calc(2 * var(--tv-vmin)), 22px);
     overflow-y: auto;
   }
-  .tv-grid[data-mode='auto'] > * { flex: 0 0 auto; }
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] > * { flex: 0 0 auto; }
   /* the clock is the reason the screen is on; it goes above the lists */
-  .tv-grid[data-mode='auto'] > .tv-cell-clock { order: -1; }
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] > .tv-cell-clock { order: -1; }
   /* Stacked, every panel is as tall as what is in it — so nothing may clip. The
      clock cell clips by design when it owns a fixed share of the screen (see
      .tv-cell-clock), and that same rule in a content-sized row cuts the blinds
      off the top of their own panel. */
-  .tv-grid[data-mode='auto'] > .tv-cell,
-  .tv-grid[data-mode='auto'] .tv-side > .tv-cell { overflow: visible; }
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] > .tv-cell,
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] .tv-side > .tv-cell { overflow: visible; }
   /* A side column caps itself at its grid row's height and scrolls inside — the
      right answer when the row is a fixed share of a landscape screen, and the
      wrong one here: a `max-height: 100%` against a row that is sizing ITSELF to
      its contents is circular, and the browser breaks the circle by giving all
      three rows an equal share. That is what squashed a full roster into one
      name. Stacked, the page is the thing that scrolls. */
-  .tv-grid[data-mode='auto'] .tv-side { max-height: none; overflow: visible; }
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] .tv-side { max-height: none; overflow: visible; }
   /* …and the roster's share of the screen was a percentage of a row height that
      no longer exists, which collapsed it to a single name. */
-  .tv-grid[data-mode='auto'] .tv-side > .tv-cell-roster { min-height: clamp(140px, 30vh, 380px); }
+  .tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'] .tv-side > .tv-cell-roster { min-height: clamp(140px, calc(30 * var(--tv-vh)), 380px); }
   /* …and the panel is now the full width, so the clock may have the size the
      portrait layout always intended for it */
-  .tv-time { font-size: calc(min(clamp(64px, 24vmin, 180px), 27cqw) * var(--tv-fs-clock, 1)); }}
+  .tv[data-tv-shape='tall'] .tv-time { font-size: calc(min(clamp(64px, calc(24 * var(--tv-vmin)), 180px), 27cqw) * var(--tv-fs-clock, 1)); }
+
 
 
 /* phone remote — players & prize-pool editor (host only) */
@@ -935,10 +944,10 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 /* Starting-stack overlay cast to the TV */
 .tv-startstack-grid {
   display: flex; flex-wrap: wrap; justify-content: center;
-  gap: clamp(14px, 3.4vmin, 56px); margin: clamp(14px, 3vmin, 46px) 0;
+  gap: clamp(14px, calc(3.4 * var(--tv-vmin)), 56px); margin: clamp(14px, calc(3 * var(--tv-vmin)), 46px) 0;
 }
-.tv-startstack-col { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 0.8vmin, 12px); }
-.tv-startstack-count { font-family: var(--tv-num); font-weight: 700; font-size: clamp(20px, 3vmin, 52px); color: var(--tv-fg); }
+.tv-startstack-col { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px); }
+.tv-startstack-count { font-family: var(--tv-num); font-weight: 700; font-size: clamp(20px, calc(3 * var(--tv-vmin)), 52px); color: var(--tv-fg); }
 /* The spread on the big screen is the same component as on the phone, so the count
    under each pile arrives sized for a hand — from an inline style, which is why this
    has to shout to be heard. Room to fall, too: a chip drops from above the pile. */
@@ -946,35 +955,35 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    a spread that measures itself would then size to whatever it already was. Stretching
    the grid gives the chips the real width of the screen to fill. */
 .tv-startstack .tv-startstack-grid {
-  align-self: stretch; width: 100%; padding-inline: clamp(16px, 4vmin, 90px);
+  align-self: stretch; width: 100%; padding-inline: clamp(16px, calc(4 * var(--tv-vmin)), 90px);
 }
 .tv-startstack .stack-viz { margin: 0; }
 .tv-startstack .stack-col .cap {
   font-family: var(--tv-num);
-  font-size: clamp(20px, 3vmin, 52px) !important;
+  font-size: clamp(20px, calc(3 * var(--tv-vmin)), 52px) !important;
   color: var(--tv-fg);
-  margin-top: clamp(6px, 1.1vmin, 18px);
+  margin-top: clamp(6px, calc(1.1 * var(--tv-vmin)), 18px);
 }
-.tv-startstack-total { font-family: var(--tv-num); font-weight: 700; font-size: clamp(14px, 1.8vmin, 30px); color: var(--acc); }
+.tv-startstack-total { font-family: var(--tv-num); font-weight: 700; font-size: clamp(14px, calc(1.8 * var(--tv-vmin)), 30px); color: var(--acc); }
 .remote-chips { margin-top: 8px; max-width: 220px; }
 
 /* --- TV: colour-up alarm --- */
 .tv-colorup {
-  margin-top: clamp(6px, 1.2vmin, 18px); font-family: var(--tv-head); font-weight: 700;
+  margin-top: clamp(6px, calc(1.2 * var(--tv-vmin)), 18px); font-family: var(--tv-head); font-weight: 700;
   color: var(--on-acc); background: var(--acc); border-radius: 999px;
-  padding: clamp(5px, 0.9vmin, 12px) clamp(12px, 1.8vmin, 26px);
-  font-size: clamp(12px, 1.7vmin, 34px); letter-spacing: 0.01em;
+  padding: clamp(5px, calc(0.9 * var(--tv-vmin)), 12px) clamp(12px, calc(1.8 * var(--tv-vmin)), 26px);
+  font-size: clamp(12px, calc(1.7 * var(--tv-vmin)), 34px); letter-spacing: 0.01em;
   animation: colorup-pulse 1.6s ease-in-out infinite;
 }
 
 /* --- TV: house rule on the break --- */
 .tv-houserule {
-  margin-top: clamp(10px, 2vmin, 28px); max-width: 62vmin; text-align: center;
+  margin-top: clamp(10px, calc(2 * var(--tv-vmin)), 28px); max-width: calc(62 * var(--tv-vmin)); text-align: center;
   background: var(--tv-panel); border: 1px solid var(--tv-line); border-radius: 16px;
-  padding: clamp(10px, 1.8vmin, 24px) clamp(14px, 2.4vmin, 34px);
+  padding: clamp(10px, calc(1.8 * var(--tv-vmin)), 24px) clamp(14px, calc(2.4 * var(--tv-vmin)), 34px);
 }
-.tv-houserule-k { display: block; font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.1em; color: var(--acc); font-size: clamp(11px, 1.4vmin, 24px); margin-bottom: 4px; }
-.tv-houserule-v { font-size: clamp(14px, 1.8vmin, 32px); font-weight: 600; line-height: 1.3; }
+.tv-houserule-k { display: block; font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.1em; color: var(--acc); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 24px); margin-bottom: 4px; }
+.tv-houserule-v { font-size: clamp(14px, calc(1.8 * var(--tv-vmin)), 32px); font-weight: 600; line-height: 1.3; }
 
 /* --- TV: roster crown / emoji / bounty --- */
 /* Every emoji in the app, drawn from the colour-emoji stack at a size that survives
@@ -987,7 +996,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   -webkit-font-smoothing: auto;
   text-rendering: optimizeQuality;
 }
-.tv-players-emoji { flex-shrink: 0; font-size: clamp(15px, 1.9vmin, 34px); }
+.tv-players-emoji { flex-shrink: 0; font-size: clamp(15px, calc(1.9 * var(--tv-vmin)), 34px); }
 /* The one-off emojis on the big screen (the busted player, the champion) sit inside
    a display-font headline and came out smaller than the name beside them. */
 .tv-emoji { font-size: 1.15em; line-height: 1; margin-right: 0.12em; }
@@ -997,63 +1006,63 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   text-decoration: underline; text-decoration-thickness: 0.1em; text-underline-offset: 0.18em;
   text-decoration-color: color-mix(in srgb, var(--acc) 40%, transparent);
 }
-.tv-bounty { flex-shrink: 0; font-family: var(--tv-num); color: var(--acc); font-size: clamp(11px, 1.3vmin, 22px); margin-left: 6px; }
+.tv-bounty { flex-shrink: 0; font-family: var(--tv-num); color: var(--acc); font-size: clamp(11px, calc(1.3 * var(--tv-vmin)), 22px); margin-left: 6px; }
 
 /* --- TV: elimination flash --- */
 .tv-elim {
   position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: clamp(6px, 1.4vmin, 20px);
+  align-items: center; justify-content: center; gap: clamp(6px, calc(1.4 * var(--tv-vmin)), 20px);
   background: color-mix(in srgb, var(--color-danger) 82%, #000); color: #fff;
   animation: tv-flash 0.4s ease;
 }
-.tv-elim-lead { font-family: var(--tv-head); letter-spacing: 0.16em; font-size: clamp(18px, 3vmin, 70px); opacity: 0.9; }
-.tv-elim-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(44px, 11vmin, 300px); letter-spacing: -0.02em; text-align: center; }
-.tv-elim-place { font-size: clamp(18px, 3vmin, 70px); font-weight: 700; opacity: 0.92; }
+.tv-elim-lead { font-family: var(--tv-head); letter-spacing: 0.16em; font-size: clamp(18px, calc(3 * var(--tv-vmin)), 70px); opacity: 0.9; }
+.tv-elim-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(44px, calc(11 * var(--tv-vmin)), 300px); letter-spacing: -0.02em; text-align: center; }
+.tv-elim-place { font-size: clamp(18px, calc(3 * var(--tv-vmin)), 70px); font-weight: 700; opacity: 0.92; }
 
 /* --- TV: winner celebration + confetti --- */
-.tv-celebrate { gap: clamp(6px, 1.4vmin, 20px); }
-.tv-champ-cup { font-size: clamp(70px, 16vmin, 420px); line-height: 1; animation: tv-pop 0.6s ease; }
-.tv-champ-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(40px, 10vmin, 280px); letter-spacing: -0.02em; color: var(--acc); text-align: center; }
-.tv-champ-sub { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.14em; color: var(--tv-dim); font-size: clamp(16px, 2.6vmin, 60px); }
+.tv-celebrate { gap: clamp(6px, calc(1.4 * var(--tv-vmin)), 20px); }
+.tv-champ-cup { font-size: clamp(70px, calc(16 * var(--tv-vmin)), 420px); line-height: 1; animation: tv-pop 0.6s ease; }
+.tv-champ-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(40px, calc(10 * var(--tv-vmin)), 280px); letter-spacing: -0.02em; color: var(--acc); text-align: center; }
+.tv-champ-sub { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: 0.14em; color: var(--tv-dim); font-size: clamp(16px, calc(2.6 * var(--tv-vmin)), 60px); }
 .tv-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
 .tv-confetti i {
-  position: absolute; top: -12vh; left: calc(var(--i) * 1.66%);
-  width: clamp(7px, 0.9vmin, 16px); height: clamp(10px, 1.3vmin, 22px);
+  position: absolute; top: calc(-12 * var(--tv-vh)); left: calc(var(--i) * 1.66%);
+  width: clamp(7px, calc(0.9 * var(--tv-vmin)), 16px); height: clamp(10px, calc(1.3 * var(--tv-vmin)), 22px);
   background: hsl(calc(var(--i) * 37deg) 90% 60%); border-radius: 2px; opacity: 0.92;
   animation: confetti-fall calc(2.6s + var(--i) * 0.02s) linear infinite;
   animation-delay: calc(var(--i) * -0.09s);
 }
 
 /* --- TV: penalty spinner result --- */
-.tv-overlay-penalty { font-size: clamp(20px, 3.4vmin, 90px); font-weight: 700; color: var(--acc); text-align: center; max-width: 80vw; }
+.tv-overlay-penalty { font-size: clamp(20px, calc(3.4 * var(--tv-vmin)), 90px); font-weight: 700; color: var(--acc); text-align: center; max-width: calc(80 * var(--tv-vw)); }
 
 /* --- TV: idle spinning chip on the pairing card --- */
 .tv-pair-idle { display: grid; place-items: center; animation: tv-idle-spin 7s linear infinite; }
-.tv-pair-idle .chip-svg { width: clamp(36px, 5vmin, 72px); height: auto; }
+.tv-pair-idle .chip-svg { width: clamp(36px, calc(5 * var(--tv-vmin)), 72px); height: auto; }
 @keyframes tv-idle-spin { to { transform: rotate(360deg); } }@media (prefers-reduced-motion: reduce) {
   .tv-confetti i, .tv-pair-idle, .tv-colorup { animation: none; }}
 
 
 /* --- TV: counting-round banner + stack trail --- */
-.tv-counting { position: absolute; top: clamp(10px, 1.6vh, 26px); left: 50%; transform: translateX(-50%);
+.tv-counting { position: absolute; top: clamp(10px, calc(1.6 * var(--tv-vh)), 26px); left: 50%; transform: translateX(-50%);
   z-index: 6; display: flex; align-items: center; gap: .5em; padding: .45em 1em; border-radius: 999px;
   background: color-mix(in srgb, var(--tv-panel) 88%, transparent); border: 1px solid var(--tv-line);
-  color: var(--tv-fg); font-size: clamp(13px, 1.5vmin, 26px); }
+  color: var(--tv-fg); font-size: clamp(13px, calc(1.5 * var(--tv-vmin)), 26px); }
 .tv-counting-step { color: var(--acc); font-variant-numeric: tabular-nums; font-weight: 700; }
 .tv-spark { color: var(--color-text-subtle); flex: none; margin-left: .5em; }
 
 /* late-reg window on the big screen */
-.tv-latereg { margin-top: clamp(6px, 1.1vmin, 16px); font-family: var(--tv-head);
+.tv-latereg { margin-top: clamp(6px, calc(1.1 * var(--tv-vmin)), 16px); font-family: var(--tv-head);
   text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: var(--acc);
-  font-size: clamp(11px, 1.5vmin, 30px); }
+  font-size: clamp(11px, calc(1.5 * var(--tv-vmin)), 30px); }
 
 /* the hand the table voted for, on the big screen */
-.tv-topmoment { margin-top: clamp(8px, 1.4vmin, 20px); display: flex; flex-direction: column;
-  align-items: center; gap: 2px; max-width: 46vmin; }
+.tv-topmoment { margin-top: clamp(8px, calc(1.4 * var(--tv-vmin)), 20px); display: flex; flex-direction: column;
+  align-items: center; gap: 2px; max-width: calc(46 * var(--tv-vmin)); }
 .tv-topmoment-k { font-family: var(--tv-head); text-transform: uppercase; letter-spacing: .12em;
-  font-weight: 700; color: var(--acc); font-size: clamp(10px, 1.3vmin, 24px); }
+  font-weight: 700; color: var(--acc); font-size: clamp(10px, calc(1.3 * var(--tv-vmin)), 24px); }
 .tv-topmoment-v { font-family: var(--tv-body); color: var(--tv-dim); text-align: center;
-  font-size: clamp(12px, 1.6vmin, 32px); line-height: 1.35; }
+  font-size: clamp(12px, calc(1.6 * var(--tv-vmin)), 32px); line-height: 1.35; }
 /* ============================================================
    Poker hands — the ranking newcomers read from the sofa.
    Same place and type sizes as the chip legend (--tv-fs-legend scales it),
@@ -1082,7 +1091,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 }
 
 .tv-hands {
-  --row: min(calc(clamp(34px, 7.2vmin, 120px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px));
+  --row: min(calc(clamp(34px, calc(7.2 * var(--tv-vmin)), 120px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1157,7 +1166,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   .tvh-name { -webkit-line-clamp: 1; }
 }
 .tvh-head + .tvh-row .tvh-name { color: var(--acc); }
-.tv[data-tv-compact] .tv-hands { --row: min(calc(clamp(30px, 5.6vmin, 90px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px)); }
+.tv[data-tv-compact] .tv-hands { --row: min(calc(clamp(30px, calc(5.6 * var(--tv-vmin)), 90px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px)); }
 @media (prefers-reduced-motion: reduce) { .tv-hands, .tv-legend { animation: none; } }
 
 /* Orbitron runs ~40% wider than the other faces: shrink the hand names a notch
@@ -1175,22 +1184,22 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    bottom at 720p. Now the chip values / hands take whatever the column has left
    and their rows are sized to it (useFitRows writes --row-fit). Landscape only:
    standing up, the page scrolls and there is no "what is left" to fill. */
-@media (min-aspect-ratio: 1001/1000) {
-  .tv-grid[data-mode='auto'] .tv-side > .tv-cell-legend { flex: 1 1 0; min-height: 0; }
-}
+/* (was @media (min-aspect-ratio: 1001/1000) — the CANVAS shape, see TvMode) */
+.tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'] .tv-side > .tv-cell-legend { flex: 1 1 0; min-height: 0; }
+
 .tv-legend,
 .tv-hands {
   background: var(--tv-panel);
   border: 1px solid var(--tv-line);
   border-radius: 16px;
-  padding: clamp(10px, 1.8vmin, 22px);
+  padding: clamp(10px, calc(1.8 * var(--tv-vmin)), 22px);
   overflow: hidden;
 }
 
 /* 2. Chip values: a row per chip, sized by the panel — bigger chips and numbers
    wherever there is room, never past the bottom where there is not. */
 .tv-legend {
-  --row: min(calc(clamp(30px, 8.4vmin, 140px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px));
+  --row: min(calc(clamp(30px, calc(8.4 * var(--tv-vmin)), 140px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px));
 }
 .tv-legend-row { height: var(--row); padding: 0; gap: calc(var(--row) * 0.3); }
 .tv-legend-row + .tv-legend-row { border-top: 1px solid var(--tv-line); }
@@ -1201,11 +1210,11 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 
 /* 3. Ten-foot labels. Small caps headers were 13px at 1080p — fine at arm's
    length, unreadable from the sofa. */
-.tv-stat-k { font-size: calc(clamp(12px, 1.55vmin, 26px) * var(--tv-fs-stats, 1)); }
+.tv-stat-k { font-size: calc(clamp(12px, calc(1.55 * var(--tv-vmin)), 26px) * var(--tv-fs-stats, 1)); }
 .tv-legend-h,
-.tv-players-h { font-size: calc(clamp(12px, 1.55vmin, 26px) * var(--tv-fs-legend, 1)); }
-.tv-players-h { font-size: calc(clamp(12px, 1.55vmin, 26px) * var(--tv-fs-players, 1)); }
-.tv-next { font-size: calc(clamp(15px, 2vmin, 38px) * var(--tv-fs-level, 1)); }
+.tv-players-h { font-size: calc(clamp(12px, calc(1.55 * var(--tv-vmin)), 26px) * var(--tv-fs-legend, 1)); }
+.tv-players-h { font-size: calc(clamp(12px, calc(1.55 * var(--tv-vmin)), 26px) * var(--tv-fs-players, 1)); }
+.tv-next { font-size: calc(clamp(15px, calc(2 * var(--tv-vmin)), 38px) * var(--tv-fs-level, 1)); }
 
 /* 4. A soft light on the blinds — the one thing everybody looks up for. */
 .tv-cell-clock::before {
@@ -1258,10 +1267,10 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-stat-v { white-space: nowrap; }
 
 /* ---- control row, regrouped (2026-12): Spiel · Anzeige · Bildschirm ---- */
-.tv-controls { column-gap: clamp(18px, 3.2vmin, 48px); row-gap: clamp(6px, 1vmin, 14px); }
+.tv-controls { column-gap: clamp(18px, calc(3.2 * var(--tv-vmin)), 48px); row-gap: clamp(6px, calc(1 * var(--tv-vmin)), 14px); }
 .tv-group {
   display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center;
-  gap: clamp(6px, 0.9vmin, 12px);
+  gap: clamp(6px, calc(0.9 * var(--tv-vmin)), 12px);
 }
 /* segmented pill: chips / hands / alternate, DE / EN */
 .tv-seg {
@@ -1292,10 +1301,10 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 /* ---- arranging on the wall (2026-12): ✕ per panel and per tile, tray to restore ---- */
 .tv-cell-hide {
   position: absolute; top: 8px; right: 8px; z-index: 6;
-  width: clamp(32px, 4.4vmin, 56px); height: clamp(32px, 4.4vmin, 56px);
+  width: clamp(32px, calc(4.4 * var(--tv-vmin)), 56px); height: clamp(32px, calc(4.4 * var(--tv-vmin)), 56px);
   border-radius: 50%; border: 1px solid var(--tv-line);
   background: var(--tv-bg-base, #111); color: var(--tv-fg);
-  font-size: clamp(14px, 2vmin, 24px); cursor: pointer;
+  font-size: clamp(14px, calc(2 * var(--tv-vmin)), 24px); cursor: pointer;
 }
 .tv-cell-hide:hover, .tv-cell-hide:focus-visible { background: #b91c1c; color: #fff; outline: none; }
 .tv-stat { position: relative; }
@@ -1304,41 +1313,41 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
      right its resize handle */
   position: absolute; bottom: 4px; left: 4px; z-index: 3;
   pointer-events: auto; /* the rest of an arranged panel is inert */
-  width: clamp(24px, 3vmin, 40px); height: clamp(24px, 3vmin, 40px);
+  width: clamp(24px, calc(3 * var(--tv-vmin)), 40px); height: clamp(24px, calc(3 * var(--tv-vmin)), 40px);
   border-radius: 50%; border: 1px solid var(--tv-line); background: var(--tv-bg-base, #111);
-  color: var(--tv-fg); font-size: clamp(11px, 1.4vmin, 18px); cursor: pointer;
+  color: var(--tv-fg); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 18px); cursor: pointer;
 }
 .tv-stat-hide:hover, .tv-stat-hide:focus-visible { background: #b91c1c; color: #fff; outline: none; }
 .tv-offwall {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-  gap: clamp(6px, 1vmin, 12px); padding: clamp(6px, 1vmin, 12px) 0;
+  gap: clamp(6px, calc(1 * var(--tv-vmin)), 12px); padding: clamp(6px, calc(1 * var(--tv-vmin)), 12px) 0;
 }
-.tv-offwall-k { color: var(--tv-dim); font-size: calc(clamp(12px, 1.55vmin, 26px)); text-transform: uppercase; letter-spacing: .08em; }
+.tv-offwall-k { color: var(--tv-dim); font-size: calc(clamp(12px, calc(1.55 * var(--tv-vmin)), 26px)); text-transform: uppercase; letter-spacing: .08em; }
 /* chips AND hands share the right column in the automatic layout */
-@media (min-aspect-ratio: 1001/1000) {
-  .tv-grid[data-mode='auto'] .tv-side > .tv-cell-hands { flex: 1 1 0; min-height: 0; }
-}
+/* (was @media (min-aspect-ratio: 1001/1000) — the CANVAS shape, see TvMode) */
+.tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'] .tv-side > .tv-cell-hands { flex: 1 1 0; min-height: 0; }
+
 
 /* ---- chips AND hands without a running clock: the ranking under the blinds ---- */
-@media (min-aspect-ratio: 1001/1000) {
-  .tv-grid[data-mode='auto'][data-hands-center] {
+/* (was @media (min-aspect-ratio: 1001/1000) — the CANVAS shape, see TvMode) */
+.tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center] {
     grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.5fr);
     grid-template-areas: 'left clock right' 'left hands right';
   }
-  .tv-grid[data-mode='auto'][data-hands-center][data-left-empty] { grid-template-areas: 'clock right' 'hands right'; }
-  .tv-grid[data-mode='auto'][data-hands-center][data-right-empty] { grid-template-areas: 'left clock' 'left hands'; }
-  .tv-grid[data-mode='auto'][data-hands-center][data-left-empty][data-right-empty] { grid-template-areas: 'clock' 'hands'; }
-  .tv-grid[data-hands-center] > .tv-side:not(.tv-right) { grid-area: left; }
-  .tv-grid[data-hands-center] > .tv-side.tv-right { grid-area: right; }
-  .tv-grid[data-hands-center] > .tv-cell-clock { grid-area: clock; }
-  .tv-grid[data-hands-center] > .tv-cell-hands { grid-area: hands; min-height: 0; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-left-empty] { grid-template-areas: 'clock right' 'hands right'; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-right-empty] { grid-template-areas: 'left clock' 'left hands'; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-left-empty][data-right-empty] { grid-template-areas: 'clock' 'hands'; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-hands-center] > .tv-side:not(.tv-right) { grid-area: left; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-hands-center] > .tv-side.tv-right { grid-area: right; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-hands-center] > .tv-cell-clock { grid-area: clock; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-hands-center] > .tv-cell-hands { grid-area: hands; min-height: 0; }
   /* the centre column is the wide one here: keep the stock widths, not the
      "hands in the side column" widening */
-  .tv-grid[data-mode='auto'][data-hands-center][data-hands] { grid-template-columns: 1fr 1.7fr 1fr; }
-  .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty] { grid-template-columns: 1.7fr 1fr; }
-  .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-right-empty] { grid-template-columns: 1fr 1.7fr; }
-  .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty][data-right-empty] { grid-template-columns: 1fr; }
-}
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-hands] { grid-template-columns: 1fr 1.7fr 1fr; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty] { grid-template-columns: 1.7fr 1fr; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-right-empty] { grid-template-columns: 1fr 1.7fr; }
+  .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty][data-right-empty] { grid-template-columns: 1fr; }
+
 /* with a clock running, both share the right column by how many rows each has */
 .tv-grid[data-mode='auto']:not([data-hands-center]) .tv-side > .tv-cell-legend:has(+ .tv-cell-hands) { flex-grow: 8; }
 .tv-grid[data-mode='auto']:not([data-hands-center]) .tv-side > .tv-cell-hands { flex-grow: 11; }
@@ -1350,7 +1359,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    preview keeps it in the flow — there it is used constantly. */
 .tv[data-wall] .tv-controls {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
-  padding: clamp(18px, 4vmin, 60px) clamp(12px, 3vmin, 72px) clamp(10px, 2.2vmin, 40px);
+  padding: clamp(18px, calc(4 * var(--tv-vmin)), 60px) clamp(12px, calc(3 * var(--tv-vmin)), 72px) clamp(10px, calc(2.2 * var(--tv-vmin)), 40px);
   background: linear-gradient(to top, var(--tv-bg-base) 55%, transparent);
 }
 .tv[data-wall][data-idle] .tv-controls:not(:focus-within) { pointer-events: none; }
@@ -1361,7 +1370,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto repeat(5, var(--row));
   grid-auto-flow: column;
-  column-gap: clamp(14px, 2.4vmin, 40px);
+  column-gap: clamp(14px, calc(2.4 * var(--tv-vmin)), 40px);
   /* the header row must not soak up the spare height: useFitRows measures it */
   align-content: start;
 }
@@ -1373,9 +1382,9 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 
 /* ---- music bubble (NowPlayingIsland): a little Dynamic Island, top centre ---- */
 .tv-np {
-  --np-h: clamp(46px, 7vmin, 120px);
+  --np-h: clamp(46px, calc(7 * var(--tv-vmin)), 120px);
   position: absolute; z-index: 25;
-  top: clamp(6px, 1.1vmin, 18px); left: 0; right: 0;
+  top: clamp(6px, calc(1.1 * var(--tv-vmin)), 18px); left: 0; right: 0;
   margin: 0 auto; width: max-content; max-width: min(46%, 900px);
   background: #000; color: #fff;
   border-radius: calc(var(--np-h) / 2);
@@ -1419,3 +1428,48 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 @keyframes tv-np-swap { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
 @keyframes tv-np-eq { from { height: 22%; } to { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .tv-np, .tv-np-in, .tv-np-eq i { animation: none; } }
+
+/* ---- the phone's mirror of the wall (2026-12) ----
+   TvMode renders the big screen on a canvas the size of the TV's own viewport
+   (lib/tvScreen) and shrinks it to fit: the same picture, not a re-layout for the
+   phone. The black around it is the letterbox of a 16:9 TV on a phone that is
+   not 16:9 — the honest way to show "this is what the room sees". */
+.tv-mirror {
+  position: fixed; inset: 0; z-index: 120;
+  display: flex; align-items: center; justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+.tv-mirror-stage { position: relative; overflow: hidden; flex: 0 0 auto; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.tv-mirror-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* The phone's own buttons live in a dock OUTSIDE the picture (TvMode's <Dock>):
+   at the phone's size, not the TV's shrunk one. Below the picture when the phone
+   stands up; over its foot, fading when idle, when it lies down. */
+.tv-mirror[data-dock='below'] { flex-direction: column; justify-content: flex-start; }
+.tv.tv-mirror-dock {
+  position: static; inset: auto; z-index: auto; transform: none;
+  width: 100%; height: auto; min-height: 0; flex: 0 0 auto;
+  background: transparent; overflow: visible;
+  /* finger-sized, whatever the TV canvas resolves its units to */
+  --tv-vw: 3.5px; --tv-vh: 7px; --tv-vmin: 7px;
+  padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+}
+.tv.tv-mirror-dock::before, .tv.tv-mirror-dock::after { content: none; display: none; }
+.tv-mirror[data-dock='over'] .tv-mirror-dock {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 60%, transparent);
+  padding-top: 24px;
+}
+.tv-mirror-dock .tv-controls, .tv-mirror-dock .tv-offwall { position: static; }
+.tv-mirror-dock[data-idle] .tv-controls:not(:focus-within) { opacity: 0; transform: translateY(10px); pointer-events: none; }
+.tv-mirror[data-dock='over'] .tv-mirror-dock[data-idle] { background: transparent; pointer-events: none; }
+/* Arranging on the phone: the picture is what is being worked on, so the dock
+   shrinks to the two buttons that end it (and the tray of panels taken off). */
+.tv-mirror-dock[data-arranging] .tv-controls > .tv-group:not(:last-child),
+.tv-mirror-dock[data-arranging] .tv-controls > .tv-group:last-child > :not(.tv-arrange-btn) { display: none; }
+/* The arranging handles are part of the picture; grown a little so a finger finds
+   them, but not so much that they hide what they are moving. */
+.tv[data-mirror] .tv-cell-grab,
+.tv[data-mirror] .tv-cell-size { zoom: var(--tv-mirror-boost, 1); }
+.tv-mirror-dock .tv-use-tv-wrap { align-items: center; margin-bottom: 8px; }
+.tv-mirror-dock[data-idle] .tv-use-tv-wrap { opacity: 0; }

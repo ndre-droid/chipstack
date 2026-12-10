@@ -1,3 +1,4 @@
+import type { TvScreenReport } from './tvScreen';
 import {
   disableNetwork,
   doc,
@@ -38,6 +39,9 @@ export interface LiveDoc {
    *  can say "the phone is gone" instead of showing a frozen table as if it were
    *  current. Android discards backgrounded tabs without warning anybody. */
   hostSeenAt?: FireTimestamp | null;
+  /** the big screen's own viewport + zoom (and an arrangement made on it), so the
+   *  phone's preview can lay out the very same picture — see lib/tvScreen. */
+  tvScreen?: TvScreenReport | null;
   /** anonymous uid of the big screen that created this session, and of the phone
    *  that claimed it. The security rules let these two write and nobody else — the
    *  four-digit code alone is far too easy to guess for that. */
@@ -341,9 +345,13 @@ export function subscribeVotes(code: string, onUpdate: (votes: MomentVotes) => v
  * TV: bump the heartbeat so the host phone can tell this TV is alive. Called on a
  * short interval while a device is showing the big screen. Merge write, tiny.
  */
-export async function tvHeartbeat(code: string): Promise<void> {
+export async function tvHeartbeat(code: string, screen?: TvScreenReport): Promise<void> {
   await ensureAuth();
-  await setDoc(sessionRef(code), { tvSeenAt: serverTimestamp(), ...stamps() }, { merge: true });
+  await setDoc(
+    sessionRef(code),
+    { tvSeenAt: serverTimestamp(), ...(screen ? { tvScreen: screen } : {}), ...stamps() },
+    { merge: true },
+  );
 }
 
 /**

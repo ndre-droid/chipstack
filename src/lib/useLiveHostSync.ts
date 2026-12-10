@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { firebaseConfigured } from './firebaseConfig';
 import { backgroundOf, backgroundSignature, liveSignature } from './liveData';
 import { pushDelay } from './pushPacing';
+import { setTvScreen } from './tvScreen';
 import {
   cancelLiveSync,
   flushLiveSync,
@@ -49,7 +50,7 @@ const HEARTBEAT_MS = 20_000;
  * it costs nothing for users who never pair a TV.
  */
 export function useLiveHostSync() {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
   const { liveSessionCode, liveSessionRole } = state.settings;
   const timer = useRef<number | null>(null);
   /** When the last game-data write actually went out, so a burst can be paced. */
@@ -123,6 +124,23 @@ export function useLiveHostSync() {
       .then(({ subscribeSession }) => {
         if (cancelled) return;
         unsub = subscribeSession(code, (doc) => {
+          /* The TV's own canvas — the preview lays the big screen out on exactly
+             this, so what the phone shows (and arranges) IS what is on the wall. */
+          if (doc.tvScreen) {
+            setTvScreen(doc.tvScreen);
+            /* …and an arrangement made on the TV itself (Magic Remote) comes back
+               to the phone when it is the newer one, so both sides hold the same
+               layout instead of each keeping its own. Stamped with the TV's own
+               `at`, so UPDATE_SETTINGS does not restamp it and the next push
+               simply confirms it to the TV. */
+            const arr = doc.tvScreen.arr;
+            if (arr && arr.at > (stateRef.current.settings.tvLayoutAt ?? 0)) {
+              const { at, ...rest } = arr;
+              const patch: Record<string, unknown> = { tvLayoutAt: at };
+              for (const [k, v] of Object.entries(rest)) if (v !== undefined) patch[k] = v;
+              dispatch({ type: 'UPDATE_SETTINGS', patch: patch as never });
+            }
+          }
           if (doc.data == null) {
             // advertising a code and holding nothing — fill it in at once
             pushNow();

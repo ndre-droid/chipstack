@@ -370,7 +370,13 @@ function baseReducer(state: AppState, action: Action): AppState {
         : action.patch;
       // a hand edit to the arrangement is stamped, so the newest one wins across devices
       const arranged = ARRANGEMENT_KEYS.some((k) => k in action.patch) && !('tvLayoutAt' in action.patch);
-      const patch = arranged ? { ...base, tvLayoutAt: Date.now() } : base;
+      /* Never behind the stamp already held: a TV whose clock runs ahead hands its
+         arrangement over with a stamp from "the future", and a newer edit made here
+         must still count as newer — otherwise it is ignored over there and this
+         device is talked back into the old layout. */
+      const patch = arranged
+        ? { ...base, tvLayoutAt: Math.max(Date.now(), (state.settings.tvLayoutAt ?? 0) + 1) }
+        : base;
       return { ...state, settings: { ...state.settings, ...patch } };
     }
     case 'UPDATE_SESSION':

@@ -182,6 +182,27 @@ sound would hijack the user's Sonos).
 
 ---
 
+- **The phone's big screen is a MIRROR of the TV (2026-12-10, branch `redesign/felt-gold`)**:
+  the preview used to lay TvMode out on the PHONE's viewport (own vmin, own aspect, own
+  zoom, controls in flow) — same data, different picture, so an arrangement landed elsewhere
+  on the wall. Now every non-TV device renders the big screen on a canvas the size of the
+  TV's own viewport at the TV's own zoom and scales it down (`.tv-mirror` > stage > canvas in
+  TvMode; the canvas transform makes it `.tv`'s fixed-position containing block). Pieces:
+  `lib/tvScreen.ts` (the TV's `{w,h,scale}`, default 1920x1080x1, persisted on the phone);
+  the TV writes it as `tvScreen` with every heartbeat and 400ms after any change
+  (`tvHeartbeat(code, report)`), plus `arr` = its own arrangement when `tvLayoutOwn`, which
+  the phone adopts if newer (`useLiveHostSync`). `tvLayoutAt` stamps are now monotonic
+  (`max(now, held+1)`) so a TV clock running ahead cannot pin its layout. **tv.css: every
+  vmin/vw/vh is `calc(N * var(--tv-vmin|vw|vh))`** (`:root` defaults to the real units; the
+  mirror sets px), and the aspect media queries became `.tv[data-tv-shape='tall'|'wide']`
+  set from the canvas — **write new TV CSS that way, plain vmin breaks the mirror.** The
+  phone's buttons (control row, off-wall tray, "use as TV") are portalled by `<Dock>` into
+  `.tv.tv-mirror-dock` outside the picture: below it standing up, floating + idle-fading
+  lying down, reduced to Reset/Done while arranging. `useFitRows` measured the header in
+  screen px against a layout-px panel — fixed (offsetHeight). Verified: a panel dragged in
+  the 915x412 mirror and the same state on a 1920x1080 TV render pixel-for-pixel alike.
+  `firestore.rules` whitelist gained `tvScreen` (still NOT deployed — see the rules note).
+  **The TV runs Pages = `main`; this only reaches the wall once the branch is on `main`.**
 - **TV second pass (2026-12-08, branch `redesign/felt-gold`)**: side panels (chip values / poker
   hands) fill their column and size rows to it (`lib/useFitRows.ts`, ResizeObserver → `--row-fit`);
   control row fades after 6 s idle (`data-idle`), OLED pixel orbit on `.tv-grid` (±3 px / 4 min),

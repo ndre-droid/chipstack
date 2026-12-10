@@ -355,3 +355,21 @@ test('a gallery video plays behind the big screen', async ({ page }) => {
   });
   expect(overTheMiddle.isVideo, `the video is painting over the big screen: ${overTheMiddle.got}`).toBe(false);
 });
+
+test('the big screen on a phone is the TV picture, shrunk — not a re-layout', async ({ page }) => {
+  await page.setViewportSize({ width: 915, height: 412 });
+  await page.goto('/');
+  await seatFour(page);
+  await page.getByRole('button', { name: /Big screen/ }).first().click();
+  const stage = page.locator('.tv-mirror-stage');
+  await expect(stage).toBeVisible();
+  // a 1920x1080 TV canvas, until a TV reports its own
+  const box = await stage.boundingBox();
+  expect(box, 'no mirror stage').not.toBeNull();
+  expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.02);
+  const canvas = await page.locator('.tv-mirror-canvas').evaluate((el) => (el as HTMLElement).offsetWidth);
+  expect(canvas).toBe(1920);
+  // the phone's buttons are in the dock, outside the picture
+  await expect(page.locator('.tv-mirror-dock .tv-controls')).toHaveCount(1);
+  await expect(page.locator('.tv-mirror-stage .tv-controls')).toHaveCount(0);
+});

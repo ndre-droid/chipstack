@@ -108,9 +108,10 @@ service cloud.firestore {
 
     function fieldsOk() {
       return incoming().keys().hasOnly(
-        ['data', 'clock', 'tvSeenAt', 'hostSeenAt', 'tvUid', 'hostUid', 'updatedAt', 'expiresAt'])
+        ['data', 'clock', 'tvSeenAt', 'hostSeenAt', 'tvScreen', 'tvUid', 'hostUid', 'updatedAt', 'expiresAt'])
         && dataOk()
         && (!('clock' in incoming()) || incoming().clock is map)
+        && (!('tvScreen' in incoming()) || incoming().tvScreen is map)
         && (!('tvUid' in incoming()) || incoming().tvUid is string)
         && (!('hostUid' in incoming()) || incoming().hostUid is string);
     }
