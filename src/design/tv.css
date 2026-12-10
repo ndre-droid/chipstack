@@ -1380,52 +1380,59 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 /* rows 2 and 7 start a column: no hairline above them */
 .tv-hands[data-cols='2'] > .tvh-row:nth-child(7) { border-top: 0; }
 
-/* ---- music bubble (NowPlayingIsland): a little Dynamic Island, top centre ---- */
+/* ---- top-right status row: music pill + Live pill ----
+   One row in the flow (same reasoning as the Live pill above: floating over the
+   picture covered the legend's heading). The music pill wears the Live pill's
+   exact dress — panel, hairline, 999px radius, the TV skin's head font and dim
+   text — so both read as one piece of the screen, whatever the skin. */
+.tv-topbar {
+  /* stretch: both pills share one height, whatever glyph the Live pill leads with */
+  display: flex; align-items: stretch; justify-content: flex-end;
+  gap: clamp(6px, calc(0.9 * var(--tv-vmin)), 14px);
+  align-self: stretch; min-width: 0;
+  margin-bottom: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px);
+}
+.tv-topbar > .tv-connect-pill { margin-bottom: 0; align-self: auto; flex-shrink: 0; }
+
 .tv-np {
-  --np-h: clamp(46px, calc(7 * var(--tv-vmin)), 120px);
-  position: absolute; z-index: 25;
-  top: clamp(6px, calc(1.1 * var(--tv-vmin)), 18px); left: 0; right: 0;
-  margin: 0 auto; width: max-content; max-width: min(46%, 900px);
-  background: #000; color: #fff;
-  border-radius: calc(var(--np-h) / 2);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-  animation: tv-np-grow 700ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  position: relative; z-index: 3; min-width: 0;
+  display: flex; align-items: center;
+  max-width: min(46%, calc(70 * var(--tv-vmin)));
+  font-family: var(--tv-head); font-size: clamp(11px, calc(1.4 * var(--tv-vmin)), 20px); font-weight: 600;
+  color: var(--tv-dim); background: var(--tv-panel); border: 1px solid var(--tv-line);
+  border-radius: 999px; overflow: hidden;
+  animation: tv-np-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .tv-np-in {
-  display: grid; grid-template-columns: var(--np-h) minmax(0, 1fr) auto; align-items: center;
-  gap: calc(var(--np-h) * 0.24);
-  height: var(--np-h);
-  padding: calc(var(--np-h) * 0.12) calc(var(--np-h) * 0.38) calc(var(--np-h) * 0.12) calc(var(--np-h) * 0.12);
-  box-sizing: border-box;
-  animation: tv-np-swap 520ms ease-out both;
+  display: flex; align-items: center; gap: 0.55em; min-width: 0; flex: 1 1 auto;
+  /* the Live pill's padding, minus a little on the left for the cover */
+  padding: clamp(6px, calc(1 * var(--tv-vmin)), 12px) clamp(12px, calc(1.6 * var(--tv-vmin)), 20px)
+           clamp(6px, calc(1 * var(--tv-vmin)), 12px) clamp(6px, calc(1 * var(--tv-vmin)), 12px);
+  line-height: 1.2;
+  animation: tv-np-swap 420ms ease-out both;
 }
+/* cover fits the pill's line height so the music pill is exactly as tall as Live */
 .tv-np-art {
-  width: calc(var(--np-h) * 0.76); height: calc(var(--np-h) * 0.76);
-  border-radius: calc(var(--np-h) * 0.2); object-fit: cover; display: block;
+  width: 1.5em; height: 1.5em; margin: -0.15em 0; flex-shrink: 0;
+  border-radius: 999px; object-fit: cover; display: block;
+  box-shadow: 0 0 0 1px var(--tv-line);
 }
-.tv-np-art-none { display: grid; place-items: center; background: #1c1c1e; font-size: calc(var(--np-h) * 0.38); color: var(--np-app); }
-.tv-np-text { min-width: 0; line-height: 1.12; }
-.tv-np-title {
-  font-family: var(--tv-body); font-weight: 700; font-size: calc(var(--np-h) * 0.3);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.tv-np-sub {
-  display: flex; gap: 0.7em; align-items: baseline; min-width: 0;
-  font-size: calc(var(--np-h) * 0.22); color: rgba(255, 255, 255, 0.62);
-}
-.tv-np-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.tv-np-app { white-space: nowrap; color: var(--np-app); font-weight: 600; flex-shrink: 0; }
-.tv-np-app::before { content: '●'; margin-right: 0.35em; font-size: 0.7em; vertical-align: 0.12em; }
-/* equaliser — height, not transform: a transform animation would get its own layer */
-.tv-np-eq { display: flex; align-items: flex-end; gap: calc(var(--np-h) * 0.05); height: calc(var(--np-h) * 0.34); }
-.tv-np-eq i { width: calc(var(--np-h) * 0.06); background: var(--np-app); border-radius: 2px; animation: tv-np-eq 900ms ease-in-out infinite alternate; }
+.tv-np-art-none { display: grid; place-items: center; background: var(--tv-panel); font-size: 0.9em; color: var(--acc); }
+.tv-np-title { color: var(--tv-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.tv-np-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 2 auto; font-weight: 500; }
+.tv-np-artist::before { content: '·'; margin-right: 0.55em; color: var(--tv-faint); }
+/* which app: the same small ● the Live pill leads with, in the app's colour */
+.tv-np-app { flex-shrink: 0; width: 0.45em; height: 0.45em; border-radius: 50%; background: var(--np-app); }
+/* equaliser in the skin's accent — height, not transform (no own layer) */
+.tv-np-eq { display: flex; align-items: flex-end; gap: 0.12em; height: 0.85em; flex-shrink: 0; }
+.tv-np-eq i { width: 0.14em; background: var(--acc); border-radius: 1px; animation: tv-np-eq 900ms ease-in-out infinite alternate; }
 .tv-np-eq i:nth-child(2) { animation-delay: -300ms; animation-duration: 700ms; }
 .tv-np-eq i:nth-child(3) { animation-delay: -600ms; animation-duration: 1100ms; }
-.tv-np-bar { position: absolute; left: calc(var(--np-h) * 0.5); right: calc(var(--np-h) * 0.5); bottom: 3px; height: 2px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; }
-.tv-np-bar i { display: block; height: 100%; background: rgba(255, 255, 255, 0.75); border-radius: 2px; transition: width 1s linear; }
-@keyframes tv-np-grow { from { opacity: 0; max-width: var(--np-h); } to { opacity: 1; max-width: min(46%, 900px); } }
-@keyframes tv-np-swap { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+/* progress: a hairline along the pill's foot, the colour of its border */
+.tv-np-bar { position: absolute; left: 1.2em; right: 1.2em; bottom: 0; height: 1px; background: transparent; }
+.tv-np-bar i { display: block; height: 100%; background: color-mix(in srgb, var(--acc) 70%, transparent); transition: width 1s linear; }
+@keyframes tv-np-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+@keyframes tv-np-swap { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
 @keyframes tv-np-eq { from { height: 22%; } to { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .tv-np, .tv-np-in, .tv-np-eq i { animation: none; } }
 

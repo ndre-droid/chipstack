@@ -2141,23 +2141,35 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       )}
       {hasBg && <div className="tv-bg-scrim" />}
 
-      {/* Corner status pill */}
-      {firebaseConfigured && isTv && (
-        <div className={`tv-connect-pill ${liveLost || hostStale ? 'lost' : paired ? 'live' : ''}`}>
-          {liveLost
-            ? `⚠ ${t('tv.connectionLost')}`
-            : hostStale
-              ? `⚠ ${t('tv.phoneOffline')}`
-              : paired
-                ? `● ${t('tv.liveConnected')}`
-                : `${t('connect.code')} ${liveSessionCode}`}
-        </div>
-      )}
-      {firebaseConfigured && isHostView && (
-        <div className={`tv-connect-pill ${liveLost ? 'lost' : 'live'}`}>
-          {liveLost ? `⚠ ${t('tv.connectionLost')}` : `● ${t('tv.liveConnected')}`}
-        </div>
-      )}
+      {/* Corner status row: the music pill sits beside the Live pill, in the same
+          dress (panel, hairline, rounded), so it reads as part of the screen rather
+          than something laid over it. In the flow, like the Live pill — see tv.css. */}
+      {(() => {
+        const np = spotifyNp ?? state.nowPlaying;
+        const hasPill = firebaseConfigured && (isTv || isHostView);
+        if (!hasPill && !np?.playing) return null;
+        return (
+          <div className="tv-topbar">
+            <NowPlayingIsland np={np} />
+            {firebaseConfigured && isTv && (
+              <div className={`tv-connect-pill ${liveLost || hostStale ? 'lost' : paired ? 'live' : ''}`}>
+                {liveLost
+                  ? `⚠ ${t('tv.connectionLost')}`
+                  : hostStale
+                    ? `⚠ ${t('tv.phoneOffline')}`
+                    : paired
+                      ? `● ${t('tv.liveConnected')}`
+                      : `${t('connect.code')} ${liveSessionCode}`}
+              </div>
+            )}
+            {firebaseConfigured && isHostView && (
+              <div className={`tv-connect-pill ${liveLost ? 'lost' : 'live'}`}>
+                {liveLost ? `⚠ ${t('tv.connectionLost')}` : `● ${t('tv.liveConnected')}`}
+              </div>
+            )}
+          </div>
+        );
+      })()}
       {connectToast && <div className="tv-toast">📱 {t('tv.phoneConnected')}</div>}
       {/* A counting round is running on the phone — show the table how far it got. */}
       {counting && (
@@ -2232,8 +2244,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           <div className="tv-flash-sub">{level && `${level.smallBlind} / ${level.bigBlind}`}</div>
         </div>
       )}
-
-      <NowPlayingIsland np={spotifyNp ?? state.nowPlaying} />
 
       <div
         className="tv-grid"

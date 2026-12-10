@@ -2,8 +2,9 @@ import { memo, useEffect, useState } from 'react';
 import type { NowPlaying } from '../types';
 
 /**
- * The music bubble at the top of the big screen — a little Dynamic Island: cover,
- * song, artist, which app, and a hairline of progress. It comes in when a song
+ * The music pill at the top right of the big screen, beside the Live pill and
+ * dressed like it (panel, hairline, rounded; the TV skin's own colours): a small
+ * cover, song · artist, which app, and a hairline of progress. It comes in when a song
  * starts, morphs to the next one, and slips away when the music stops or the phone
  * stops reporting (a song that should have ended a minute ago is not "now playing").
  */
@@ -39,16 +40,17 @@ function NowPlayingIsland({ np }: { np: NowPlaying | null | undefined }) {
   const app = appOf(np);
 
   return (
-    <div className="tv-np" role="status" aria-live="polite" style={{ ['--np-app' as string]: app.color }}>
+    <div
+      className="tv-np"
+      role="status"
+      aria-live="polite"
+      style={{ ['--np-app' as string]: app.color }}
+    >
       <div className="tv-np-in" key={`${np.title}|${np.artist ?? ''}`}>
         {np.art ? <img className="tv-np-art" src={np.art} alt="" /> : <span className="tv-np-art tv-np-art-none" aria-hidden>♫</span>}
-        <div className="tv-np-text">
-          <div className="tv-np-title">{np.title}</div>
-          <div className="tv-np-sub">
-            {np.artist && <span className="tv-np-artist">{np.artist}</span>}
-            {app.name && <span className="tv-np-app">{app.name}</span>}
-          </div>
-        </div>
+        <span className="tv-np-title">{np.title}</span>
+        {np.artist && <span className="tv-np-artist">{np.artist}</span>}
+        {app.name && <span className="tv-np-app" title={app.name} aria-label={app.name} />}
         <span className="tv-np-eq" aria-hidden><i /><i /><i /></span>
       </div>
       {pct !== null && (
