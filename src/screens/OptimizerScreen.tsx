@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Section from '../components/Section';
 import RollingNumber from '../components/RollingNumber';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
@@ -682,10 +683,13 @@ export default function OptimizerScreen() {
           )}
 
           <div className="opt-o7">
-            <div className="section-label">
-              {t('opt.locksTitle')}
-              <span className="hint">{lockCount ? t('opt.nLocked', { n: lockCount }) : t('opt.locksHint')}</span>
-            </div>
+            <Section
+              id="opt.locks"
+              title={t('opt.locksTitle')}
+              hint={t('opt.locksHint')}
+              summary={lockCount ? t('opt.nLocked', { n: lockCount }) : t('opt.locksHint')}
+              defaultOpen={false}
+            >
             <div className="card">
               {denoms.map((d) => {
                 const lock = s.locks[d.id];
@@ -735,6 +739,7 @@ export default function OptimizerScreen() {
               </div>
               <div className="opt-note">{t('opt.fromChips')}</div>
             </div>
+            </Section>
           </div>
         </div>
       </div>

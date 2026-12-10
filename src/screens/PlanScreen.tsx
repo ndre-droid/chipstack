@@ -10,6 +10,7 @@ import type { Denomination, BlindLevel } from '../types';
 import Chip from '../components/Chip';
 import ChipStackViz from '../components/ChipStackViz';
 import { IconPlus, IconTrash, IconCheck, IconAlert, IconSpark, IconChevron, IconLock, IconShare } from '../components/Icons';
+import Section from '../components/Section';
 import ShareSheet from '../components/ShareSheet';
 import { useT, useFmt } from '../lib/i18n';
 import { Toggle } from '../components/Toggle';
@@ -523,10 +524,13 @@ export default function PlanScreen() {
           )}
 
           {/* ================ SESSION SETUP — the inputs ================ */}
-          <div className="section-label" style={{ marginTop: 26 }}>
-            {t('plan.sessionSetup')}
-            <span className="hint">{t('plan.updatesLive')}</span>
-          </div>
+          <Section
+            id="plan.session"
+            title={t('plan.sessionSetup')}
+            hint={t('plan.updatesLive')}
+            summary={t('plan.sessionSummary', { n: playerCount, buyIn: fmtMoney(buyIn, cur) })}
+            style={{ marginTop: 26 }}
+          >
 
           {/* Players */}
           <div className="card">
@@ -623,11 +627,15 @@ export default function PlanScreen() {
             </p>
           </div>
 
+          </Section>
+
           {/* Blinds */}
-          <div className="section-label">
-            {t('plan.blindLevels')}
-            <span className="hint">{t('plan.tapToStart')}</span>
-          </div>
+          <Section
+            id="plan.blinds"
+            title={t('plan.blindLevels')}
+            hint={t('plan.tapToStart')}
+            summary={t('plan.blindsSummary', { n: blindLevels.length, start: blindLevels[startIdx] ? `${blindLevels[startIdx].smallBlind}/${blindLevels[startIdx].bigBlind}` : '—' })}
+          >
           <div className="card">
             {blindLevels.map((b, i) => (
               <div
@@ -706,10 +714,16 @@ export default function PlanScreen() {
             </div>
           </div>
 
-          {/* Distribution options */}
-          <div className="section-label">
-            <IconSpark size={14} /> {t('plan.distOptions')}
-          </div>
+          </Section>
+
+          {/* Distribution options — the fine print; most nights never opened */}
+          <Section
+            id="plan.dist"
+            icon={<IconSpark size={14} />}
+            title={t('plan.distOptions')}
+            summary={t('plan.active', { n: enabledDenoms.length - excluded.size })}
+            defaultOpen={false}
+          >
           <div className="card">
             <button className="mins-toggle" onClick={() => setShowChips((v) => !v)}>
               <span>
@@ -827,6 +841,7 @@ export default function PlanScreen() {
             )}
 
           </div>
+          </Section>
       </>
 
 

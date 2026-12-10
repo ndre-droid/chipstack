@@ -1,3 +1,4 @@
+import Section from './Section';
 import { memo, useMemo } from 'react';
 import { useStore } from '../store';
 import { handoutAmountOf, handoutBlindOf, handoutStack } from '../lib/startingStack';
@@ -50,11 +51,15 @@ function StartingStack({ levelIdx }: Props) {
   if (stack.denomsUsed.length === 0 && isStart) return null;
 
   return (
-    <>
-      <div className="section-label">
-        {isStart ? t('table.startingStack') : t('table.handoutTitle')}
-        <span className="hint">{isStart ? t('table.startingStackHint') : t('table.handoutHint')}</span>
-      </div>
+    /* Folds: set before the night, glanced at for a rebuy, otherwise a screen of
+       chips above the people playing. Open until anybody has sat down. */
+    <Section
+      id="table.stack"
+      title={isStart ? t('table.startingStack') : t('table.handoutTitle')}
+      hint={isStart ? t('table.startingStackHint') : t('table.handoutHint')}
+      summary={`${num(stack.totalValue)} ${t('plan.chips').toLowerCase()} · ${money(amount, currency)} · ${stack.chipCount} ${t('plan.chips').toLowerCase()}`}
+      defaultOpen={state.ledger.length === 0}
+    >
       <div className="card">
         <ChipStackViz denoms={stack.denomsUsed} counts={stack.counts} />
         <div className="start-stack-meta">
@@ -86,7 +91,7 @@ function StartingStack({ levelIdx }: Props) {
           {tvShowStartStack ? t('table.hideFromTv') : t('table.castToTv')}
         </button>
       </div>
-    </>
+    </Section>
   );
 }
 

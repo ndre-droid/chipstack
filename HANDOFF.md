@@ -213,6 +213,22 @@ sound would hijack the user's Sonos).
   color-mix / @container / cq / :has) — the TV only runs **Pages = `main`**, so none of the
   redesign is on the TV until merged.
 
+### 2026-12-10 — UX pass + 4K (branch `ux/tv-4k-overhaul`, not on main yet)
+- **TV:** control row = game only (level, ⏯, ±1′, Pause-Runde, Buy-in, Wer trinkt?, ⚙ Mehr);
+  display/screen controls behind "Mehr". Remote keys: OK/Play = clock, FF/RW + CH± = level,
+  LG colour keys 403–406 = break / +1 min / chips↔hands / who drinks. Under the clock: wall
+  clock, running since (first timeline event), structure ends ≈.
+- **Fixed:** pointer click left the row focused → never faded (blur on idle when last input was a
+  pointer); equal stacks crowned seat 1 (TV, roster, counting round).
+- **4K:** a CSS viewport ≥ 1.2× 1920×1080 is laid out on a 1920-class canvas and `zoom`ed
+  (`hiK` in TvMode). The LG browser normally reports 1920×1080 @ dpr 2 or 1280×720 — then
+  nothing changes; the stamp in "Mehr" now says what is actually painted and adds "4K ✓".
+  Background PHOTOS stay ≤ 1600 px wide: they travel through one Firestore doc (1 MiB cap).
+- **Phone:** `components/Section.tsx` (fold, remembered per device, summary when closed) used on
+  Plan (session/blinds/distribution), Table (starting stack, clock, TV settings), Optimizer
+  (locks). Chips tab = one line per chip, tap to edit. Wide screens: roster one line per player.
+  `components/Explain.tsx` clamps long Settings paragraphs to 2 lines. German money = "10 €".
+
 ## Environment / gotchas (READ FIRST)
 
 - **Windows.** Bash tool = Git Bash; PowerShell tool also available. Paths like `/c/Users/...`.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Explain from '../components/Explain';
 import { createPortal } from 'react-dom';
 import Support from '../components/Support';
 import SettingsIndex from '../components/SettingsIndex';
@@ -297,7 +298,7 @@ export default function SettingsScreen() {
 
                   <div className="section-label">{t('settings.backup')}</div>
                   <div className="card">
-                    <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 12px', lineHeight: 1.6 }}>{t('settings.backupDesc')}</p>
+                    <Explain style={{ margin: '0 0 12px' }}>{t('settings.backupDesc')}</Explain>
                     <div className="row" style={{ gap: 8 }}>
                       <button
                         className="btn btn-ghost btn-sm"
@@ -429,9 +430,7 @@ function ScreenCard() {
 
   return (
     <div className="card">
-      <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 12px', lineHeight: 1.6 }}>
-        {t('settings.screenDesc')}
-      </p>
+      <Explain style={{ margin: '0 0 12px' }}>{t('settings.screenDesc')}</Explain>
       <div style={{ display: 'grid', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
         {lines.map(([k, v]) => (
           <div key={k} className="flex-between" style={{ fontSize: 'var(--text-label)' }}>
@@ -559,16 +558,12 @@ function BeforeTheNight() {
             {t('settings.wizardRun')}
           </button>
         </div>
-        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '10px 2px 0', lineHeight: 1.6 }}>
-          {t('settings.wizardDesc')}
-        </p>
+        <Explain style={{ margin: '10px 2px 0' }}>{t('settings.wizardDesc')}</Explain>
       </div>
 
       <div className="section-label">{t('settings.ruler')}</div>
       <div className="card">
-        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 12px', lineHeight: 1.6 }}>
-          {t('settings.rulerDesc')}
-        </p>
+        <Explain style={{ margin: '0 0 12px' }}>{t('settings.rulerDesc')}</Explain>
 
         {here.map((slot) => {
           /* Only the way the phone is being held right now can be measured: the
@@ -631,9 +626,7 @@ function BeforeTheNight() {
           </>
         )}
 
-        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '12px 2px 0', lineHeight: 1.6 }}>
-          {t('settings.rulerCaseHint')}
-        </p>
+        <Explain style={{ margin: '12px 2px 0' }}>{t('settings.rulerCaseHint')}</Explain>
       </div>
 
       {/* Both of these are full-screen and `position: fixed`, and this screen

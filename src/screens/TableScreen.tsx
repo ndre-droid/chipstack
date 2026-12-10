@@ -7,6 +7,7 @@ import BigScreen from './BigScreen';
 import RemoteControl from './RemoteControl';
 import ConnectToTv from './ConnectToTv';
 import StartingStack from '../components/StartingStack';
+import Section from '../components/Section';
 /**
  * The big screen's own settings — text size, which panels are shown, the
  * background. Off the boot path, because it carries the whole catalogue of TV
@@ -341,11 +342,12 @@ export default function TableScreen() {
             </button>
 
             {showClock && (
-              <>
-                <div className="section-label">
-                  {t('table.blindClock')}
-                  <span className="hint">{t('table.perLevel', { n: mins })}</span>
-                </div>
+              <Section
+                id="table.clock"
+                title={t('table.blindClock')}
+                hint={t('table.perLevel', { n: mins })}
+                summary={t('table.clockSummary', { n: levelIdx + 1, m: mins })}
+              >
 
                 <div className="card clock-card">
                   {clockFace}
@@ -426,7 +428,7 @@ export default function TableScreen() {
                     <button className="adj10" onClick={() => setMins(mins + 10)}>+10</button>
                   </div>
                 </div>
-              </>
+              </Section>
             )}
 
             {manualBlinds && <BlindStepper levels={blindLevels} levelIdx={levelIdx} onStep={(d) => goLevel(levelIdx + d)} />}
@@ -434,20 +436,26 @@ export default function TableScreen() {
             {/* Hosting a Live Session: this panel drives the TV's clock, blinds and moments. */}
             <RemoteControl clock={host.clock} send={host.send} />
 
+            {/* Everything about the big screen in ONE place: open it, and what it
+                shows. It used to be three separate entries down this tab. Still a
+                top-level fold, not inside setup — it is reached for DURING a night. */}
             <button className="btn btn-primary btn-block" style={{ marginTop: isHost ? 14 : 0 }} onClick={() => setTv(true)}>
               <IconExpand size={18} /> {t('table.bigScreen')}
             </button>
             <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '8px 8px 0' }}>
               {isHost ? t('table.hostHint') : t('table.castHint')}
             </p>
-
-            {/* The big screen's own settings sit at the top level, not inside the setup
-                fold: they are the one thing here you reach for DURING a night (the text is
-                too small, the panels want moving), and two taps to get at them is one too
-                many. */}
-            <Suspense fallback={null}>
-              <TvBroadcast />
-            </Suspense>
+            <Section
+              id="table.tv"
+              icon={<span aria-hidden>📺</span>}
+              title={t('table.tvSection')}
+              summary={isHost ? t('table.tvConnected') : t('table.tvSummary')}
+              defaultOpen={false}
+            >
+              <Suspense fallback={null}>
+                <TvBroadcast embedded />
+              </Suspense>
+            </Section>
 
             {/* Everything you set once and stop touching, folded away so the running game
                 is what fills the screen. Open by default until anybody has sat down. */}
@@ -517,12 +525,12 @@ function SetupSection({ open, onToggle, children }: { open: boolean; onToggle: (
   const t = useT();
   return (
     <>
-      <button className="mins-toggle setup-toggle" onClick={onToggle} aria-expanded={open}>
-        <span>
-          {t('table.setup')}
-          <span className="hint" style={{ marginLeft: 8 }}>{t('table.setupHint')}</span>
-        </span>
-        <span className={`chevron ${open ? 'rot90' : ''}`}>
+      {/* Same header as every other fold (components/Section) — this one's open
+          state follows the game, so it keeps its own. */}
+      <button className="section-label collapsible-head fold-head" onClick={onToggle} aria-expanded={open}>
+        <span className="fold-title">⚙️ {t('table.setup')}</span>
+        <span className="hint">{t('table.setupHint')}</span>
+        <span className={`chevron ${open ? 'rot90' : ''}`} aria-hidden>
           <IconChevron size={16} />
         </span>
       </button>

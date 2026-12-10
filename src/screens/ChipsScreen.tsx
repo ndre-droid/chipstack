@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import Chip from '../components/Chip';
-import { IconPlus, IconTrash } from '../components/Icons';
+import { IconChevron, IconPlus, IconTrash } from '../components/Icons';
 import { useT, useFmt } from '../lib/i18n';
 import { Toggle } from '../components/Toggle';
 import { useConfirm } from '../components/Confirm';
@@ -15,6 +15,16 @@ export default function ChipsScreen() {
   const confirm = useConfirm();
   const [renaming, setRenaming] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
+  /* One line per chip; the edit fields open under the one tapped. Nine chips used
+     to be three screens of value/owned/colour boxes nobody touches after night one. */
+  const [openDenoms, setOpenDenoms] = useState<Set<string>>(() => new Set());
+  const toggleDenom = (id: string) =>
+    setOpenDenoms((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const activeSet = chipSets.find((c) => c.id === activeChipSetId) ?? chipSets[0];
   // One translatable sentence with a {settings} placeholder, split so the bold word
   // lands wherever that language puts it rather than where the markup does.
@@ -173,21 +183,27 @@ export default function ChipsScreen() {
       <div className="denom-list">
         {sorted.map((d) => {
         const chipMoney = d.value * settings.unitValue;
+        const isOpen = openDenoms.has(d.id) || !d.value;
         return (
-          <div className={`denom-row ${d.enabled ? '' : 'disabled'}`} key={d.id}>
-            {/* head: the chip, what it is worth, on/off */}
-            <div className="denom-chip">
-              <Chip value={d.value} color={d.color} accent={d.accent} size={48} shape={d.shape} />
-            </div>
-            <div className="denom-head">
-              <span className="denom-value">{d.value || '–'}</span>
-              <span className="denom-meta">
-                {t('chips.eachTotal', {
-                  each: fmtMoney(chipMoney, settings.currency),
-                  total: fmtMoney(d.count * chipMoney, settings.currency),
-                })}
+          <div className={`denom-row ${d.enabled ? '' : 'disabled'} ${isOpen ? 'is-open' : 'is-compact'}`} key={d.id}>
+            {/* head: the chip, what it is worth, on/off — tap to edit */}
+            <button className="denom-open" aria-expanded={isOpen} onClick={() => toggleDenom(d.id)} aria-label={`${d.value} · ${t('chips.edit')}`}>
+              <span className="denom-chip">
+                <Chip value={d.value} color={d.color} accent={d.accent} size={isOpen ? 48 : 36} shape={d.shape} />
               </span>
-            </div>
+              <span className="denom-head">
+                <span className="denom-value">{d.value || '–'}</span>
+                <span className="denom-meta">
+                  {isOpen
+                    ? t('chips.eachTotal', {
+                        each: fmtMoney(chipMoney, settings.currency),
+                        total: fmtMoney(d.count * chipMoney, settings.currency),
+                      })
+                    : t('chips.compactMeta', { n: d.count, each: fmtMoney(chipMoney, settings.currency) })}
+                </span>
+              </span>
+              <span className={`chevron ${isOpen ? 'rot90' : ''}`} aria-hidden><IconChevron size={14} /></span>
+            </button>
             <div className="denom-toggle">
               <Toggle
                 on={d.enabled}
@@ -197,7 +213,7 @@ export default function ChipsScreen() {
             </div>
 
             {/* edit line: value · owned · colour · shape · delete */}
-            <div className="denom-fields">
+            {isOpen && <div className="denom-fields">
               <label className="field-inline denom-f-value">
                 <span>{t('chips.value')}</span>
                 <input
@@ -241,7 +257,7 @@ export default function ChipsScreen() {
               <button className="icon-btn danger" onClick={() => dispatch({ type: 'REMOVE_DENOM', id: d.id })} aria-label={t('common.delete')}>
                 <IconTrash size={18} />
               </button>
-            </div>
+            </div>}
           </div>
         );
         })}

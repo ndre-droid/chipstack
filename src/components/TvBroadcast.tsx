@@ -89,7 +89,8 @@ const BG_STEPS: [number, number][] = [
 /** ~150 kB of base64. A Firestore document caps at 1 MiB including everything else. */
 const BG_MAX_CHARS = 200_000;
 
-function TvBroadcast() {
+/** `embedded`: the Table tab's "Fernseher" section already folds — no second fold inside it. */
+function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
   const { state, dispatch, storageFull } = useStore();
   const t = useT();
   const { settings } = state;
@@ -347,6 +348,7 @@ function TvBroadcast() {
           the way it was left, on this phone): on a night where the TV is set up
           once, it is a long stretch of the Table tab to scroll past. Inside, the two
           things changed mid-game stay up top; the look-and-feel drawer below. */}
+      {!embedded && (
       <button className="section-label collapsible-head" aria-expanded={shown} onClick={() => setShown(!shown)}>
         {t('table.tvBroadcast')}
         <span className="hint">{t('table.tvBroadcastHint')}</span>
@@ -354,7 +356,8 @@ function TvBroadcast() {
           <IconChevron size={16} />
         </span>
       </button>
-      <div className={`tv-bc-body ${shown ? 'is-open' : ''}`} inert={!shown}>
+      )}
+      <div className={`tv-bc-body ${shown || embedded ? 'is-open' : ''}`} inert={!(shown || embedded)}>
       <div className="tv-bc-inner">
 
       {/* Chip values or the hand ranking on the TV — a switch flipped mid-game when

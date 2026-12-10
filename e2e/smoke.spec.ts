@@ -311,7 +311,8 @@ test('a gallery video plays behind the big screen', async ({ page }) => {
   });
   expect(clip.base64.length, 'MediaRecorder produced nothing to test with').toBeGreaterThan(100);
 
-  // the section is open by default; the look-and-feel drawer sits behind its own button
+  // the TV settings fold is closed by default; the look-and-feel drawer sits behind its own button
+  await page.getByRole('button', { name: /What the TV shows/ }).click();
   await page.getByRole('button', { name: /Style, background/ }).click();
   const pick = page.locator('main.is-active input[type="file"][accept="video/*"]');
   await pick.setInputFiles({
@@ -372,4 +373,26 @@ test('the big screen on a phone is the TV picture, shrunk — not a re-layout', 
   // the phone's buttons are in the dock, outside the picture
   await expect(page.locator('.tv-mirror-dock .tv-controls')).toHaveCount(1);
   await expect(page.locator('.tv-mirror-stage .tv-controls')).toHaveCount(0);
+});
+
+test('a pointer click on the TV control row does not pin it on screen', async ({ page }) => {
+  // Magic Remote: a click leaves the button focused, and focus kept the row up forever.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?screen=tv');
+  const row = page.locator('.tv-controls');
+  await page.mouse.move(400, 300);
+  const more = page.locator('.tv-more-btn');
+  await expect(more).toBeVisible();
+  await more.click();
+  await more.click();
+  await page.waitForTimeout(7000);
+  await expect(row).toHaveCSS('opacity', '0');
+});
+
+test('equal stacks crown nobody on the big screen', async ({ page }) => {
+  await page.goto('/');
+  await seatFour(page);
+  await page.getByRole('button', { name: /Big screen/ }).first().click();
+  await expect(page.locator('.tv-players-name').first()).toBeVisible();
+  await expect(page.locator('.tv-players-name.leader')).toHaveCount(0);
 });

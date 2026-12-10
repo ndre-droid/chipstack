@@ -2005,3 +2005,30 @@ input[type='color'] { cursor: pointer; }
 .handout-picks-k + .handout-picks { margin-top: 0; }
 .handout-picks[data-buyin] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .handout-picks[data-buyin] .handout-pick { padding-left: 2px; padding-right: 2px; }
+
+/* ---- Chips: one line per chip, tap to edit (2026-12-10) ---- */
+.denom-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'open toggle' 'fields fields'; }
+.denom-open {
+  grid-area: open; display: flex; align-items: center; gap: var(--sp-3); min-width: 0; min-height: var(--touch-min);
+  background: none; border: none; color: inherit; text-align: left; padding: 0; cursor: pointer;
+}
+.denom-open .chevron { margin-left: auto; }
+.denom-open:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: var(--rad-8); }
+.denom-row.is-compact { padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
+.denom-row.is-compact .denom-value { font-size: var(--text-body); }
+
+/* ---- Roster on a wide screen (the unfolded Fold): one line per player ----
+   Name, buy-in, rebuy, net and stack side by side instead of two stacked lines;
+   the "…" goes to the end of the line. Everything that opens under a row
+   (emoji picker, menu, stack entry, age) keeps the full width below it. */
+@media (min-width: 720px) {
+  .pr-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+  .pr-top { display: contents; }
+  .pr-top > .pr-emoji { order: 1; }
+  .pr-top > .pr-name-btn, .pr-top > input { order: 2; flex: 0 1 220px; min-width: 120px; }
+  .pr-top > .pr-ko { order: 3; }
+  .pr-row > .pr-stats { order: 4; flex: 1 1 auto; margin-top: 0; justify-content: flex-start; }
+  .pr-top > .pr-more { order: 5; }
+  .pr-row > :not(.pr-top):not(.pr-stats) { order: 6; flex-basis: 100%; }
+}
+.denom-row.is-compact .denom-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

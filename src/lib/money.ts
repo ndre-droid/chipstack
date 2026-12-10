@@ -17,6 +17,9 @@ export function fmtMoney(amount: number, currency: string, lang: string = 'en'):
     minimumFractionDigits: decimals,
     maximumFractionDigits: 2,
   });
+  /* German writes the amount first and the sign after it, with a space (DIN 5008):
+     "0,10 €", not "€0,10". A non-breaking space, so "10 €" never splits across lines. */
+  if (lang === 'de' && currency) return `${n}\u00a0${currency}`;
   return `${currency}${n}`;
 }
 
