@@ -17,7 +17,7 @@ sound would hijack the user's Sonos).
 - **LIVE WEB APP (primary):** **https://ndre-droid.github.io/chipstack/** — auto-deploys on every
   push to `main`, updates automatically, runs offline after first load. This is the main way the
   user runs it (and the only way the TV runs it — see TV/Live below).
-- **REDESIGN BRANCH `redesign/felt-gold` (2026-12-07, NOT merged):** ground-up UI redesign —
+- **REDESIGN BRANCH `redesign/felt-gold` (2026-12-07) — MERGED to `main` 2026-12-10 @ `8bd064c` (Pages run `48608679884` green; APK run `48607410810` from the same commit → APK / `main` / Pages IN SYNC):** ground-up UI redesign —
   design tokens in `src/design/` (tokens → base/shell/controls/plan/features/motion, three
   phone styles: Filz & Gold default + light/dark, Casino, Sci-Fi; TV looks rebased on the same
   primitives), floating bottom bar, table clock with far-side mirror, level-up island,
@@ -202,7 +202,7 @@ sound would hijack the user's Sonos).
   screen px against a layout-px panel — fixed (offsetHeight). Verified: a panel dragged in
   the 915x412 mirror and the same state on a 1920x1080 TV render pixel-for-pixel alike.
   `firestore.rules` whitelist gained `tvScreen` (still NOT deployed — see the rules note).
-  **The TV runs Pages = `main`; this only reaches the wall once the branch is on `main`.**
+  On `main`/Pages since 2026-12-10 (`8bd064c`).
 - **TV second pass (2026-12-08, branch `redesign/felt-gold`)**: side panels (chip values / poker
   hands) fill their column and size rows to it (`lib/useFitRows.ts`, ResizeObserver → `--row-fit`);
   control row fades after 6 s idle (`data-idle`), OLED pixel orbit on `.tv-grid` (±3 px / 4 min),
