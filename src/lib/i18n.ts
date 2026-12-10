@@ -1193,6 +1193,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'table.handoutAsBuyIn': 'Make {amount} the buy-in',
     'table.handoutOnlyHint': 'Only changes the chips handed out here — not the buy-in.',
 
+    'newNight.ownAmount': 'Any amount',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2376,6 +2378,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'buyInSync.apply': 'Auf {to} setzen',
     'table.handoutAsBuyIn': '{amount} als Buy-in übernehmen',
     'table.handoutOnlyHint': 'Ändert nur die hier ausgegebenen Chips — nicht den Buy-in.',
+
+    'newNight.ownAmount': 'Eigener Betrag',
 
   },
 };

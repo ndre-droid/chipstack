@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useT, useFmt } from '../lib/i18n';
 import MoneyInput from './MoneyInput';
 import { useBackHandler } from '../lib/backHandler';
@@ -37,6 +37,16 @@ function ConfirmDialog({ req, onClose }: { req: ConfirmRequest; onClose: () => v
   const { money } = useFmt();
   const [amount, setAmount] = useState(req.amount?.initial ?? 0);
   const amountOk = !req.amount || amount > 0;
+  const amountBox = useRef<HTMLDivElement | null>(null);
+  const onQuick = !!req.amount?.quick?.some((v) => Math.abs(amount - v) < 0.005);
+  /* 'Frei': the field above always took any amount, but four ready-made buttons
+     read as the only choices — so there is a fifth that says so and puts the
+     cursor in the field. */
+  const typeOwn = () => {
+    const input = amountBox.current?.querySelector('input');
+    input?.focus();
+    input?.select();
+  };
   // back cancels, exactly like tapping outside — never confirms
   useBackHandler(true, onClose);
   return (
@@ -52,11 +62,11 @@ function ConfirmDialog({ req, onClose }: { req: ConfirmRequest; onClose: () => v
       <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
         <p className="confirm-text">{req.text}</p>
         {req.amount && (
-          <div className="confirm-amount">
+          <div className="confirm-amount" ref={amountBox}>
             <label className="confirm-amount-k">{req.amount.label}</label>
             <div className="input-affix">
               <span className="affix">{req.amount.currency}</span>
-              <MoneyInput value={amount} ariaLabel={req.amount.label} onCommit={(v) => setAmount(Math.max(0, v))} />
+              <MoneyInput value={amount} ariaLabel={req.amount.label} placeholder={t('newNight.ownAmount')} onCommit={(v) => setAmount(Math.max(0, v))} />
             </div>
             {req.amount.quick && (
               <div className="onb-quick">
@@ -65,6 +75,9 @@ function ConfirmDialog({ req, onClose }: { req: ConfirmRequest; onClose: () => v
                     {money(v, req.amount!.currency)}
                   </button>
                 ))}
+                <button type="button" className={`quick-chip ${!onQuick && amount > 0 ? 'is-set' : ''}`} onClick={typeOwn}>
+                  ✎ {t('table.handoutCustom')}
+                </button>
               </div>
             )}
           </div>
