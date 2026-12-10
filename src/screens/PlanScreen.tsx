@@ -14,6 +14,7 @@ import ShareSheet from '../components/ShareSheet';
 import { useT, useFmt } from '../lib/i18n';
 import { Toggle } from '../components/Toggle';
 import MoneyInput from '../components/MoneyInput';
+import BuyInSync from '../components/BuyInSync';
 import StackTuner from '../components/StackTuner';
 import Support from '../components/Support';
 import { removablePlayerId } from '../lib/rosterTrim';
@@ -621,6 +622,7 @@ export default function PlanScreen() {
                 stacks: startingStacks,
               })}
             </p>
+            <BuyInSync />
           </div>
 
           {/* Blinds */}

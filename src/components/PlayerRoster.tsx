@@ -700,7 +700,13 @@ function PlayerRoster({
                       text: t('roster.newNightConfirm'),
                       confirmLabel: t('roster.newNight'),
                       danger: true,
-                      onYes: () => dispatch({ type: 'LEDGER_CLEAR' }),
+                      amount: {
+                        label: t('newNight.buyIn'),
+                        initial: session.buyIn || 10,
+                        currency: currency,
+                        quick: [5, 10, 20, 50],
+                      },
+                      onYes: (buyIn) => dispatch({ type: 'LEDGER_CLEAR', buyIn }),
                     });
                     setTableMenu(false);
                   }}

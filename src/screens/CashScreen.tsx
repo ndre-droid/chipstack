@@ -206,7 +206,13 @@ export default function CashScreen() {
                     text: t('cash.newGameConfirm'),
                     confirmLabel: t('cash.newGame'),
                     danger: true,
-                    onYes: () => dispatch({ type: 'LEDGER_CLEAR' }),
+                    amount: {
+                      label: t('newNight.buyIn'),
+                      initial: state.session.buyIn || 10,
+                      currency: cur,
+                      quick: [5, 10, 20, 50],
+                    },
+                    onYes: (buyIn) => dispatch({ type: 'LEDGER_CLEAR', buyIn }),
                   });
                 }}
               >

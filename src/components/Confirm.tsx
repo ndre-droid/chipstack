@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useT } from '../lib/i18n';
+import { useT, useFmt } from '../lib/i18n';
+import MoneyInput from './MoneyInput';
 import { useBackHandler } from '../lib/backHandler';
 
 /**
@@ -18,7 +19,9 @@ export interface ConfirmRequest {
   confirmLabel?: string;
   /** paint the confirming button as destructive */
   danger?: boolean;
-  onYes: () => void;
+  /** ask for an amount on the way through (the new night's buy-in) — handed to onYes */
+  amount?: { label: string; initial: number; currency: string; quick?: number[] };
+  onYes: (amount?: number) => void;
 }
 
 export function useConfirm(): { ask: (req: ConfirmRequest) => void; node: React.ReactNode } {
@@ -31,6 +34,9 @@ export function useConfirm(): { ask: (req: ConfirmRequest) => void; node: React.
 
 function ConfirmDialog({ req, onClose }: { req: ConfirmRequest; onClose: () => void }) {
   const t = useT();
+  const { money } = useFmt();
+  const [amount, setAmount] = useState(req.amount?.initial ?? 0);
+  const amountOk = !req.amount || amount > 0;
   // back cancels, exactly like tapping outside — never confirms
   useBackHandler(true, onClose);
   return (
@@ -45,15 +51,34 @@ function ConfirmDialog({ req, onClose }: { req: ConfirmRequest; onClose: () => v
     >
       <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
         <p className="confirm-text">{req.text}</p>
+        {req.amount && (
+          <div className="confirm-amount">
+            <label className="confirm-amount-k">{req.amount.label}</label>
+            <div className="input-affix">
+              <span className="affix">{req.amount.currency}</span>
+              <MoneyInput value={amount} ariaLabel={req.amount.label} onCommit={(v) => setAmount(Math.max(0, v))} />
+            </div>
+            {req.amount.quick && (
+              <div className="onb-quick">
+                {req.amount.quick.map((v) => (
+                  <button key={v} type="button" className={`quick-chip ${Math.abs(amount - v) < 0.005 ? 'is-set' : ''}`} onClick={() => setAmount(v)}>
+                    {money(v, req.amount!.currency)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <div className="confirm-actions">
           <button className="btn btn-ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
           <button
             className={`btn ${req.danger ? 'btn-danger' : 'btn-primary'}`}
-            autoFocus
+            autoFocus={!req.amount}
+            disabled={!amountOk}
             onClick={() => {
-              req.onYes();
+              req.onYes(req.amount ? amount : undefined);
               onClose();
             }}
           >

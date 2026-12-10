@@ -3,11 +3,15 @@ import { IconEdit, IconReset } from './Icons';
 import { useStore } from '../store';
 import { handoutAmountOf, handoutLevelOf } from '../lib/startingStack';
 import MoneyInput from './MoneyInput';
+import BuyInSync from './BuyInSync';
 import { useT, useFmt } from '../lib/i18n';
 
 interface Props {
   /** The blind level being played right now, when there is one (the Table tab). */
   levelIdx?: number;
+  /** offer to bring seated players onto a changed buy-in (the Table tab; the Plan
+   *  tab shows that offer under its own buy-in field instead) */
+  syncBuyIn?: boolean;
 }
 
 /**
@@ -24,7 +28,7 @@ interface Props {
  * table needs are precisely what the whole engine exists to avoid handing out (see
  * `handoutLevelOf`).
  */
-export default function StackTuner({ levelIdx }: Props) {
+export default function StackTuner({ levelIdx, syncBuyIn }: Props) {
   const { state, dispatch } = useStore();
   const t = useT();
   const { money } = useFmt();
@@ -95,18 +99,36 @@ export default function StackTuner({ levelIdx }: Props) {
         </button>
       </div>
       {custom && (
-        <MoneyInput
-          className="input handout-amount"
-          value={amount}
-          ariaLabel={t('table.handoutAmount')}
-          onCommit={(v) =>
-            dispatch({
-              type: 'UPDATE_SESSION',
-              patch: { handoutAmount: v > 0 && Math.abs(v - buyIn) >= 0.005 ? v : null },
-            })
-          }
-        />
+        <>
+          <MoneyInput
+            className="input handout-amount"
+            value={amount}
+            ariaLabel={t('table.handoutAmount')}
+            onCommit={(v) =>
+              dispatch({
+                type: 'UPDATE_SESSION',
+                patch: { handoutAmount: v > 0 && Math.abs(v - buyIn) >= 0.005 ? v : null },
+              })
+            }
+          />
+          {/* "Frei" is the amount to hand over (a €5 top-up), NOT the buy-in — which
+              is exactly what was mistaken for it: 10 typed here, everyone still on 20.
+              Say so, and offer the one tap that does make it the buy-in. */}
+          <div className="faint handout-only-hint">{t('table.handoutOnlyHint')}</div>
+          {Math.abs(amount - buyIn) >= 0.005 && amount > 0 && (
+            <button
+              className="btn btn-ghost btn-block btn-sm mt8"
+              onClick={() => {
+                setCustom(false);
+                dispatch({ type: 'UPDATE_SESSION', patch: { buyIn: amount, handoutAmount: null } });
+              }}
+            >
+              {t('table.handoutAsBuyIn', { amount: money(amount, currency) })}
+            </button>
+          )}
+        </>
       )}
+      {syncBuyIn && <BuyInSync />}
 
       {/* Which blinds these chips are for. Only shown when there is a ladder to
           walk: with one fixed level the question has no other answer. */}

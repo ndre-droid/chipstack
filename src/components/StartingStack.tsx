@@ -65,7 +65,7 @@ function StartingStack({ levelIdx }: Props) {
           <span className="faint">{stack.chipCount} {t('plan.chips').toLowerCase()}</span>
         </div>
 
-        <StackTuner levelIdx={levelIdx} />
+        <StackTuner levelIdx={levelIdx} syncBuyIn />
 
         {/* Which blinds these chips are for. Only worth saying once it is no longer
             the obvious answer — at the starting level it is just noise. */}

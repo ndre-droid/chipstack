@@ -45,7 +45,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
   const { currency, unitValue } = state.settings;
 
   const [step, setStep] = useState(0);
-  const [buyIn, setBuyIn] = useState(state.session.buyIn || 20);
+  const [buyIn, setBuyIn] = useState(state.session.buyIn || 10);
   const [players, setPlayers] = useState(state.session.playerCount || 6);
   const [hours, setHours] = useState(3);
   /* Which box. Starts on the set the app's default inventory already IS, so the

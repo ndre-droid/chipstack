@@ -1093,6 +1093,9 @@ input[type='color'] { cursor: pointer; }
   justify-content: center; padding: 24px; background: var(--color-scrim); backdrop-filter: blur(2px); }
 .confirm-box { width: min(100%, 380px); padding: 18px; border-radius: var(--radius-card);
   background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-overlay); }
+.confirm-amount { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.confirm-amount-k { font-weight: 600; font-size: var(--text-label); }
+.confirm-amount .onb-quick { margin-top: 2px; }
 .confirm-text { margin: 0 0 16px; font-size: var(--text-label); line-height: 1.5; }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .btn-danger { background: var(--color-danger); color: var(--color-bg); border-color: var(--color-danger); }
@@ -1983,3 +1986,13 @@ input[type='color'] { cursor: pointer; }
   border-radius: var(--radius-md, 12px); border: 1px solid var(--color-border);
   background: transparent; color: var(--color-text); font: inherit; font-weight: 600; font-size: var(--text-label);
 }
+
+/* buy-in changed after people sat down — offer to bring them onto it (BuyInSync) */
+.buyin-sync {
+  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
+  margin-top: var(--sp-3); padding: var(--sp-3);
+  border-radius: var(--radius-card); border: 1px solid color-mix(in srgb, var(--acc, currentColor) 40%, transparent);
+  background: color-mix(in srgb, var(--acc, currentColor) 8%, transparent);
+}
+.buyin-sync-text { flex: 1 1 14em; font-size: var(--text-caption); line-height: 1.4; }
+.handout-only-hint { font-size: var(--text-caption); margin: 6px 2px 0; }

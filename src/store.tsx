@@ -115,9 +115,9 @@ const ACCENTS = ['amber', 'gold', 'emerald', 'cyan', 'cobalt', 'violet', 'crimso
 
 const defaultSession: SessionConfig = {
   playerCount: 4,
-  buyIn: 20,
+  buyIn: 10,
   earlyRebuys: 2,
-  lateRebuyAmount: 30,
+  lateRebuyAmount: 15,
   blindLevels: defaultBlinds(10, 20),
   smallBias: 0.9, // default to maximising chip use; slider still adjusts
   maxDenoms: 0, // 0 = use all available denominations
@@ -249,7 +249,8 @@ type Action =
   | { type: 'LEDGER_CLEAR_CHIPS' }
   | { type: 'LEDGER_REMOVE'; id: string }
   | { type: 'LEDGER_SETTLE_ALL' }
-  | { type: 'LEDGER_CLEAR' }
+  | { type: 'LEDGER_CLEAR'; buyIn?: number }
+  | { type: 'LEDGER_SET_BUYIN'; ids: string[]; buyIn: number }
   | { type: 'LEAGUE_SAVE_GAME' }
   | { type: 'LEAGUE_DELETE_GAME'; id: string }
   | { type: 'LEAGUE_CLEAR' }
@@ -287,7 +288,7 @@ function reducer(state: AppState, action: Action): AppState {
 }
 
 /** Actions whose ledger change is not something that "happened" at the table. */
-const UNLOGGED = new Set(['LIVE_APPLY_REMOTE', 'RESTORE_STATE', 'LEDGER_CLEAR', 'LEDGER_RESET_PLAYER', 'LEDGER_RESET_ALL', 'LEDGER_CLEAR_CHIPS']);
+const UNLOGGED = new Set(['LIVE_APPLY_REMOTE', 'RESTORE_STATE', 'LEDGER_CLEAR', 'LEDGER_RESET_PLAYER', 'LEDGER_RESET_ALL', 'LEDGER_CLEAR_CHIPS', 'LEDGER_SET_BUYIN']);
 
 /**
  * Record what just happened, by DIFFING the ledger rather than by asking each call
@@ -849,9 +850,16 @@ function baseReducer(state: AppState, action: Action): AppState {
     }
     case 'LEDGER_CLEAR':
       // a fresh game night: clear players AND the night's logged moments. Who was
-      // here is remembered so the next night can be seated in one tap.
+      // here is remembered so the next night can be seated in one tap. The new
+      // night's buy-in is asked for on the way in (`buyIn`), so last week's €20
+      // doesn't quietly become everyone's stake tonight; any hand-out amount tuned
+      // for last night's buy-in goes with it.
       return {
         ...state,
+        session:
+          action.buyIn !== undefined && action.buyIn > 0
+            ? { ...state.session, buyIn: action.buyIn, handoutAmount: null, handoutLevelIdx: null }
+            : state.session,
         lastLineup: state.ledger.length
           ? state.ledger.map((p) => ({ personId: p.personId, name: p.name, emoji: p.emoji }))
           : state.lastLineup,
@@ -859,6 +867,27 @@ function baseReducer(state: AppState, action: Action): AppState {
         moments: [],
         counting: null,
       };
+    case 'LEDGER_SET_BUYIN': {
+      /* The buy-in was changed after people sat down: bring the chosen ones onto it.
+         Their stack moves with it only while it is still the untouched opening stack
+         (never counted since), so a counted stack is never overwritten. */
+      const unit = state.settings.unitValue || 0.01;
+      const units = (m: number) => Math.round(m / unit);
+      const to = Math.max(0, action.buyIn);
+      return {
+        ...state,
+        ledger: state.ledger.map((p) => {
+          if (!action.ids.includes(p.id)) return p;
+          const fresh = p.chips === units(p.buyIn || 0);
+          const next = units(to) > 0 ? units(to) : undefined;
+          return {
+            ...p,
+            buyIn: to,
+            ...(fresh ? { chips: next, stakeChips: next } : {}),
+          };
+        }),
+      };
+    }
     case 'LEAGUE_SAVE_GAME': {
       const players = state.ledger
         .filter((p) => (p.buyIn || 0) > 0 || (p.cashOut || 0) > 0)
