@@ -457,8 +457,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      reported viewport in the mirror. Everything that used to read the window —
      the compact switch, the roster's size cap, the --tv-vmin unit, wide vs tall —
      reads this instead, so both ends compute the same picture. */
-  const canvasW = mirror ? tvScreen.w : win.w;
-  const canvasH = mirror ? tvScreen.h : win.h;
+  /* A browser that really hands out a 4K CSS viewport (a PC on a 4K TV at 100 %,
+     some TV browsers) used to get the 1080p layout at half size: every clamp() in
+     tv.css tops out at a pixel size tuned for 1920 wide. Above ~2300 CSS px the
+     picture is laid out on a 1920-class canvas and zoomed up — text, chips and
+     lines are vector and render at the full 4K pixel count, and the phone's
+     mirror (which is told this canvas) shows exactly the same picture. */
+  const uhdK = mirror ? 1 : Math.min(win.w / 1920, win.h / 1080);
+  const hiK = uhdK >= 1.2 ? uhdK : 1;
+  const canvasW = mirror ? tvScreen.w : win.w / hiK;
+  const canvasH = mirror ? tvScreen.h : win.h / hiK;
   const viewportH = canvasH;
   /* The mirror's dock (the phone's own buttons, outside the picture). Standing up
      there is room under a 16:9 picture, so the dock sits below it and the picture
@@ -953,6 +961,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      (`tvLayoutOwn`, see store.tsx): its own arrangement stands and the phone's is
      ignored, until "Reset arrangement" hands it back. */
   const [arranging, setArranging] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  /* The wall clock must move on a screen whose own clock is stopped (cash game). */
+  const [wallTick, setWallTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setWallTick((n) => n + 1), 20000);
+    return () => window.clearInterval(id);
+  }, []);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const grab = useRef<Grab | null>(null);
   const [draft, setDraft] = useState<{ id: TvPanelId; slot: TvSlot } | null>(null);
@@ -1481,6 +1496,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       return nr;
     });
   };
+  /* ±1 minute without resetting the level — the clock ran on while the table argued
+     about a side pot, or the host wants the last level a little longer. */
+  const adjustTime = (delta: number) => {
+    const secs = Math.max(0, Math.min(99 * 60, seconds + delta));
+    setPeriod(secs, running);
+    pushClockIfConnected(levelIdx, onBreak, running, secs);
+  };
   const resetLevel = () => {
     const secs = (onBreak ? breakMins : minutesPerLevel) * 60;
     setPeriod(secs, running);
@@ -1756,15 +1778,19 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   // by the weight + colour of their NAME — a crown beside it sat next to the player's
   // own emoji and read as one more emoji, and it shifted every leader's name across.
   const chipLeaderId = useMemo(() => {
+    // A tie is no leader: four equal starting stacks used to crown seat 1.
     let best: string | null = null;
     let bestChips = 0;
+    let tied = false;
     for (const p of roster) {
-      if (!p.out && p.chips > bestChips) {
+      if (p.out) continue;
+      if (p.chips > bestChips) {
         bestChips = p.chips;
         best = p.id;
-      }
+        tied = false;
+      } else if (p.chips === bestChips && bestChips > 0) tied = true;
     }
-    return best;
+    return tied ? null : best;
   }, [roster]);
 
   // The starting stack, mirrored from the host: the exact same helper the phone
@@ -1827,6 +1853,19 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
 
   // "next break in N levels" cue
   const levelsToBreak = breakEvery > 0 ? (breakEvery - ((levelIdx + 1) % breakEvery)) % breakEvery : -1;
+  /* Wall clock, how long the night has run, and when the structure runs out — the
+     three things a big-screen clock in a card room always shows and the table kept
+     asking the host. `seconds` ticks every second, so this re-renders with it. */
+  const nowMs = Date.now() + wallTick * 0;
+  const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(language === 'en' ? 'en-GB' : 'de-DE', { hour: '2-digit', minute: '2-digit' });
+  const firstAt = (state.timeline ?? []).reduce((m, ev) => (ev.at && ev.at < m ? ev.at : m), Infinity);
+  const elapsedMin = Number.isFinite(firstAt) ? Math.max(0, Math.round((nowMs - firstAt) / 60000)) : null;
+  const elapsedTxt = elapsedMin === null ? null : `${Math.floor(elapsedMin / 60)}:${String(elapsedMin % 60).padStart(2, '0')} h`;
+  const levelsAfter = Math.max(0, blindLevels.length - 1 - levelIdx);
+  const breaksAfter = breakEvery > 0 ? Math.floor((levelIdx + 1 + levelsAfter) / breakEvery) - Math.floor((levelIdx + 1) / breakEvery) : 0;
+  const etaMs = !isCash && showTimer
+    ? nowMs + (seconds + levelsAfter * minutesPerLevel * 60 + breaksAfter * breakMins * 60 + (onBreak ? minutesPerLevel * 60 : 0)) * 1000
+    : null;
 
   // --- Knockout bounty earnings (tournament) ---
   const bountyAmt = bountyAmount ?? 5;
@@ -1988,19 +2027,73 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   useEffect(() => {
     if (holdControls) { setIdle(false); return; }
     let timer = 0;
-    const wake = () => {
+    /* A Magic Remote CLICK leaves the button focused, and focus keeps the row up
+       (:focus-within, for D-pad users) — so after one click the row never went away.
+       Remember how the last input arrived; when it was a pointer, going idle lets go
+       of the focus too. A D-pad user's focus is left exactly where it was. */
+    let lastWasPointer = false;
+    const wake = (e: Event) => {
+      lastWasPointer = e.type !== 'keydown';
       setIdle(false);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setIdle(true), TV_CONTROLS_IDLE_MS);
+      timer = window.setTimeout(() => {
+        if (lastWasPointer) {
+          const a = document.activeElement as HTMLElement | null;
+          if (a && a !== document.body && a.closest?.('.tv-controls')) a.blur();
+          setMoreOpen(false);
+        }
+        setIdle(true);
+      }, TV_CONTROLS_IDLE_MS);
     };
     const evs = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     evs.forEach((e) => window.addEventListener(e, wake, { passive: true, capture: true }));
-    wake();
+    wake(new Event('pointermove'));
     return () => {
       window.clearTimeout(timer);
       evs.forEach((e) => window.removeEventListener(e, wake, { capture: true }));
     };
   }, [holdControls]);
+
+  /* The remote's own buttons. A TV browser gets a handful of keys a page can use:
+     OK, the arrows, the media keys and — on LG — four colour keys (403–406). They
+     act on the clock only when nothing in the control row has focus, so a D-pad
+     walking the row still presses the button it is on. The arrows on an empty
+     screen bring the row back and put focus on play, which is where a remote
+     user starts. */
+  const keyActs = useRef({ togglePlay, takeBreak, cancelBreak, goLevel, adjustTime, spinRound, levelIdx, onBreak, showTimer, handsMode, setHandsMode });
+  keyActs.current = { togglePlay, takeBreak, cancelBreak, goLevel, adjustTime, spinRound, levelIdx, onBreak, showTimer, handsMode, setHandsMode };
+  useEffect(() => {
+    if (overlayOpen || arranging) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('button, input, select, textarea, [contenteditable]')) return;
+      const a = keyActs.current;
+      const code = e.keyCode;
+      const k = e.key;
+      let done = true;
+      if (k === 'Enter' || k === ' ' || k === 'MediaPlayPause' || k === 'MediaPlay' || k === 'MediaPause' || code === 415 || code === 19 || code === 179 || code === 10252) {
+        if (a.showTimer) a.togglePlay(); else done = false;
+      } else if (k === 'MediaFastForward' || k === 'MediaTrackNext' || k === 'PageUp' || code === 417 || code === 228 || code === 427) {
+        a.goLevel(a.levelIdx + 1);
+      } else if (k === 'MediaRewind' || k === 'MediaTrackPrevious' || k === 'PageDown' || code === 412 || code === 227 || code === 428) {
+        a.goLevel(a.levelIdx - 1);
+      } else if (code === 403 || k === 'ColorF0Red') {
+        if (a.onBreak) a.cancelBreak(); else a.takeBreak();
+      } else if (code === 404 || k === 'ColorF1Green') {
+        a.adjustTime(60);
+      } else if (code === 405 || k === 'ColorF2Yellow') {
+        a.setHandsMode(a.handsMode === 'on' ? 'off' : 'on');
+      } else if (code === 406 || k === 'ColorF3Blue') {
+        a.spinRound();
+      } else if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+        const first = document.querySelector<HTMLElement>('.tv-controls .tv-play, .tv-controls button:not([disabled])');
+        first?.focus();
+      } else done = false;
+      if (done) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [overlayOpen, arranging]);
 
   // "Can I still buy in?" — the same answer the phone shows, on the wall.
   const lateReg = lateRegState(isCash ? 0 : state.settings.lateRegLevels ?? 0, levelIdx, seconds, minutesPerLevel);
@@ -2091,6 +2184,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-tv-shape={tvShape({ w: canvasW, h: canvasH })}
       style={{
         ['--tv-scale']: tvScale,
+        ...(hiK > 1
+          ? {
+              zoom: hiK,
+              ['--tv-vw']: `${canvasW / 100}px`,
+              ['--tv-vh']: `${canvasH / 100}px`,
+              ['--tv-vmin']: `${Math.min(canvasW, canvasH) / 100}px`,
+            }
+          : {}),
         ...(mirror
           ? {
               ['--tv-vw']: `${canvasW / 100}px`,
@@ -2369,6 +2470,11 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 <i key={`${levelIdx}:${onBreak}:${periodSeq}`} style={{ transform: `scaleX(${pct / 100})` }} />
               </div>
               <div className="tv-next">{onBreak ? '' : next ? t('tv.next', { blinds: `${next.smallBlind} / ${next.bigBlind}` }) : t('tv.finalLevel')}</div>
+              <div className="tv-timeline">
+                <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
+                {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
+                {etaMs && levelsAfter > 0 && <span>{t('tv.endsAround', { t: hhmm(etaMs) })}</span>}
+              </div>
               {topMoment && (
                 <div className="tv-topmoment">
                   <span className="tv-topmoment-k">🏅 {t('vote.winner')}</span>
@@ -2403,6 +2509,12 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 </div>
               )}
             </>
+          )}
+          {!showTimer && (
+            <div className="tv-timeline">
+              <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
+              {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
+            </div>
           )}
           {!showTimer && (
             <div className="tv-next">
@@ -2468,7 +2580,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
 
 
       {/* controls (for the phone holding the session) */}
-      <div className="tv-controls">
+      <div className={`tv-controls${moreOpen || arranging ? ' is-more' : ''}`}>
         {/* Three groups, in the order somebody walks up for them: the game, what
             the wall shows, the screen itself. Toggles say their state with
             aria-pressed (lit), not with a ✓ in front of the words. */}
@@ -2495,10 +2607,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               <button onClick={resetLevel} aria-label={t('tv.resetLevel')}><IconReset size={20} /></button>
               <button className="tv-play" onClick={togglePlay} aria-label={running ? t('table.pause') : t('table.play')}>{running ? <IconPause size={30} /> : <IconPlay size={30} />}</button>
               <button onClick={() => goLevel(levelIdx + 1)} aria-label={t('table.nextLevelBtn')}><IconChevron size={22} /></button>
+              <span className="tv-timeadj" role="group" aria-label={t('tv.adjustTime')}>
+                <button onClick={() => adjustTime(-60)} aria-label={t('tv.minusMinute')}>−1′</button>
+                <button onClick={() => adjustTime(60)} aria-label={t('tv.plusMinute')}>+1′</button>
+              </span>
               {onBreak ? (
                 <button className="tv-txt tv-exit" onClick={cancelBreak}>{t('tv.cancelBreak')}</button>
               ) : (
-                <button className="tv-txt" onClick={takeBreak}>{t('tv.break')}</button>
+                <button className="tv-txt" onClick={takeBreak}>☕ {t('tv.takeBreak')}</button>
               )}
             </>
           )}
@@ -2506,8 +2622,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             💶 {t('tv.handout')}
           </button>
           <button className="tv-txt" onClick={spinRound}>🎲 {t('tv.whoDrinks')}</button>
+          {/* Everything that is not the game lives one press away: the row a remote
+              walks with the D-pad stays one line, even on a 720p browser. */}
+          <button className="tv-txt tv-more-btn" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+            ⚙ {moreOpen ? t('tv.moreClose') : t('tv.more')}
+          </button>
         </div>
 
+        {(moreOpen || arranging) && (<div className="tv-more" role="group" aria-label={t('tv.more')}>
         <div className="tv-group" role="group" aria-label={t('tv.groupShow')}>
           {/* what the right-hand panel shows — same three choices as on the phone */}
           <span className="tv-seg" role="radiogroup" aria-label={t('tv.sideShows')}>
@@ -2623,10 +2745,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           {/* …and the pixels this browser actually paints: a 4K panel showing
               "1920×1080" is a browser rendering at 1080p and the TV upscaling it. */}
           <span className="tv-build" title={t('tv.build')}>
-            {__BUILD_ID__} · {Math.round(window.screen.width * (window.devicePixelRatio || 1))}×{Math.round(window.screen.height * (window.devicePixelRatio || 1))}
+            {__BUILD_ID__} · {t('tv.resPainted', { w: String(Math.round(win.w * (window.devicePixelRatio || 1))), h: String(Math.round(win.h * (window.devicePixelRatio || 1))) })}
+            {Math.round(win.h * (window.devicePixelRatio || 1)) >= 2000 ? ' · 4K ✓' : ''}
           </span>
           <button className="tv-txt tv-exit" onClick={onClose}>✕ {deviceIsTv ? t('tv.exitTv') : t('tv.exit')}</button>
         </div>
+        <div className="tv-keyhint">{t('tv.keyHint')}</div>
+        </div>)}
       </div>
       </Dock>
 

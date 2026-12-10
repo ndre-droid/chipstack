@@ -142,7 +142,10 @@ export default function StackShareRound({
     (best, p) => ((shares[p.id] || 0) > 0 && (best === null || (shares[p.id] || 0) > (shares[best] || 0)) ? p.id : best),
     null,
   );
-  const contested = players.filter((p) => (shares[p.id] || 0) > 0).length > 1;
+  const topShare = Math.max(0, ...players.map((p) => shares[p.id] || 0));
+  const contested =
+    players.filter((p) => (shares[p.id] || 0) > 0).length > 1 &&
+    players.filter((p) => (shares[p.id] || 0) === topShare).length === 1;
 
   if (players.length === 0 || total <= 0) {
     return (

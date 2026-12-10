@@ -132,7 +132,9 @@ function PlayerRoster({
     (best, p) => (best === null || (p.chips || 0) > (ledger.find((x) => x.id === best)?.chips || 0) ? p.id : best),
     null,
   );
-  const contested = inPlayCounted.length > 1;
+  // …and only when somebody is actually ahead: equal stacks crown nobody.
+  const topChips = Math.max(0, ...inPlayCounted.map((p) => p.chips || 0));
+  const contested = inPlayCounted.length > 1 && inPlayCounted.filter((p) => (p.chips || 0) === topChips).length === 1;
 
   /* Nine people in seat order is a scrolling exercise when you just want to see who
      is winning. Display-only — the underlying ledger order never changes, and this

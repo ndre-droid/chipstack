@@ -1497,3 +1497,36 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv[data-mirror] .tv-cell-size { zoom: var(--tv-mirror-boost, 1); }
 .tv-mirror-dock .tv-use-tv-wrap { align-items: center; margin-bottom: 8px; }
 .tv-mirror-dock[data-idle] .tv-use-tv-wrap { opacity: 0; }
+
+/* ---- control row, slimmed (2026-12-10): one line of game controls; the rest
+   behind "⚙ Mehr" as a second row. ---- */
+.tv-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: clamp(6px, calc(1 * var(--tv-vmin)), 14px) clamp(18px, calc(3.2 * var(--tv-vmin)), 48px); flex-basis: 100%; }
+.tv-keyhint { flex-basis: 100%; text-align: center; color: var(--tv-faint); font-family: var(--tv-body); font-size: clamp(11px, calc(1.15 * var(--tv-vmin)), 20px); }
+.tv-controls .tv-more-btn[aria-expanded='true'] { background: color-mix(in srgb, var(--acc) 22%, var(--tv-panel)); border-color: color-mix(in srgb, var(--acc) 60%, transparent); }
+/* ±1 minute: a small pill pair, not two more full buttons */
+.tv-timeadj { display: inline-flex; align-items: center; background: var(--tv-panel); border: 1px solid var(--tv-line); border-radius: 999px; padding: 3px; gap: 2px; }
+.tv-controls .tv-timeadj button { background: none; border: none; font-weight: 700; font-family: var(--tv-num, var(--tv-body)); font-size: clamp(12px, calc(1.4 * var(--tv-vmin)), 24px); padding: clamp(6px, calc(0.9 * var(--tv-vmin)), 12px) clamp(9px, calc(1.2 * var(--tv-vmin)), 16px); }
+.tv-controls .tv-timeadj button:hover { background: var(--tv-line); }
+
+/* wall clock · running since · ends around */
+.tv-timeline {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0 clamp(12px, calc(2 * var(--tv-vmin)), 36px);
+  margin-top: clamp(4px, calc(0.8 * var(--tv-vmin)), 12px);
+  font-family: var(--tv-body); color: var(--tv-faint);
+  font-size: calc(clamp(12px, calc(1.45 * var(--tv-vmin)), 28px) * var(--tv-fs-level, 1));
+  font-variant-numeric: tabular-nums;
+}
+.tv-timeline .tv-wall { color: var(--tv-dim); font-weight: 600; }
+
+/* stat tiles: an odd last tile spans the row instead of leaving a hole, and the
+   label stays on one line (Casino / Sci-Fi wrapped "ON THE TABLE") */
+.tv[data-tv-compact] .tv-stat:last-child:nth-child(odd),
+.tv-stats[data-2up] .tv-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.tv-stat-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* overscan: on the wall, everything that must be read keeps a 5 % margin at the
+   foot — the control row used to sit flush with the bottom edge */
+.tv[data-wall] .tv-controls { padding-bottom: max(clamp(10px, calc(2.2 * var(--tv-vmin)), 40px), calc(2.7 * var(--tv-vh))); }
+/* with "Mehr" open the row is three lines tall: give it a solid foot so the clock's
+   small print under it does not read through */
+.tv[data-wall] .tv-controls.is-more { background: linear-gradient(to top, var(--tv-bg-base) 78%, color-mix(in srgb, var(--tv-bg-base) 0%, transparent)); padding-top: clamp(28px, calc(6 * var(--tv-vmin)), 90px); }
