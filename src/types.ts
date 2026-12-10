@@ -35,6 +35,21 @@ export type ChipAnim = 'off' | 'plan' | 'all';
 /** The movable pieces of the big screen. */
 export type TvPanelId = 'stats' | 'roster' | 'bust' | 'clock' | 'legend' | 'payouts' | 'hands';
 /** The tiles of the stats panel, each switchable on its own. */
+/** A song as the TV's music bubble shows it. `startedAt` is wall-clock ms of the
+ *  song's 0:00 (now − position), so the TV can run the progress itself instead of
+ *  the phone pushing a position every few seconds. */
+export interface NowPlaying {
+  title: string;
+  artist?: string;
+  /** Android package of the player, e.g. com.spotify.music */
+  app?: string;
+  appLabel?: string;
+  /** small square JPEG data URL */
+  art?: string;
+  playing: boolean;
+  duration?: number;
+  startedAt?: number;
+}
 export interface TvStatTiles {
   pot: boolean;
   players: boolean;
@@ -99,6 +114,8 @@ export interface Settings {
    *  stays) — everywhere on the TV, not only the roster. */
   tvShowNames: boolean;
   tvShowStats: boolean;     // the pot / players-left / average-stack tiles
+  /** phone: send what is playing to the TV (needs Android notification access) */
+  tvNowPlaying: boolean;
   tvStatTiles: TvStatTiles; // …and which of those tiles
   tvShowLegend: boolean;    // the right-hand panel (chip values / poker hands)
   breakMinutes: number;     // length of a break, in minutes (default 5)
@@ -447,6 +464,9 @@ export interface AppState {
   ledger: LedgerPlayer[];
   /** live counting-round progress, mirrored to the TV; null when nobody is counting */
   counting: CountingProgress | null;
+  /** what the phone is playing (Spotify, SoundCloud, YouTube…), mirrored to the TV's
+   *  music bubble; never saved — it only means "right now" */
+  nowPlaying?: NowPlaying | null;
   league: LeagueGame[];
   moments: Moment[];
   /** unsettled results carried over from earlier nights — see CarryBalance */

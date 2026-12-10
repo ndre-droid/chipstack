@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import type { Denomination } from '../types';
 import Chip from '../components/Chip';
 import TvHands from '../components/TvHands';
+import NowPlayingIsland from '../components/NowPlayingIsland';
 import ChipStackViz from '../components/ChipStackViz';
 import { IconPlay, IconPause, IconChevron, IconReset } from '../components/Icons';
 import { useT, useFmt } from '../lib/i18n';
@@ -695,6 +696,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvTextScale: data.tvTextScale ?? undefined,
                 moments: data.moments,
                 counting: data.counting ?? null,
+                nowPlaying: data.nowPlaying ?? null,
               });
             });
           } else if (isTv) {
@@ -2113,6 +2115,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           <div className="tv-flash-sub">{level && `${level.smallBlind} / ${level.bigBlind}`}</div>
         </div>
       )}
+
+      <NowPlayingIsland np={state.nowPlaying} />
 
       <div
         className="tv-grid"

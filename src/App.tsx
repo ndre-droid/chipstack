@@ -21,6 +21,8 @@ import { useWindowLayout } from './lib/windowLayout';
 import { installDragDismiss } from './lib/dragDismiss';
 import GuestView from './screens/GuestView';
 import { SupportSlot } from './components/Support';
+import { useNowPlaying } from './lib/nowPlaying';
+import type { NowPlaying } from './types';
 
 type Tab = 'plan' | 'chips' | 'table' | 'cash' | 'optimizer';
 type View = Tab | 'settings';
@@ -126,6 +128,9 @@ function AppShell() {
   useVisualViewportHeight();
   useWindowLayout();
   useEffect(() => installDragDismiss(), []);
+  // the music bubble on the TV: the phone looks at what is playing (Android only)
+  const setNowPlaying = useCallback((np: NowPlaying | null) => dispatch({ type: 'NOW_PLAYING_SET', np }), [dispatch]);
+  useNowPlaying(!!state.settings.tvNowPlaying, state.nowPlaying, setNowPlaying);
 
   /* A scanned code no longer means "take over the table". One person is running the
      game and everybody else is a player, so the code asks which one this phone is —

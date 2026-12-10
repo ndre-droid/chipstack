@@ -70,6 +70,7 @@ export interface LiveData {
   moments: Moment[];
   /** a counting round in progress on the phone — the TV shows how far around the table it is */
   counting: CountingProgress | null;
+  nowPlaying?: import('../types').NowPlaying | null;
 }
 
 export function dataOf(state: AppState): LiveData {
@@ -116,6 +117,7 @@ export function dataOf(state: AppState): LiveData {
     tvTextScale: state.settings.tvTextScale ?? DEFAULT_TV_TEXT_SCALE,
     moments: state.moments ?? [],
     counting: state.counting ?? null,
+    nowPlaying: state.nowPlaying ?? null,
   };
 }
 

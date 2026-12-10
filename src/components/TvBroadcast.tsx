@@ -8,6 +8,7 @@ import { useQrDataUrl } from '../lib/qr';
 import { analyzeBackground } from '../lib/imageAnalysis';
 import type { AccentId, Skin, TvTextRole } from '../types';
 import { Toggle } from './Toggle';
+import { nowPlayingAccess, nowPlayingAvailable, openNowPlayingSettings } from '../lib/nowPlaying';
 import {
   DEFAULT_TV_TEXT_SCALE,
   TV_TEXT_MAX,
@@ -94,6 +95,23 @@ function TvBroadcast() {
   const { settings } = state;
 
   const [open, setOpen] = useState(false);
+  const [npNeedsAccess, setNpNeedsAccess] = useState(false);
+  const toggleMusic = async () => {
+    const on = !settings.tvNowPlaying;
+    dispatch({ type: 'UPDATE_SETTINGS', patch: { tvNowPlaying: on } });
+    if (!on) { setNpNeedsAccess(false); return; }
+    if (!(await nowPlayingAccess())) {
+      setNpNeedsAccess(true);
+      await openNowPlayingSettings();
+    }
+  };
+  /* back from Android's settings: is access there now? */
+  useEffect(() => {
+    if (!npNeedsAccess) return;
+    const check = async () => { if (document.visibilityState === 'visible' && (await nowPlayingAccess())) setNpNeedsAccess(false); };
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [npNeedsAccess]);
   const [shown, setShownState] = useState(() => {
     try { return localStorage.getItem('chipstack.tvSectionOpen') !== '0'; } catch { return true; }
   });
@@ -416,6 +434,19 @@ function TvBroadcast() {
             )}
           </div>
         ))}
+        {/* The music bubble on the TV. Android only: the phone reads what Spotify,
+            SoundCloud or YouTube is playing from the system's media sessions, which
+            needs "notification access" granted once in Android's settings. */}
+        {nowPlayingAvailable() && (
+          <div className="tv-mod-row">
+            <span className="tv-mod-ic" aria-hidden>🎵</span>
+            <div className="tv-mod-text">
+              <div className="tv-mod-label">{t('tv.modMusic')}</div>
+              <div className="faint tv-mod-desc">{npNeedsAccess ? t('tv.modMusicAccess') : t('tv.modMusicDesc')}</div>
+            </div>
+            <Toggle on={!!settings.tvNowPlaying} label={t('tv.modMusic')} onChange={toggleMusic} />
+          </div>
+        )}
       </div>
 
       <button className="tv-bc-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>

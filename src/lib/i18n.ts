@@ -1177,6 +1177,10 @@ const dict: Record<Lang, Record<string, string>> = {
 
     'tv.moreSettings': 'Style, background & more',
 
+    'tv.modMusic': 'Music on the TV',
+    'tv.modMusicDesc': 'Song from Spotify, SoundCloud, YouTube … as a bubble',
+    'tv.modMusicAccess': 'Allow "notification access" for ChipStack in the settings that just opened',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2344,6 +2348,10 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.modTiles': 'Kacheln',
 
     'tv.moreSettings': 'Stil, Hintergrund & mehr',
+
+    'tv.modMusic': 'Musik am TV',
+    'tv.modMusicDesc': 'Song aus Spotify, SoundCloud, YouTube … als Blase',
+    'tv.modMusicAccess': 'Im eben geöffneten Menü „Benachrichtigungszugriff“ für ChipStack erlauben',
 
   },
 };

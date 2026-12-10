@@ -44,6 +44,7 @@ const phone: Settings = {
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,
+  tvNowPlaying: false,
   tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
   breakMinutes: 5,

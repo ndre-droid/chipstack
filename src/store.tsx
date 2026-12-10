@@ -1,6 +1,6 @@
 import { createContext, useContext, useDeferredValue, useEffect, useMemo, useReducer, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale, TvStatTiles } from './types';
+import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale, TvStatTiles, NowPlaying } from './types';
 
 import { applySharedSettings, shareableSettings } from './lib/settingsScope';
 import { normalizeCalibrations } from './lib/chipRuler';
@@ -66,6 +66,7 @@ const defaultSettings: Settings = {
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,
+  tvNowPlaying: false,
   tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
   breakMinutes: 5,
@@ -156,6 +157,7 @@ const initialState: AppState = {
   presets: [],
   ledger: [],
   counting: null,
+  nowPlaying: null,
   league: [],
   moments: [],
 };
@@ -218,6 +220,7 @@ type Action =
       tvTextScale?: TvTextScale;
       moments?: Moment[];
       counting?: CountingProgress | null;
+      nowPlaying?: NowPlaying | null;
     }
   | { type: 'CHIPSET_SELECT'; id: string }
   | { type: 'CHIPSET_ADD'; name: string; copyActive?: boolean; denominations?: Denomination[] }
@@ -238,6 +241,7 @@ type Action =
   | { type: 'LEDGER_SET_CHIPS_MANY'; entries: { id: string; chips?: number }[] }
   | { type: 'LEDGER_RESTORE'; ledger: LedgerPlayer[] }
   | { type: 'COUNTING_SET'; progress: CountingProgress | null }
+  | { type: 'NOW_PLAYING_SET'; np: NowPlaying | null }
   | { type: 'LEDGER_RESET_PLAYER'; id: string }
   | { type: 'LEDGER_RESET_ALL' }
   | { type: 'LEDGER_CLEAR_CHIPS' }
@@ -456,6 +460,7 @@ function baseReducer(state: AppState, action: Action): AppState {
         ledger: action.ledger,
         ...(action.moments !== undefined ? { moments: action.moments } : {}),
         ...(action.counting !== undefined ? { counting: action.counting } : {}),
+        ...(action.nowPlaying !== undefined ? { nowPlaying: action.nowPlaying } : {}),
         settings: {
           ...state.settings,
           currency: action.currency,
@@ -753,6 +758,8 @@ function baseReducer(state: AppState, action: Action): AppState {
       // before. One shape covers a counting round, a rebuy, a cash-out, a bust and
       // a removal — each of which is one mistap away from being wrong out loud.
       return { ...state, ledger: action.ledger };
+    case 'NOW_PLAYING_SET':
+      return { ...state, nowPlaying: action.np };
     case 'COUNTING_SET':
       return { ...state, counting: action.progress };
     case 'LEDGER_RESET_PLAYER':
@@ -983,6 +990,7 @@ function migrate(raw: string | null): AppState {
   if (typeof settings.tvShowBustOrder !== 'boolean') settings.tvShowBustOrder = false;
   if (typeof settings.tvShowNames !== 'boolean') settings.tvShowNames = true;
   if (typeof settings.tvShowStats !== 'boolean') settings.tvShowStats = true;
+  if (typeof settings.tvNowPlaying !== 'boolean') settings.tvNowPlaying = false;
   {
     const st = (settings.tvStatTiles ?? {}) as Partial<TvStatTiles>;
     const b = (v: unknown) => (typeof v === 'boolean' ? v : true);
@@ -1171,6 +1179,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return initialState;
     }
   });
+  // dev server only (stripped from builds): lets browser tests feed what only a
+  // phone or a paired TV would deliver, e.g. the music bubble's song
+  if (import.meta.env.DEV) (globalThis as unknown as { __chipstackDispatch?: typeof dispatch }).__chipstackDispatch = dispatch;
 
   /* Saving is debounced: this fires on EVERY dispatch, and serialising the whole
      night (ledger, chip history, a background photo as base64) on each keystroke of
@@ -1180,7 +1191,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const save = () => {
       try {
-        localStorage.setItem(KEY, JSON.stringify(state));
+        localStorage.setItem(KEY, JSON.stringify({ ...state, nowPlaying: null }));
         setStorageFull(false);
       } catch (err) {
         /* Out of quota is the one failure worth reacting to: dropping the save in
@@ -1190,7 +1201,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!isQuotaError(err)) return;
         setStorageFull(true);
         try {
-          const trimmed = { ...state, settings: { ...state.settings, tvBackground: null } };
+          const trimmed = { ...state, nowPlaying: null, settings: { ...state.settings, tvBackground: null } };
           localStorage.setItem(KEY, JSON.stringify(trimmed));
         } catch {
           /* nothing else worth giving up */
