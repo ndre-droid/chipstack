@@ -338,33 +338,6 @@ function TvBroadcast() {
       </button>
       <div className={`tv-bc-body ${shown ? 'is-open' : ''}`} inert={!shown}>
       <div className="tv-bc-inner">
-      {/* Show on TV (first in the section: it is what you need before anything
-          else works) — open this URL on whatever is playing the big screen: a
-          TV browser typed by hand, or a tablet/laptop that can scan the code.
-          (The pairing QR — scan to CONTROL the screen — is a different one and
-          lives on the TV itself.) */}
-      <div className="card">
-        <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 6 }}>{t('table.showOnTvHere')}</div>
-        <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 10px', lineHeight: 1.6 }}>
-          {t('table.castHint')}
-        </p>
-        {tvQr && (
-          <div className="tv-url-qr">
-            <img src={tvQr} alt="" width={132} height={132} />
-            <span className="faint" style={{ fontSize: 'var(--text-caption)', lineHeight: 1.5 }}>{t('table.castScan')}</span>
-          </div>
-        )}
-        <div className="url-box">{TV_URL}</div>
-        <button className="btn btn-ghost btn-block btn-sm mt8" onClick={copyUrl}>
-          {urlCopied ? (
-            <>
-              <IconCheck size={16} /> {t('settings.copied')}
-            </>
-          ) : (
-            t('settings.copyLink')
-          )}
-        </button>
-      </div>
 
       {/* Chip values or the hand ranking on the TV — a switch flipped mid-game when
           a newcomer sits down, so it stays out here, big, not inside the drawer. */}
@@ -748,6 +721,32 @@ function TvBroadcast() {
             )}
           </div>
 
+          {/* Show on TV — open this URL on whatever is playing the big screen: a
+              TV browser typed by hand, or a tablet/laptop that can scan the code.
+              (The pairing QR — scan to CONTROL the screen — is a different one and
+              lives on the TV itself.) */}
+          <div className="card">
+            <div style={{ fontWeight: 600, fontSize: 'var(--text-label)', marginBottom: 6 }}>{t('table.showOnTvHere')}</div>
+            <p className="faint" style={{ fontSize: 'var(--text-caption)', margin: '0 0 10px', lineHeight: 1.6 }}>
+              {t('table.castHint')}
+            </p>
+            {tvQr && (
+              <div className="tv-url-qr">
+                <img src={tvQr} alt="" width={132} height={132} />
+                <span className="faint" style={{ fontSize: 'var(--text-caption)', lineHeight: 1.5 }}>{t('table.castScan')}</span>
+              </div>
+            )}
+            <div className="url-box">{TV_URL}</div>
+            <button className="btn btn-ghost btn-block btn-sm mt8" onClick={copyUrl}>
+              {urlCopied ? (
+                <>
+                  <IconCheck size={16} /> {t('settings.copied')}
+                </>
+              ) : (
+                t('settings.copyLink')
+              )}
+            </button>
+          </div>
         </>
       )}
       </div>
