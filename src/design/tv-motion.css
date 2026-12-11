@@ -1,0 +1,328 @@
+/* ============================================================
+   TV motion — the big screen's choreography (2026-12-11).
+
+   One rulebook for every moving thing on the wall:
+     durations  --tv-t-xs 200 · s 400 · m 600 · l 1200 · scene 2600 ms
+                ambient moves never faster than 10 s
+     easing     --tv-ease (soft stop) for nearly everything,
+                --tv-ease-spring only where something should land with a bounce
+     order      one big movement at a time; parts that move together start
+                --tv-stagger (60 ms) apart, never all at once
+     cost       transform and opacity only. A 2022 LG browser (Chromium 87) and a
+                4K canvas cannot afford anything that repaints per frame; the few
+                exceptions below (the ring's refill) last under a second.
+   Everything here stops under prefers-reduced-motion.
+
+   Written for Chromium 87 on purpose: no color-mix(), no container units, no
+   :has() in anything that matters here — those arrived later than the TV.
+   ============================================================ */
+
+.tv {
+  --tv-t-xs: 200ms;
+  --tv-t-s: 400ms;
+  --tv-t-m: 600ms;
+  --tv-t-l: 1200ms;
+  --tv-t-scene: 2600ms;
+  --tv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tv-ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --tv-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --tv-stagger: 60ms;
+  --tv-warn: #e8913a;
+}
+
+/* ---------------- A. the clock face: a ring that empties ---------------- */
+.tv-dial {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(1.4 * var(--tv-vmin)) calc(2.2 * var(--tv-vmin));
+  --dial: var(--acc);
+}
+.tv-dial[data-phase='warn'] { --dial: var(--tv-warn); }
+.tv-dial[data-phase='urgent'] { --dial: var(--color-danger); }
+.tv-dial[data-phase='break'] { --dial: var(--tv-dim); }
+.tv-dial > .tv-level { margin-bottom: calc(0.4 * var(--tv-vmin)); }
+.tv-dial-ring { position: absolute; left: 50%; top: 50%; z-index: -1; pointer-events: none; border-radius: 50%; }
+.tv-dial-ring svg { display: block; overflow: visible; }
+.tv-dial-track { fill: none; stroke: var(--tv-line); stroke-width: 1.1; }
+.tv-dial-arc { fill: none; stroke: var(--dial); stroke-width: 1.5; stroke-linecap: round; transition: stroke var(--tv-t-m) var(--tv-ease); }
+.tv-dial-tail { fill: none; stroke: var(--dial); stroke-linecap: round; transition: opacity var(--tv-t-s) var(--tv-ease); }
+.tv-dial-tail.t3 { stroke-width: 2.6; opacity: 0.12; }
+.tv-dial-tail.t2 { stroke-width: 2.1; opacity: 0.22; }
+.tv-dial-tail.t1 { stroke-width: 1.8; opacity: 0.42; }
+.tv-dial-comet { transform-box: view-box; transform-origin: 50px 50px; transition: opacity var(--tv-t-s) var(--tv-ease); }
+.tv-dial-comet .halo { fill: var(--dial); opacity: 0.3; }
+.tv-dial-comet .core { fill: #fff6dc; }
+/* the refill at the start of a period: the only time the arc is animated */
+.tv-dial[data-sweep] .tv-dial-arc { transition: stroke-dashoffset 1100ms var(--tv-ease), stroke var(--tv-t-m) var(--tv-ease); }
+.tv-dial[data-sweep] .tv-dial-tail,
+.tv-dial[data-sweep] .tv-dial-comet { opacity: 0; transition: none; }
+/* the last ten seconds: the whole face beats once a second */
+.tv-dial[data-beat] { animation: tv-beat 1s var(--tv-ease) infinite; }
+@keyframes tv-beat { 0%, 40%, 100% { transform: none; } 14% { transform: scale(1.035); } }
+
+/* G. each look signs the ring its own way */
+/* Filz & Gold: a glint of light crosses the face once a minute */
+.tv-dial-glint { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; display: none; }
+.tv-dial[data-skin='minimal'] .tv-dial-glint { display: block; }
+.tv-dial-glint::before {
+  content: ''; position: absolute; top: -10%; bottom: -10%; left: 0; width: 26%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 238, 190, 0.16) 50%, transparent 100%);
+  transform: translateX(-130%) skewX(-14deg);
+  animation: tv-glint 60s var(--tv-ease) infinite;
+}
+@keyframes tv-glint { 0%, 95% { transform: translateX(-130%) skewX(-14deg); } 100% { transform: translateX(520%) skewX(-14deg); } }
+/* Casino: a second, finer ring outside — a dealer button's rim */
+.tv-dial-outer { fill: none; stroke: var(--acc); stroke-width: 0.35; opacity: 0.45; }
+/* Sci-Fi: the arc cut into segments, and a HUD ring turning slowly round it. The
+   turning ring is an HTML border (its own compositor layer), not an SVG circle,
+   which would repaint the whole dial on every frame. */
+.tv-dial-ticks { fill: none; stroke: var(--tv-bg-base); stroke-width: 2.2; stroke-dasharray: 0.55 2.32; }
+.tv-dial-hud { display: none; }
+.tv-dial[data-skin='scifi'] .tv-dial-ring::after {
+  content: ''; position: absolute; inset: -3.4%; border-radius: 50%;
+  border: 1px dashed var(--acc); opacity: 0.38;
+  animation: tv-spin 90s linear infinite;
+}
+@keyframes tv-spin { to { transform: rotate(360deg); } }
+/* Playful: a fat, round ring on a dotted track and a bigger bead */
+.tv-dial[data-skin='playful'] .tv-dial-arc { stroke-width: 3.2; }
+.tv-dial[data-skin='playful'] .tv-dial-track { stroke-width: 1.6; stroke-dasharray: 0.01 3.4; stroke-linecap: round; }
+/* Pokernacht: the four suits on the ring at twelve, three, six and nine */
+.tv-dial-suits text {
+  font-size: 7px; text-anchor: middle; fill: var(--acc);
+  paint-order: stroke; stroke: var(--tv-bg-base); stroke-width: 1.6px; stroke-linejoin: round;
+}
+
+/* the break: a cup with a little steam, inside the ring */
+.tv-cup { position: relative; font-size: clamp(26px, calc(5.4 * var(--tv-vmin)), 120px); line-height: 1; margin-bottom: calc(0.6 * var(--tv-vmin)); }
+.tv-cup-steam { position: absolute; left: 50%; bottom: 82%; width: 0.6em; margin-left: -0.36em; height: 0.7em; }
+.tv-cup-steam i {
+  position: absolute; bottom: 0; width: 0.08em; height: 0.34em; border-radius: 0.04em;
+  background: var(--tv-dim); opacity: 0;
+  animation: tv-steam 3.2s var(--tv-ease) infinite;
+}
+.tv-cup-steam i:nth-child(1) { left: 12%; }
+.tv-cup-steam i:nth-child(2) { left: 44%; animation-delay: 1.05s; }
+.tv-cup-steam i:nth-child(3) { left: 76%; animation-delay: 2.1s; }
+@keyframes tv-steam {
+  0% { opacity: 0; transform: translateY(0) scaleY(0.6); }
+  30% { opacity: 0.55; }
+  100% { opacity: 0; transform: translateY(-0.55em) scaleY(1.2); }
+}
+
+/* ---------------- B. the level-up moment ---------------- */
+.tv-lu { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; display: grid; place-items: center; perspective: 1400px; }
+.tv-lu-scrim { position: absolute; inset: 0; background: var(--tv-bg-base); opacity: 0; animation: tv-lu-scrim var(--tv-t-scene) var(--tv-ease) both; }
+@keyframes tv-lu-scrim { 0% { opacity: 0; } 12% { opacity: 0.93; } 82% { opacity: 0.93; } 100% { opacity: 0; } }
+.tv-lu-sweep {
+  position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%;
+  background: linear-gradient(100deg, transparent 0%, var(--acc) 50%, transparent 100%);
+  opacity: 0.3;
+  transform: translateX(-120%) skewX(-12deg);
+  animation: tv-lu-sweep 1100ms cubic-bezier(0.6, 0, 0.2, 1) 80ms both;
+}
+@keyframes tv-lu-sweep { from { transform: translateX(-120%) skewX(-12deg); } to { transform: translateX(330%) skewX(-12deg); } }
+/* the chip: the wrapper carries it across (a % of the screen's width), the chip
+   itself spins and swells on the way */
+.tv-lu-chip {
+  position: absolute; left: 0; right: 0; top: 50%; height: 220px; margin-top: -110px;
+  animation: tv-lu-cross 1400ms cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+.tv-lu-chip > * { position: absolute; left: 0; top: 0; animation: tv-lu-spin 1400ms cubic-bezier(0.5, 0, 0.3, 1) both; }
+@keyframes tv-lu-cross {
+  0% { transform: translateX(-15%); opacity: 0; }
+  12% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+@keyframes tv-lu-spin {
+  0% { transform: rotateY(0) scale(0.6); }
+  50% { transform: rotateY(540deg) scale(1.25); }
+  100% { transform: rotateY(1080deg) scale(0.6); }
+}
+.tv-lu-text { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(1 * var(--tv-vmin)); animation: tv-lu-out var(--tv-t-scene) linear both; }
+/* the words leave BEFORE the scrim lifts, so the old clock and the new blinds never
+   show through each other */
+@keyframes tv-lu-out { 0%, 70% { opacity: 1; } 84%, 100% { opacity: 0; } }
+.tv-lu-title {
+  font-family: var(--font-display); color: var(--tv-fg); font-weight: 800; letter-spacing: 0.06em;
+  font-size: clamp(30px, calc(6.4 * var(--tv-vmin)), 170px);
+  animation: tv-lu-rise var(--tv-t-m) var(--tv-ease) 300ms both;
+}
+.tv-lu-blinds {
+  font-family: var(--tv-num); color: var(--acc); font-weight: 700; font-variant-numeric: tabular-nums;
+  font-size: clamp(56px, calc(15 * var(--tv-vmin)), 400px); line-height: 1;
+  animation: tv-lu-land var(--tv-t-m) var(--tv-ease-spring) 520ms both;
+}
+@keyframes tv-lu-rise { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+@keyframes tv-lu-land { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+/* the panels give a small nod, one after the other, as the scrim lifts */
+.tv[data-lu] .tv-cell { animation: tv-nod var(--tv-t-m) var(--tv-ease) both; animation-delay: 2000ms; }
+.tv[data-lu] .tv-side .tv-cell:nth-child(2) { animation-delay: calc(2000ms + var(--tv-stagger)); }
+.tv[data-lu] .tv-side .tv-cell:nth-child(3) { animation-delay: calc(2000ms + 2 * var(--tv-stagger)); }
+.tv[data-lu] .tv-right .tv-cell { animation-delay: calc(2000ms + 3 * var(--tv-stagger)); }
+.tv[data-lu] .tv-right .tv-cell:nth-child(2) { animation-delay: calc(2000ms + 4 * var(--tv-stagger)); }
+@keyframes tv-nod { 0%, 100% { transform: none; } 40% { transform: translateY(-0.5%) scale(1.008); } }
+
+/* G. the level-up in each look */
+.tv-lu[data-skin='casino'] .tv-lu-blinds { transform-origin: 50% 60%; animation: tv-lu-flip 800ms var(--tv-ease) 480ms both; }
+@keyframes tv-lu-flip { from { opacity: 0; transform: rotateX(-95deg); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+.tv-lu[data-skin='scifi'] .tv-lu-title { animation: tv-lu-rise var(--tv-t-m) var(--tv-ease) 300ms both, tv-glitch 360ms steps(1) 300ms 2; text-shadow: -3px 0 rgba(255, 60, 120, 0.55), 3px 0 rgba(60, 230, 255, 0.55); }
+.tv-lu[data-skin='scifi'] .tv-lu-blinds { animation: tv-lu-land var(--tv-t-m) var(--tv-ease) 520ms both, tv-glitch 300ms steps(1) 560ms 1; }
+@keyframes tv-glitch {
+  0% { transform: translate(-6px, 1px); } 25% { transform: translate(5px, -2px); }
+  50% { transform: translate(-3px, 2px); } 75% { transform: translate(4px, 0); } 100% { transform: none; }
+}
+.tv-lu[data-skin='playful'] .tv-lu-blinds { animation: tv-lu-squash 900ms var(--tv-ease) 480ms both; }
+@keyframes tv-lu-squash {
+  0% { opacity: 0; transform: translateY(-40%) scale(0.9, 1.1); }
+  35% { opacity: 1; transform: translateY(0) scale(1.28, 0.72); }
+  60% { transform: scale(0.9, 1.12); }
+  80% { transform: scale(1.04, 0.97); }
+  100% { opacity: 1; transform: none; }
+}
+.tv-lu-suits { position: absolute; inset: 0; }
+.tv-lu-suits i {
+  position: absolute; left: 50%; top: 50%; font-style: normal; color: var(--acc);
+  font-size: clamp(40px, calc(9 * var(--tv-vmin)), 240px); line-height: 1; margin: -0.5em 0 0 -0.35em;
+  animation: tv-lu-suit 1300ms var(--tv-ease) both;
+}
+.tv-lu-suits i:nth-child(2), .tv-lu-suits i:nth-child(3) { color: #e04a4a; }
+.tv-lu-suits i:nth-child(1) { --fx: -46vw; --fy: -40vh; }
+.tv-lu-suits i:nth-child(2) { --fx: 46vw; --fy: -40vh; animation-delay: 60ms; }
+.tv-lu-suits i:nth-child(3) { --fx: 46vw; --fy: 40vh; animation-delay: 120ms; }
+.tv-lu-suits i:nth-child(4) { --fx: -46vw; --fy: 40vh; animation-delay: 180ms; }
+@keyframes tv-lu-suit {
+  0% { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-180deg) scale(0.6); }
+  55% { opacity: 0.9; transform: none; }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+/* ---------------- C. rank changes glide (TvRoster, WAAPI) — nothing to style ---------------- */
+
+/* ---------------- D. the chip legend: a slow wave of turning chips ---------------- */
+/* Every 24 s each chip turns once round its vertical axis, one after another down
+   the list — the picture of a chip being flipped in the fingers. */
+.tv-legend-chip { display: inline-grid; place-items: center; flex-shrink: 0; }
+.tv-legend-chip > * { animation: tv-chip-wave 24s var(--tv-ease) infinite; animation-delay: calc(var(--i, 0) * 180ms + 4s); }
+@keyframes tv-chip-wave { 0% { transform: none; } 4.5% { transform: rotateY(360deg); } 100% { transform: rotateY(360deg); } }
+
+/* ---------------- E. ambient: light drifting over the felt, gold dust ---------------- */
+.tv-ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.tv-ambient-light {
+  position: absolute; left: 0; top: 0; width: 25%; height: 25%;
+  transform-origin: 0 0;
+  background: radial-gradient(closest-side, rgba(255, 240, 200, 0.075), rgba(255, 240, 200, 0));
+  animation: tv-amb-drift 70s ease-in-out infinite alternate;
+}
+@keyframes tv-amb-drift {
+  0% { transform: translate(-10%, -15%) scale(4.6, 4.2); }
+  50% { transform: translate(170%, 40%) scale(4.6, 4.2); }
+  100% { transform: translate(310%, -5%) scale(4.6, 4.2); }
+}
+.tv[data-tv-skin='scifi'] .tv-ambient-light { background: radial-gradient(closest-side, rgba(80, 220, 255, 0.07), rgba(80, 220, 255, 0)); }
+.tv[data-tv-skin='playful'] .tv-ambient-light { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0)); }
+.tv.has-bg .tv-ambient-light { display: none; }
+.tv-ambient-dust { position: absolute; inset: 0; }
+.tv-ambient-dust i {
+  position: absolute; bottom: -2%;
+  width: calc(0.32 * var(--tv-vmin) * var(--s, 1)); height: calc(0.32 * var(--tv-vmin) * var(--s, 1));
+  border-radius: 50%; background: var(--acc); opacity: 0;
+  animation: tv-dust var(--d, 40s) linear infinite; animation-delay: var(--w, 0s);
+}
+@keyframes tv-dust {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15% { opacity: 0.32; }
+  50% { transform: translate(2vw, -55vh); }
+  85% { opacity: 0.22; }
+  100% { opacity: 0; transform: translate(-1vw, -105vh); }
+}
+.tv[data-tv-skin='playful'] .tv-ambient-dust i { opacity: 0; background: #fff; }
+/* the grid and the rest of the board paint over the ambience */
+.tv > .tv-grid, .tv > .tv-quip { z-index: 1; }
+
+/* ---------------- F. scenes ---------------- */
+/* bust-out: the old red flash, now staged — then a burst of chips */
+.tv-elim { animation: tv-flash 0.4s ease, tv-scene-life 4.5s linear both; overflow: hidden; }
+@keyframes tv-scene-life { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.tv-elim-lead { animation: tv-lu-rise var(--tv-t-m) var(--tv-ease) 150ms both; }
+.tv-elim-name { animation: tv-lu-land var(--tv-t-m) var(--tv-ease-spring) 300ms both; }
+.tv-elim-place { animation: tv-lu-rise var(--tv-t-m) var(--tv-ease) 560ms both; }
+.tv-elim-chips { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.tv-elim-chips i {
+  position: absolute; width: calc(4.4 * var(--tv-vmin)); height: calc(4.4 * var(--tv-vmin)); margin: calc(-2.2 * var(--tv-vmin));
+  border-radius: 50%; border: calc(0.5 * var(--tv-vmin)) dashed rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 calc(0.6 * var(--tv-vmin)) rgba(0, 0, 0, 0.18);
+  opacity: 0; animation: tv-burst 1600ms var(--tv-ease) 380ms both;
+}
+.tv-elim-chips i:nth-child(1) { --bx: -38vw; --by: -22vh; }
+.tv-elim-chips i:nth-child(2) { --bx: 36vw; --by: -26vh; }
+.tv-elim-chips i:nth-child(3) { --bx: -30vw; --by: 30vh; }
+.tv-elim-chips i:nth-child(4) { --bx: 33vw; --by: 28vh; }
+.tv-elim-chips i:nth-child(5) { --bx: -12vw; --by: -40vh; }
+.tv-elim-chips i:nth-child(6) { --bx: 14vw; --by: 40vh; }
+.tv-elim-chips i:nth-child(7) { --bx: -44vw; --by: 6vh; }
+.tv-elim-chips i:nth-child(8) { --bx: 44vw; --by: -4vh; }
+@keyframes tv-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3) rotate(0); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--bx), var(--by)) scale(1.1) rotate(540deg); }
+}
+
+/* heads-up: two names under a spotlight */
+.tv-hu {
+  position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: calc(2 * var(--tv-vmin)); background: var(--tv-bg-base); color: var(--tv-fg); overflow: hidden;
+  animation: tv-flash 0.4s ease, tv-hu-life 5.2s linear both;
+}
+@keyframes tv-hu-life { 0%, 90% { opacity: 0.96; } 100% { opacity: 0; } }
+.tv-hu-spot {
+  position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; margin: -15% 0 0 -15%;
+  background: radial-gradient(closest-side, rgba(255, 236, 190, 0.2), rgba(255, 236, 190, 0));
+  transform: scale(3.4, 2.6);
+}
+.tv-hu-k { position: relative; font-family: var(--tv-head); letter-spacing: 0.3em; color: var(--acc); font-size: clamp(20px, calc(3.6 * var(--tv-vmin)), 90px); animation: tv-lu-rise var(--tv-t-m) var(--tv-ease) 100ms both; }
+.tv-hu-row { position: relative; display: flex; align-items: center; gap: calc(4 * var(--tv-vmin)); }
+.tv-hu-p { font-family: var(--font-display); font-weight: 800; font-size: clamp(36px, calc(8.4 * var(--tv-vmin)), 230px); letter-spacing: -0.01em; }
+.tv-hu-p.l { animation: tv-hu-in-l 900ms var(--tv-ease) 260ms both; }
+.tv-hu-p.r { animation: tv-hu-in-r 900ms var(--tv-ease) 320ms both; }
+.tv-hu-vs { font-family: var(--tv-head); color: var(--acc); font-size: clamp(22px, calc(4.4 * var(--tv-vmin)), 120px); animation: tv-lu-land var(--tv-t-m) var(--tv-ease-spring) 900ms both; }
+@keyframes tv-hu-in-l { from { opacity: 0; transform: translateX(-40vw); } to { opacity: 1; transform: none; } }
+@keyframes tv-hu-in-r { from { opacity: 0; transform: translateX(40vw); } to { opacity: 1; transform: none; } }
+
+/* the winner: the night's own chips raining down instead of paper confetti */
+.tv-chiprain i {
+  left: calc(var(--i) * 2.08%);
+  width: clamp(14px, calc(2.6 * var(--tv-vmin)), 56px); height: clamp(14px, calc(2.6 * var(--tv-vmin)), 56px);
+  border-radius: 50%; border: clamp(2px, calc(0.34 * var(--tv-vmin)), 7px) dashed rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 0 0 clamp(2px, calc(0.4 * var(--tv-vmin)), 8px) rgba(0, 0, 0, 0.18);
+  opacity: 1;
+}
+.tv[data-tv-gpu='lite'] .tv-chiprain i { left: calc(var(--i) * 3.85%); }
+.tv-champ-spot {
+  position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; margin: -15% 0 0 -15%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 220, 140, 0.22), rgba(255, 220, 140, 0));
+  transform: scale(3.2, 2.6); pointer-events: none;
+}
+.tv-champ-name { animation: tv-lu-land 800ms var(--tv-ease-spring) 350ms both; }
+
+/* ---------------- bug: the quip ticker read through the control row ---------------- */
+.tv[data-wall]:not([data-idle]) > .tv-quip,
+.tv[data-wall] .tv-controls:focus-within ~ .tv-quip { opacity: 0; transition: opacity var(--tv-t-s) var(--tv-ease); }
+
+/* ---------------- frame counter (?fps) ---------------- */
+.tv-fps {
+  position: absolute; top: 8px; left: 8px; z-index: 40; pointer-events: none;
+  font: 600 14px/1 ui-monospace, monospace; color: #9f9; background: rgba(0, 0, 0, 0.6);
+  padding: 4px 7px; border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-dial[data-beat], .tv-dial-glint::before, .tv-dial[data-skin='scifi'] .tv-dial-ring::after,
+  .tv-cup-steam i, .tv-legend-chip > *, .tv-ambient-light, .tv-ambient-dust,
+  .tv[data-lu] .tv-cell, .tv-lu-sweep, .tv-lu-chip, .tv-lu-suits, .tv-elim-chips, .tv-hu-spot { animation: none !important; }
+  .tv-ambient-dust, .tv-lu-sweep, .tv-lu-chip, .tv-lu-suits, .tv-elim-chips { display: none; }
+}

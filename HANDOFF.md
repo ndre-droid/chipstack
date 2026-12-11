@@ -229,6 +229,25 @@ sound would hijack the user's Sonos).
   (locks). Chips tab = one line per chip, tap to edit. Wide screens: roster one line per player.
   `components/Explain.tsx` clamps long Settings paragraphs to 2 lines. German money = "10 €".
 
+
+## TV motion pass — branch `feature/tv-motion` (2026-12-11, on top of `ux/tv-4k-overhaul`)
+NOT MERGED, NOT LIVE. Built on the unmerged overhaul branch so the two do not collide.
+- `src/design/tv-motion.css` — the motion rulebook (durations/easing/stagger tokens on `.tv`) and
+  everything below. Chromium-87 safe (webOS 22): no color-mix/cq units/:has in it.
+- Clock ring (`TvDial`): ring round level/blinds/countdown/next/wall-clock, empties as the period
+  runs, comet at the head; orange in the last minute, red in the last 30 s, beats in the last 10 s;
+  refill sweep at a new period. Digits stay static (user rejected rolling digits). The arc moves
+  without per-frame transitions (1 small repaint/s). Text shrinks if the cell is too slim for the circle.
+- Level-up (`TvLevelUp`, replaces the flat `tv-flash`): scrim, light sweep, spinning chip, title +
+  blinds, staggered panel nod; triggered on ANY step up of `levelIdx`. Per look: casino flip,
+  scifi glitch, playful squash, pokernacht suits.
+- Ambient (`TvAmbient`): drifting light (drawn at 1/4 size, scaled) + gold dust (halved on gpu lite).
+- Legend chips bigger (0.064·vh) with a 24 s wave of turning chips; roster rows may grow up to +70 %
+  for ≤4 players; rank changes glide (FLIP via WAAPI).
+- Scenes: break cup with steam, staged bust-out with chip burst, heads-up card (after the bust card),
+  winner chip rain. Quip ticker hides while the control row is up (it read through it).
+- `?fps` (or localStorage chipstack.fps=1) shows a frame counter — for checking on the real LG.
+
 ## Environment / gotchas (READ FIRST)
 
 - **Windows.** Bash tool = Git Bash; PowerShell tool also available. Paths like `/c/Users/...`.

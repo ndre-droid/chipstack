@@ -30,6 +30,7 @@ import './design/controls.css';
 import './design/plan.css';
 import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
 import './design/tv.css'; // phase 2: the big screen
+import './design/tv-motion.css'; // the big screen's choreography (ring, level-up, ambient, scenes)
 import './design/motion.css'; // morphs: table clock, level-up island, nav pill
 import './design/theme-scifi.css'; // style: Sci-Fi (Settings → Stil)
 import './design/theme-casino.css'; // style: Casino Felt

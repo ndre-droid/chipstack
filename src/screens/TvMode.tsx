@@ -59,6 +59,10 @@ import {
   isIosBrowserChrome,
 } from '../lib/fullscreen';
 import { quipsFor, penaltiesFor, houseRulesFor } from '../lib/quips';
+import TvDial from '../components/TvDial';
+import TvLevelUp from '../components/TvLevelUp';
+import TvAmbient from '../components/TvAmbient';
+import TvFps, { fpsWanted } from '../components/TvFps';
 
 // The app is intentionally SILENT: on the TV, any sound the browser makes hijacks
 // the user's Sonos (the TV grabs the speaker group from their phone). So all cues
@@ -181,6 +185,30 @@ const TvRoster = memo(function TvRoster({
 }) {
   const t = useT();
   const { money } = useFmt();
+  /* A change of rank GLIDES: each row is measured before and after the re-sort and
+     sent from where it was to where it is (FLIP). Only a transform, and only for the
+     600 ms it takes, so the rows are painted crisp again the moment they land. */
+  const tops = useRef(new Map<string, number>());
+  const order = rows.map((r) => r.id).join('|');
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const next = new Map<string, number>();
+    list.querySelectorAll<HTMLElement>('.tv-players-row[data-id]').forEach((el) => {
+      const id = el.dataset.id as string;
+      const top = el.offsetTop;
+      next.set(id, top);
+      const was = tops.current.get(id);
+      if (!calm && was !== undefined && Math.abs(was - top) > 2 && el.animate) {
+        el.animate(
+          [{ transform: `translateY(${was - top}px)` }, { transform: 'none' }],
+          { duration: 600, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', delay: 0 },
+        );
+      }
+    });
+    tops.current = next;
+  }, [order, listRef]);
   return (
     <div
       className="tv-players tv-roster"
@@ -199,7 +227,7 @@ const TvRoster = memo(function TvRoster({
       </div>
       <div className="tv-players-list" data-cols={rosterCols} ref={listRef}>
         {rows.map((p) => (
-          <div className={`tv-players-row ${p.out ? 'out' : ''}`} key={p.id}>
+          <div className={`tv-players-row ${p.out ? 'out' : ''}`} key={p.id} data-id={p.id}>
             {p.emoji && <span className="tv-players-emoji">{p.emoji}</span>}
             <span className={`tv-players-name${p.id === chipLeaderId ? ' leader' : ''}`}>{p.name}</span>
             {showTrend && !p.out && p.trail.length > 1 && (
@@ -283,9 +311,13 @@ const TvLegend = memo(function TvLegend({
           wall at 25/50, which is indistinguishable from the app still offering it. The
           board announces the colour-up when it happens ("Colour up the 25s → 50"), so
           the list can just be the chips that are in play. */}
-      {shown.map((d) => (
+      {shown.map((d, i) => (
           <div className="tv-legend-row" key={d.id}>
-            <Chip value={d.value} color={d.color} accent={d.accent} size={chipSize} shape={d.shape} />
+            {/* in its own box so the slow wave of turning chips (tv-motion.css) moves
+                the chip alone, never the figures beside it */}
+            <span className="tv-legend-chip" style={{ ['--i' as string]: i, ['--n' as string]: shown.length } as CSSProperties}>
+              <Chip value={d.value} color={d.color} accent={d.accent} size={chipSize} shape={d.shape} />
+            </span>
             <span className="tv-legend-v">{d.value}</span>
             <span className="tv-legend-m">{money(d.value * unitValue, currency)}</span>
           </div>
@@ -502,7 +534,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      and it follows the legend's own text setting so "make the legend bigger" moves
      the chip with the number. */
   const legendChipSize = Math.round(
-    Math.max(22, Math.min(72, (viewportH / tvScale) * 0.042 * (state.settings.tvTextScale?.legend ?? 1))),
+    // the chips are the one picture on the wall that is about the game itself: big
+    Math.max(26, Math.min(112, (viewportH / tvScale) * 0.064 * (state.settings.tvTextScale?.legend ?? 1))),
   );
   /* The legend's place can hold the poker hand ranking instead — for a table with
      newcomers — or both, taking turns every 20 s. */
@@ -576,7 +609,10 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      it so a new level snaps the bar back to full instead of sweeping backwards over
      its one-second transition — see the bar in the clock panel. */
   const [periodSeq, setPeriodSeq] = useState(0);
-  const [flash, setFlash] = useState(false);
+  /* Level-up moments: bumped on every step up, from whichever side moved the level
+     (the TV's own clock, the phone, a remote key) — see TvLevelUp. */
+  const [luSeq, setLuSeq] = useState(0);
+  const [luOn, setLuOn] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
   const [quipIdx, setQuipIdx] = useState(0);
   const [spin, setSpin] = useState<{ name: string; done: boolean; penalty?: string } | null>(null);
@@ -1321,8 +1357,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       } catch {
         /* ignore */
       }
-      setFlash(true);
-      setTimeout(() => setFlash(false), 3200);
       let nextIdx = levelIdx;
       let stillRunning = true;
       if (levelIdx + 1 < blindLevels.length) {
@@ -1555,6 +1589,20 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     () => denominations.filter((d) => d.enabled && d.value > 0).sort((a, b) => a.value - b.value),
     [denominations],
   );
+  /* Every step up the blind ladder gets the level-up moment, whoever moved it. A step
+     down (a correction) does not, nor does the level the screen opened on. */
+  const prevLevelRef = useRef(levelIdx);
+  useEffect(() => {
+    if (levelIdx > prevLevelRef.current) setLuSeq((n) => n + 1);
+    prevLevelRef.current = levelIdx;
+  }, [levelIdx]);
+  /* The chip that spins across: the first one that can pay the new big blind. */
+  const luChip = useMemo(() => {
+    if (!legend.length) return null;
+    const bb = level?.bigBlind ?? 0;
+    const d = legend.find((c) => c.value >= bb) ?? legend[legend.length - 1];
+    return { value: d.value, color: d.color, accent: d.accent };
+  }, [legend, level]);
   /* The legend lists the whole chip set, which stops being the truth an hour in: at
      25/50 a 5 posts nothing and is only clutter on the felt. Same base chip the
      handout builder picks, so the legend and the stack can never disagree. */
@@ -1716,8 +1764,12 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
          are too small" gets an answer that the fitter does not immediately undo.
          Asking for MORE than fits still cannot win: the rows that overflow are
          counted into the header rather than dropped silently. */
+      /* A short roster may grow past the usual ceiling: four names at the size meant
+         for ten left half the panel empty, which read as a missing list rather than
+         as calm. Up to +70 % for four players or fewer, easing back by ten. */
+      const fewBoost = 1 + Math.max(0, Math.min(0.7, (10 - rosterRows) * 0.117));
       const cap =
-        Math.min(ROW_MAX_FS, ROW_MAX_VMIN * Math.min(canvasW, canvasH)) * playersScale;
+        Math.min(ROW_MAX_FS * fewBoost, ROW_MAX_VMIN * fewBoost * Math.min(canvasW, canvasH)) * playersScale;
       const floor = ROW_MIN_FS * Math.min(1, playersScale);
       const target = avail / rosterRows;
       const next = Math.max(floor, Math.min(cap, (currentFs * target) / rowH));
@@ -1901,6 +1953,34 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     return alive.length === 1 ? alive[0] : null;
   }, [ledger, isCash]);
   const [celebrate, setCelebrate] = useState(false);
+
+  /* Heads-up: the moment the field is down to two, the screen says so for a few
+     seconds — the two names facing each other under a spotlight. */
+  const alivePlayers = useMemo(
+    () => (isCash ? [] : ledger.filter((p) => !p.out && (p.cashOut || 0) === 0)),
+    [ledger, isCash],
+  );
+  const [headsUp, setHeadsUp] = useState<{ a: { name: string; emoji: string }; b: { name: string; emoji: string } } | null>(null);
+  const prevAliveRef = useRef(alivePlayers.length);
+  useEffect(() => {
+    const n = alivePlayers.length;
+    const was = prevAliveRef.current;
+    prevAliveRef.current = n;
+    if (n === 2 && was > 2) {
+      const [a, b] = alivePlayers;
+      setHeadsUp({ a: { name: a.name || 'Player', emoji: a.emoji || '' }, b: { name: b.name || 'Player', emoji: b.emoji || '' } });
+    }
+    // the list itself is read only at the moment the count drops to two
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alivePlayers.length]);
+  const headsUpShown = !!headsUp && !elim;
+  useEffect(() => {
+    if (!headsUpShown) return;
+    const id = window.setTimeout(() => setHeadsUp(null), 5200);
+    return () => window.clearTimeout(id);
+  }, [headsUpShown]);
+  /* chip colours for the bust-out burst and the winner's chip rain */
+  const chipPalette = legend.length ? legend.map((d) => d.color) : ['#d4a940', '#c0392b', '#2e86c1', '#1e8449'];
   const wonRef = useRef<string | null>(null);
   useEffect(() => {
     if (winner && wonRef.current !== winner.id) {
@@ -2176,6 +2256,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-tv-focus-v={hasBg ? focusV : undefined}
       data-tv-compact={tvCompact ? '' : undefined}
       data-tv-gpu={gpu}
+      data-lu={luOn ? '' : undefined}
       data-idle={idle ? '' : undefined}
       /* a real TV on the wall (not the Fold's table preview): the control row
          floats over the picture instead of taking a quarter of its height */
@@ -2250,6 +2331,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         />
       )}
       {hasBg && <div className="tv-bg-scrim" />}
+      {!arranging && <TvAmbient lite={gpu === 'lite'} />}
+      {fpsWanted && <TvFps />}
 
       {/* Corner status row: the music pill sits beside the Live pill, in the same
           dress (panel, hairline, rounded), so it reads as part of the screen rather
@@ -2357,12 +2440,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </div>
       )}
 
-      {flash && (
-        <div className="tv-flash">
-          <div>{t('tv.blindsUp')}</div>
-          <div className="tv-flash-sub">{level && `${level.smallBlind} / ${level.bigBlind}`}</div>
-        </div>
-      )}
+      <TvLevelUp
+        seq={luSeq}
+        title={t('tv.blindsUp')}
+        blinds={level ? `${level.smallBlind} / ${level.bigBlind}` : ''}
+        skin={effTvSkin}
+        chip={luChip}
+        onActive={setLuOn}
+      />
 
       <div
         className="tv-grid"
@@ -2445,36 +2530,54 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         {/* the clock (or, cash game with timer off, just the fixed blinds) */}
         <TvCell id="clock" label={t('tv.panel.clock')} slot={shownLayout.clock} {...cellProps}>
         <main className={`tv-clock ${showTimer ? '' : 'tv-clock-static'}`}>
-          <div className="tv-level">
-            {!showTimer
-              ? manualBlinds
-                ? `${t('tv.cashGame')} · ${t('tv.level', { n: levelIdx + 1 })}`
-                : t('tv.cashGame')
-              : onBreak
-                ? t('tv.break')
-                : t('tv.level', { n: levelIdx + 1 })}
-          </div>
-          <div className="tv-blinds">
-            {onBreak && showTimer ? t('tv.backSoon') : level ? `${level.smallBlind} / ${level.bigBlind}` : '—'}
-            {(!onBreak || !showTimer) && level?.ante ? <span className="tv-ante"> · ante {level.ante}</span> : null}
-          </div>
+          {(() => {
+            const levelEl = (
+              <div className="tv-level">
+                {!showTimer
+                  ? manualBlinds
+                    ? `${t('tv.cashGame')} · ${t('tv.level', { n: levelIdx + 1 })}`
+                    : t('tv.cashGame')
+                  : onBreak
+                    ? t('tv.break')
+                    : t('tv.level', { n: levelIdx + 1 })}
+              </div>
+            );
+            const blindsEl = (
+              <div className="tv-blinds">
+                {onBreak && showTimer ? t('tv.backSoon') : level ? `${level.smallBlind} / ${level.bigBlind}` : '—'}
+                {(!onBreak || !showTimer) && level?.ante ? <span className="tv-ante"> · ante {level.ante}</span> : null}
+              </div>
+            );
+            if (!showTimer) return <>{levelEl}{blindsEl}</>;
+            /* With a clock: level, blinds, countdown and "next" sit inside the ring,
+               which empties as the period runs down (TvDial). */
+            return (
+              <TvDial
+                frac={pct / 100}
+                periodKey={`${levelIdx}:${onBreak}:${periodSeq}`}
+                phase={onBreak ? 'break' : running && seconds <= 30 ? 'urgent' : running && seconds <= 60 ? 'warn' : 'run'}
+                beat={running && !onBreak && seconds > 0 && seconds <= 10}
+                skin={effTvSkin}
+              >
+                {onBreak && (
+                  <div className="tv-cup" aria-hidden>
+                    <span className="tv-cup-steam"><i /><i /><i /></span>☕
+                  </div>
+                )}
+                {levelEl}
+                {blindsEl}
+                <div className={`tv-time ${running && seconds <= 30 ? 'urgent' : ''}`}>{digitCells(fmtClock(seconds))}</div>
+                <div className="tv-next">{onBreak ? '' : next ? t('tv.next', { blinds: `${next.smallBlind} / ${next.bigBlind}` }) : t('tv.finalLevel')}</div>
+                <div className="tv-timeline">
+                  <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
+                  {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
+                  {etaMs && levelsAfter > 0 && <span>{t('tv.endsAround', { t: hhmm(etaMs) })}</span>}
+                </div>
+              </TvDial>
+            );
+          })()}
           {showTimer && (
             <>
-              <div className={`tv-time ${running && seconds <= 30 ? 'urgent' : ''}`}>{digitCells(fmtClock(seconds))}</div>
-              {/* The bar is fed one number a second, so a plain width would tick along
-                  in twelve visible steps a minute. A one-second linear transition on a
-                  transform makes the same numbers read as a bar that simply moves.
-                  Keyed on the period: a new level (or a reset) remounts the bar, so it
-                  snaps back to full instead of sweeping backwards for a second. */}
-              <div className="tv-progress">
-                <i key={`${levelIdx}:${onBreak}:${periodSeq}`} style={{ transform: `scaleX(${pct / 100})` }} />
-              </div>
-              <div className="tv-next">{onBreak ? '' : next ? t('tv.next', { blinds: `${next.smallBlind} / ${next.bigBlind}` }) : t('tv.finalLevel')}</div>
-              <div className="tv-timeline">
-                <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
-                {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
-                {etaMs && levelsAfter > 0 && <span>{t('tv.endsAround', { t: hhmm(etaMs) })}</span>}
-              </div>
               {topMoment && (
                 <div className="tv-topmoment">
                   <span className="tv-topmoment-k">🏅 {t('vote.winner')}</span>
@@ -2911,17 +3014,46 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           <div className="tv-elim-lead">{t('tv.eliminated')}</div>
           <div className="tv-elim-name">{elim.emoji && <span className="tv-emoji">{elim.emoji}</span>}{elim.name}</div>
           <div className="tv-elim-place">{t('tv.finishPlace', { n: elim.place })}</div>
+          <div className="tv-elim-chips" aria-hidden>
+            {Array.from({ length: 8 }, (_, i) => (
+              <i key={i} style={{ ['--i' as string]: i, background: chipPalette[i % chipPalette.length] } as CSSProperties} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* heads-up — the last two, facing each other */}
+      {headsUp && !elim && (
+        <div className="tv-hu" aria-live="polite">
+          <div className="tv-hu-spot" />
+          <div className="tv-hu-k">{t('tv.headsUp')}</div>
+          <div className="tv-hu-row">
+            <span className="tv-hu-p l">{headsUp.a.emoji && <span className="tv-emoji">{headsUp.a.emoji}</span>}{headsUp.a.name}</span>
+            <span className="tv-hu-vs">vs</span>
+            <span className="tv-hu-p r">{headsUp.b.emoji && <span className="tv-emoji">{headsUp.b.emoji}</span>}{headsUp.b.name}</span>
+          </div>
         </div>
       )}
 
       {/* winner celebration — confetti + champion */}
       {celebrate && winner && (
         <div className="tv-overlay tv-celebrate" onClick={() => setCelebrate(false)}>
-          <div className="tv-confetti" aria-hidden>
-            {Array.from({ length: 60 }, (_, i) => (
-              <i key={i} style={{ ['--i' as string]: i } as CSSProperties} />
+          {/* chips raining down, in the colours of the night's own set */}
+          <div className="tv-confetti tv-chiprain" aria-hidden>
+            {Array.from({ length: gpu === 'lite' ? 26 : 48 }, (_, i) => (
+              // scattered, not marching: each chip its own speed and start
+              <i
+                key={i}
+                style={{
+                  ['--i' as string]: i,
+                  background: chipPalette[i % chipPalette.length],
+                  animationDuration: `${2.4 + ((i * 53) % 17) / 10}s`,
+                  animationDelay: `-${((i * 37) % 29) / 10}s`,
+                } as CSSProperties}
+              />
             ))}
           </div>
+          <div className="tv-champ-spot" />
           <div className="tv-champ-cup">🏆</div>
           <div className="tv-champ-name">{winner.emoji && <span className="tv-emoji">{winner.emoji}</span>}{winner.name || 'Player'}</div>
           <div className="tv-champ-sub">{t('tv.champion')}</div>
