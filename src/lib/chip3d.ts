@@ -99,9 +99,17 @@ const keyOf = (r: ChipRenderRequest, dpr: number) =>
     r.view === 'stack' ? r.layer ?? 'all' : 'all'
   }|${dpr}`;
 
+/** Extra resolution for a screen that is scaled after layout — the big screen's own
+ *  zoom (`--tv-scale` and the 4K zoom). Without it a chip drawn for its layout size
+ *  was stretched by that zoom as a bitmap and went soft on the TV. Set by TvMode. */
+let renderBoost = 1;
+export function setChipRenderBoost(k: number) {
+  renderBoost = Number.isFinite(k) && k > 0 ? Math.round(k * 4) / 4 : 1;
+}
+
 /** The device pixel ratio a request renders at — capped, so a 4x phone doesn't melt. */
 const dprOf = (req: ChipRenderRequest) =>
-  Math.min(req.dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1) ?? 1, 2.5);
+  Math.min((req.dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1) ?? 1) * renderBoost, 3);
 
 /**
  * The finished render for this request if it has already been drawn, without touching

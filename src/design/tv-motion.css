@@ -334,3 +334,33 @@
   .tv[data-lu] .tv-cell, .tv-lu-sweep, .tv-lu-chip, .tv-lu-suits, .tv-elim-chips, .tv-hu-spot { animation: none !important; }
   .tv-ambient-dust, .tv-lu-sweep, .tv-lu-chip, .tv-lu-suits, .tv-elim-chips { display: none; }
 }
+
+/* ---------------- crispness, round two ----------------
+   Rule: nothing that carries text may be moving for more than a moment. A running
+   transform puts an element on its own compositor layer, and the TV draws those
+   from a bitmap — at a long stretch, visibly softer than the rest of the board. */
+/* the last ten seconds: the RING beats, the digits stand still and sharp */
+.tv-dial[data-beat] { animation: none; }
+.tv-dial[data-beat] .tv-dial-ring { animation: tv-beat 1s var(--tv-ease) infinite; }
+/* the colour-up pill used to swell and shrink for as long as it was up, its words
+   with it; now a ring pulses round it and the words stay put */
+.tv-colorup { animation: none; position: relative; }
+.tv-colorup::after {
+  content: ''; position: absolute; inset: -4px; border-radius: inherit;
+  border: 2px solid var(--acc); pointer-events: none;
+  animation: tv-ring-pulse 1.6s var(--tv-ease) infinite;
+}
+@keyframes tv-ring-pulse { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12, 1.35); } }
+/* the music pill's entrance no longer holds a transform after it has landed */
+.tv-np { animation-fill-mode: backwards; }
+.tv-np-in { animation-fill-mode: backwards; }
+/* On a TV browser: no endless motion behind the clock's digits either */
+.tv[data-tv-gpu='lite'] .tv-dial-glint::before,
+.tv[data-tv-gpu='lite'] .tv-dial[data-skin='scifi'] .tv-dial-ring::after { animation: none; }
+.tv[data-tv-gpu='lite'] .tv-dial-glint { display: none; }
+/* a player who is out: a muted colour instead of see-through */
+.tv-players-row.out { opacity: 1; color: var(--tv-faint); }
+.tv-players-row.out .tv-players-name, .tv-players-row.out .tv-players-amt { color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .tv-dial[data-beat] .tv-dial-ring, .tv-colorup::after { animation: none !important; }
+}

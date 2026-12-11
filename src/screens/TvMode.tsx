@@ -63,6 +63,7 @@ import TvDial from '../components/TvDial';
 import TvLevelUp from '../components/TvLevelUp';
 import TvAmbient from '../components/TvAmbient';
 import TvFps, { fpsWanted } from '../components/TvFps';
+import { setChipRenderBoost } from '../lib/chip3d';
 
 // The app is intentionally SILENT: on the TV, any sound the browser makes hijacks
 // the user's Sonos (the TV grabs the speaker group from their phone). So all cues
@@ -510,6 +511,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      mirror (which is told this canvas) shows exactly the same picture. */
   const uhdK = mirror ? 1 : Math.min(win.w / 1920, win.h / 1080);
   const hiK = uhdK >= 1.2 ? uhdK : 1;
+  /* Chips are bitmaps: draw them at the size they end up on the glass, zoom included
+     (set during render so the chips' own effects, which run first, already see it). */
+  setChipRenderBoost(mirror ? 1 : hiK * tvScale);
   const canvasW = mirror ? tvScreen.w : win.w / hiK;
   const canvasH = mirror ? tvScreen.h : win.h / hiK;
   const viewportH = canvasH;
@@ -1611,6 +1615,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   );
   /* Every step up the blind ladder gets the level-up moment, whoever moved it. A step
      down (a correction) does not, nor does the level the screen opened on. */
+  useEffect(() => () => setChipRenderBoost(1), []);
   const prevLevelRef = useRef(levelIdx);
   useEffect(() => {
     if (levelIdx > prevLevelRef.current) setLuSeq((n) => n + 1);
