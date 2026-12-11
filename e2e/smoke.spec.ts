@@ -380,10 +380,14 @@ test('a pointer click on the TV control row does not pin it on screen', async ({
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?screen=tv');
   const row = page.locator('.tv-controls');
-  await page.mouse.move(400, 300);
   const more = page.locator('.tv-more-btn');
-  await expect(more).toBeVisible();
+  /* On a slow CI runner the row can already have gone idle (and ignore the pointer)
+     between the first wake and the click — wake it right before each press. */
+  await page.mouse.move(400, 300);
+  await expect(more).toBeVisible({ timeout: 15_000 });
+  await page.mouse.move(410, 310);
   await more.click();
+  await page.mouse.move(400, 300);
   await more.click();
   await page.waitForTimeout(7000);
   await expect(row).toHaveCSS('opacity', '0');
