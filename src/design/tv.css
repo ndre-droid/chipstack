@@ -1530,3 +1530,32 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 /* with "Mehr" open the row is three lines tall: give it a solid foot so the clock's
    small print under it does not read through */
 .tv[data-wall] .tv-controls.is-more { background: linear-gradient(to top, var(--tv-bg-base) 78%, color-mix(in srgb, var(--tv-bg-base) 0%, transparent)); padding-top: clamp(28px, calc(6 * var(--tv-vmin)), 90px); }
+
+/* ---- arranging on the phone (2026-12-11): the corners have to be reachable ----
+   The resize corner is drawn at ~12 screen px in the shrunk picture; a finger needs
+   ~48. The visible corner stays small (it must not hide what it moves), but its
+   touch area reaches --tv-touch (≈ 26 screen px, set by TvMode) further, mostly
+   up and to the left — into its own panel, never past the screen edge. */
+.tv[data-mirror] .tv-cell-size::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--tv-touch, 0px) / var(--tv-mirror-boost, 1));
+  left: calc(-1 * var(--tv-touch, 0px) / var(--tv-mirror-boost, 1));
+  right: calc(-0.35 * var(--tv-touch, 0px) / var(--tv-mirror-boost, 1));
+  bottom: calc(-0.35 * var(--tv-touch, 0px) / var(--tv-mirror-boost, 1));
+}
+/* a panel being arranged lifts its handles over its neighbours', so an enlarged
+   touch area never ends up underneath the next panel's */
+.tv[data-mirror] .tv-cell.is-arranging:hover, .tv[data-mirror] .tv-cell.is-dragging { z-index: 5; }
+/* the picture sits clear of the side edges (Android's back gesture) */
+.tv-mirror[data-arranging] { padding: 0 22px; }
+.tv-mirror[data-arranging] .tv-mirror-stage { margin-top: 12px; }
+/* …and the dock under it holds only what arranging needs: Reset, Done and the
+   tray of panels taken off — the rest of the "More" row was a second screenful
+   of buttons over the very corners being dragged */
+.tv-mirror-dock[data-arranging] .tv-controls > :not(.tv-more),
+.tv-mirror-dock[data-arranging] .tv-more > .tv-group > :not(.tv-arrange-btn):not(.tv-arrange-wrap),
+.tv-mirror-dock[data-arranging] .tv-more > .tv-group:not(:has(.tv-arrange-btn)),
+.tv-mirror-dock[data-arranging] .tv-keyhint,
+.tv-mirror-dock[data-arranging] .tv-build,
+.tv-mirror-dock[data-arranging] .tv-use-tv-wrap { display: none; }

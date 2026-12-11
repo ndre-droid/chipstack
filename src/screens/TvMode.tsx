@@ -506,7 +506,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      window and the dock floats over its foot, fading out like the TV's own row. */
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [dockH, setDockH] = useState(0);
-  const dockBelow = mirror && win.h > win.w;
+  const [arranging, setArranging] = useState(false);
+  /* Arranging on the phone: the dock goes UNDER the picture, never over its foot —
+     lying over it, it took every touch meant for the bottom row's resize corners —
+     and the picture keeps a finger's width from the sides, where Android's back
+     gesture starts and swallowed a drag on a right-hand corner. */
+  const ARRANGE_GUTTER = 22;
+  const dockBelow = mirror && (win.h > win.w || arranging);
   useEffect(() => {
     if (!dock || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setDockH(dock.offsetHeight));
@@ -514,7 +520,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     return () => ro.disconnect();
   }, [dock]);
   /** how far the mirror shrinks the TV canvas to fit this window */
-  const mirrorK = mirror ? fitScale(tvScreen, win.w, dockBelow ? Math.max(120, win.h - dockH) : win.h) : 1;
+  const mirrorK = mirror
+    ? fitScale(tvScreen, win.w - (arranging ? 2 * ARRANGE_GUTTER : 0), dockBelow ? Math.max(120, win.h - dockH - (arranging ? 12 : 0)) : win.h)
+    : 1;
   const tvCompact = viewportH / tvScale < 860;
   /* What this screen can afford to paint. A TV stick or a set-top browser has a
      fraction of a laptop's fill rate, and the big screen leans on exactly the two
@@ -996,7 +1004,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      why. A paired screen that arranges itself now claims its layout instead
      (`tvLayoutOwn`, see store.tsx): its own arrangement stands and the phone's is
      ignored, until "Reset arrangement" hands it back. */
-  const [arranging, setArranging] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   /* The wall clock must move on a screen whose own clock is stopped (cash game). */
   const [wallTick, setWallTick] = useState(0);
@@ -2282,6 +2289,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                  handles) are grown back to a finger's size — they are not part
                  of what the TV shows, so they may differ */
               ['--tv-mirror-boost']: Math.min(1.8, Math.max(1, 0.45 / (mirrorK * tvScale))),
+              /* a finger-sized reach (≈ 26 screen px each way) for the arranging
+                 handles, in the TV canvas's own pixels */
+              ['--tv-touch']: `${Math.round(26 / Math.max(0.05, mirrorK * tvScale))}px`,
             }
           : {}),
         // per-role text size, on top of whatever the layout already worked out
@@ -3068,7 +3078,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      `.tv` is `position: fixed`, and the transform on the canvas makes the canvas its
      containing block — so it fills the TV-sized box exactly as it fills the TV. */
   return (
-    <div className="tv-mirror" data-dock={dockBelow ? 'below' : 'over'}>
+    <div className="tv-mirror" data-dock={dockBelow ? 'below' : 'over'} data-arranging={arranging ? '' : undefined}>
       <div
         className="tv-mirror-stage"
         style={{ width: Math.floor(tvScreen.w * mirrorK), height: Math.floor(tvScreen.h * mirrorK) }}
