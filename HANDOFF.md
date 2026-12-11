@@ -231,7 +231,7 @@ sound would hijack the user's Sonos).
 
 
 ## TV motion pass — branch `feature/tv-motion` (2026-12-11, on top of `ux/tv-4k-overhaul`)
-NOT MERGED, NOT LIVE. Built on the unmerged overhaul branch so the two do not collide.
+MERGED to `main` 2026-12-11 together with `ux/tv-4k-overhaul` (fast-forward to `25b0bb8`), Pages run `48741087006` green — LIVE.
 - `src/design/tv-motion.css` — the motion rulebook (durations/easing/stagger tokens on `.tv`) and
   everything below. Chromium-87 safe (webOS 22): no color-mix/cq units/:has in it.
 - Clock ring (`TvDial`): ring round level/blinds/countdown/next/wall-clock, empties as the period
