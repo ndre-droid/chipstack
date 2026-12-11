@@ -303,8 +303,21 @@ const TvLegend = memo(function TvLegend({
   const ref = useRef<HTMLDivElement>(null);
   const shown = rows.filter((d) => !(retiredBelow > 0 && d.value < retiredBelow));
   useFitRows(ref, shown.length, '.tv-legend-h');
+  /* every 24 s the chips turn over one after another, for a few seconds only */
+  const [wave, setWave] = useState(false);
+  useEffect(() => {
+    let off = 0;
+    const id = window.setInterval(() => {
+      setWave(true);
+      off = window.setTimeout(() => setWave(false), 1100 + shown.length * 180 + 200);
+    }, 24000);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(off);
+    };
+  }, [shown.length]);
   return (
-    <div className="tv-legend" ref={ref}>
+    <div className="tv-legend" ref={ref} data-wave={wave || undefined}>
       <div className="tv-legend-h">{t('tv.chipValues')}</div>
       {/* A retired chip used to stay on the list, greyed out and labelled "out". The
           intent was to explain where it went; the effect was a 5 still drawn on the

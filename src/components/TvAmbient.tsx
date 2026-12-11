@@ -9,7 +9,8 @@ import { memo, useEffect, useState, type CSSProperties } from 'react';
  * so a quarter-size layer stretched four times looks identical and costs a sixteenth
  * of the memory and fill on a 4K canvas.
  *
- * `lite` (a TV browser, or 4K on few cores) keeps the light and halves the dust.
+ * `lite` (a TV browser, or 4K on few cores) keeps the light, standing still, and no
+ * dust: anything moving under the board risks the board being composited soft.
  */
 const AMBIENT_SEED = [
   [8, 0.9, 34, 0], [17, 0.6, 46, 9], [26, 1.1, 39, 21], [33, 0.7, 52, 4], [41, 1, 37, 30],
@@ -25,11 +26,11 @@ const TvAmbient = memo(function TvAmbient({ lite, dust = true }: { lite: boolean
     const id = window.setTimeout(() => setLive(true), 1500);
     return () => window.clearTimeout(id);
   }, []);
-  const motes = lite ? AMBIENT_SEED.filter((_, i) => i % 2 === 0) : AMBIENT_SEED;
+  const motes = AMBIENT_SEED;
   return (
     <div className="tv-ambient" aria-hidden>
       <div className="tv-ambient-light" />
-      {dust && live && (
+      {dust && live && !lite && (
         <div className="tv-ambient-dust">
           {motes.map(([x, s, dur, delay], i) => (
             <i

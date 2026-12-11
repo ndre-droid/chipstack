@@ -207,8 +207,11 @@
 /* Every 24 s each chip turns once round its vertical axis, one after another down
    the list — the picture of a chip being flipped in the fingers. */
 .tv-legend-chip { display: inline-grid; place-items: center; flex-shrink: 0; }
-.tv-legend-chip > * { animation: tv-chip-wave 24s var(--tv-ease) infinite; animation-delay: calc(var(--i, 0) * 180ms + 4s); }
-@keyframes tv-chip-wave { 0% { transform: none; } 4.5% { transform: rotateY(360deg); } 100% { transform: rotateY(360deg); } }
+/* Run by TvLegend switching data-wave on for a few seconds every 24 s, NOT as an
+   endless animation: an infinite one keeps every chip on its own compositor layer
+   all night, which a TV rasterises soft. Between waves nothing is animating. */
+.tv-legend[data-wave] .tv-legend-chip > * { animation: tv-chip-flip 1100ms var(--tv-ease) backwards; animation-delay: calc(var(--i, 0) * 180ms); }
+@keyframes tv-chip-flip { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
 
 /* ---------------- E. ambient: light drifting over the felt, gold dust ---------------- */
 .tv-ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -226,6 +229,11 @@
 .tv[data-tv-skin='scifi'] .tv-ambient-light { background: radial-gradient(closest-side, rgba(80, 220, 255, 0.07), rgba(80, 220, 255, 0)); }
 .tv[data-tv-skin='playful'] .tv-ambient-light { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0)); }
 .tv.has-bg .tv-ambient-light { display: none; }
+/* On a TV browser (gpu 'lite') the light stands still. A layer moving under the
+   board can push the board itself onto a compositor layer, and the TV rasterises
+   those softer than plain painting — sharp cards and digits matter more there than
+   a drifting glow. The light keeps its place mid-left, where it falls on the felt. */
+.tv[data-tv-gpu='lite'] .tv-ambient-light { animation: none; transform: translate(60%, 10%) scale(4.6, 4.2); }
 .tv-ambient-dust { position: absolute; inset: 0; }
 .tv-ambient-dust i {
   position: absolute; bottom: -2%;

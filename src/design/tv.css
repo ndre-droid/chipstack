@@ -1559,3 +1559,34 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-mirror-dock[data-arranging] .tv-keyhint,
 .tv-mirror-dock[data-arranging] .tv-build,
 .tv-mirror-dock[data-arranging] .tv-use-tv-wrap { display: none; }
+
+/* ---- crispness pass (2026-12-11): card faces and anything that was being
+   composited for no reason ------------------------------------------------
+   A TV browser paints at 1920×1080 and the panel stretches that to 4K, so every
+   soft edge is doubled. Three things were making the cards softer than they had to be:
+     1. the kicker cards were dimmed with opacity + filter — both send the card
+        through an off-screen pass, which a TV composites at a lower scale;
+     2. the casino index was Playfair, whose hairline strokes are a single grey
+        pixel at this size and smear when stretched;
+     3. finished entrance animations kept a transform alive (fill: both), which can
+        keep the panel on its own soft layer all night.
+   Dimmed cards now get their own solid colours, the index a heavy face, and the
+   entrance is opacity only. (No color-mix() here: the LG's Chromium 87 drops it.) */
+.tv {
+  --tvh-kick-face: #8a9a93;
+  --tvh-kick-ink: #3f4b47;
+  --tvh-rank-font: 'Barlow Condensed', var(--font-numeric);
+}
+.tv[data-tv-skin='casino'] { --tvh-kick-face: #8d987f; --tvh-kick-ink: #414836; --tvh-rank-font: 'Barlow Condensed', var(--font-numeric); }
+.tv[data-tv-skin='pokernacht'] { --tvh-kick-face: #8f7f7c; --tvh-kick-ink: #45393a; }
+.tv[data-tv-skin='scifi'] { --tvh-kick-face: #141b2c; --tvh-kick-ink: #56688c; --tvh-rank-font: var(--tv-num); }
+.tv[data-tv-skin='playful'] { --tvh-kick-face: #e6dccb; --tvh-kick-ink: #a59882; --tvh-rank-font: var(--tv-num); }
+.tvh-card.is-kicker {
+  opacity: 1; filter: none;
+  background: var(--tvh-kick-face); color: var(--tvh-kick-ink);
+  border-color: transparent; box-shadow: none;
+}
+.tvh-r { font-size: calc(var(--row) * 0.4); font-weight: 700; letter-spacing: 0; }
+.tvh-suit { width: calc(var(--row) * 0.36); height: calc(var(--row) * 0.36); shape-rendering: geometricPrecision; }
+.tv-hands, .tv-legend { animation: tv-fade-in 600ms var(--ease-out) backwards; }
+@keyframes tv-fade-in { from { opacity: 0; } }
