@@ -364,3 +364,128 @@
 @media (prefers-reduced-motion: reduce) {
   .tv-dial[data-beat] .tv-dial-ring, .tv-colorup::after { animation: none !important; }
 }
+
+/* ================= H. more life (Dec 2026) =================
+   Everything here is either short-lived (mounted for a moment, then gone) or a
+   tiny repaint — the crispness rule above still holds. */
+
+/* H1. the spotlight: a soft beam wipes across the whole board every few minutes and
+   right after each level-up. Above the board, so the board stays unlayered. */
+.tv-fx-sweep { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.tv-fx-sweep i {
+  position: absolute; top: -25%; bottom: -25%; left: 0; width: 24%;
+  --beam: 255, 236, 190;
+  background: linear-gradient(100deg, rgba(var(--beam), 0) 0%, rgba(var(--beam), 0.08) 30%, rgba(var(--beam), 0.24) 50%, rgba(var(--beam), 0.08) 70%, rgba(var(--beam), 0) 100%);
+  transform: translateX(-130%) skewX(-16deg);
+  animation: tv-fx-sweep 2600ms cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+.tv-fx-sweep[data-skin='scifi'] i { --beam: 90, 225, 255; }
+.tv-fx-sweep[data-skin='playful'] i { --beam: 255, 255, 255; }
+.tv-fx-sweep[data-skin='pokernacht'] i { --beam: 255, 205, 120; }
+@keyframes tv-fx-sweep { from { transform: translateX(-130%) skewX(-16deg); } to { transform: translateX(560%) skewX(-16deg); } }
+
+/* H2. Sci-Fi: a scan line runs down the screen every 16 s */
+.tv-fx-scan {
+  position: absolute; left: 0; right: 0; top: 0; height: 9%; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, rgba(90, 225, 255, 0) 0%, rgba(90, 225, 255, 0.07) 80%, rgba(140, 240, 255, 0.35) 98%, rgba(90, 225, 255, 0) 100%);
+  transform: translateY(-100%);
+  animation: tv-fx-scan 2300ms linear both;
+}
+@keyframes tv-fx-scan { from { transform: translateY(-100%); } to { transform: translateY(1150%); } }
+
+/* H3. Sci-Fi: a radar wedge turning inside the ring (not on a TV browser) */
+.tv-dial-radar {
+  position: absolute; inset: 4%; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(90, 225, 255, 0) 0deg, rgba(90, 225, 255, 0) 300deg, rgba(90, 225, 255, 0.10) 352deg, rgba(150, 240, 255, 0.28) 360deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 55%, #000 56%);
+          mask: radial-gradient(closest-side, transparent 55%, #000 56%);
+  animation: tv-spin 7s linear infinite;
+}
+.tv[data-tv-gpu='lite'] .tv-dial-radar { display: none; }
+
+/* H4. the last minute: the ring's halo grows towards zero */
+.tv-dial-halo { transition: opacity 1s linear; }
+.tv-dial-halo circle { fill: none; stroke: var(--dial); stroke-linecap: round; transition: stroke-width 1s linear, stroke var(--tv-t-m) var(--tv-ease); }
+.tv-dial-halo circle:first-child { opacity: 0.09; }
+.tv-dial-halo circle:last-child { opacity: 0.2; }
+
+/* H5. a chip catches the light: a sheen passes over one chip at a time. The sheen
+   moves by background-position (a repaint of one small circle), not a transform. */
+.tv-legend-chip { position: relative; }
+.tv-legend-chip[data-glint]::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 65%) no-repeat;
+  background-size: 300% 100%;
+  animation: tv-chip-glint 950ms var(--tv-ease) both;
+}
+@keyframes tv-chip-glint { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+/* H6. the chip leader: a light runs along the underline every 18 s */
+.tv-players-name.leader { position: relative; }
+.tv[data-shine] .tv-players-name.leader::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -0.12em; height: 0.16em; border-radius: 0.1em; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, var(--acc) 45%, #fff6dc 50%, var(--acc) 55%, transparent 100%) no-repeat;
+  background-size: 40% 100%;
+  animation: tv-leader-shine 1500ms var(--tv-ease) both;
+}
+@keyframes tv-leader-shine { from { background-position: -60% 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { background-position: 160% 0; opacity: 0; } }
+
+/* H7. what rises through the light, per look */
+.tv-ambient-dust[data-skin='casino'] i {
+  border-radius: 0; background: #f3d58a;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  width: calc(1.3 * var(--tv-vmin) * var(--s, 1)); height: calc(1.3 * var(--tv-vmin) * var(--s, 1));
+  animation-name: tv-spark;
+}
+@keyframes tv-spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  10% { opacity: 0.5; } 18% { opacity: 0.12; } 26% { opacity: 0.55; } 40% { opacity: 0.18; }
+  50% { transform: translate(2vw, -55vh) scale(1); opacity: 0.5; }
+  65% { opacity: 0.15; } 80% { opacity: 0.4; }
+  100% { opacity: 0; transform: translate(-1vw, -105vh) scale(0.7); }
+}
+.tv[data-tv-skin='playful'] .tv-ambient-dust i {
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.9) 0 12%, rgba(255, 255, 255, 0.08) 14% 100%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  width: calc(1.6 * var(--tv-vmin) * var(--s, 1)); height: calc(1.6 * var(--tv-vmin) * var(--s, 1));
+}
+.tv-ambient-dust[data-skin='playful'] i { animation-name: tv-bubble; }
+@keyframes tv-bubble {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: 0.55; }
+  30% { transform: translate(1.6vw, -30vh); }
+  55% { transform: translate(-1.2vw, -58vh); }
+  85% { opacity: 0.45; }
+  100% { opacity: 0; transform: translate(1vw, -105vh); }
+}
+.tv-ambient-dust[data-skin='scifi'] i {
+  border-radius: 1px; background: #5ae1ff;
+  width: calc(0.42 * var(--tv-vmin) * var(--s, 1)); height: calc(0.42 * var(--tv-vmin) * var(--s, 1));
+  box-shadow: 0 0 calc(0.6 * var(--tv-vmin)) rgba(90, 225, 255, 0.7);
+  animation-name: tv-bits; animation-timing-function: steps(60);
+}
+@keyframes tv-bits {
+  0% { opacity: 0; transform: translate(0, 0); }
+  10% { opacity: 0.6; } 14% { opacity: 0.1; } 18% { opacity: 0.6; }
+  60% { opacity: 0.45; } 64% { opacity: 0; } 68% { opacity: 0.45; }
+  100% { opacity: 0; transform: translate(0, -105vh); }
+}
+.tv-ambient-dust[data-skin='pokernacht'] i {
+  width: auto; height: auto; background: none; border-radius: 0;
+  font-style: normal; line-height: 1; color: var(--acc);
+  font-size: calc(2.2 * var(--tv-vmin) * var(--s, 1));
+  animation-name: tv-suit-rise;
+}
+.tv-ambient-dust[data-skin='pokernacht'] i[data-red] { color: #e25a5a; }
+@keyframes tv-suit-rise {
+  0% { opacity: 0; transform: translate(0, 0) rotate(-20deg); }
+  15% { opacity: 0.36; }
+  50% { transform: translate(2vw, -55vh) rotate(25deg); }
+  85% { opacity: 0.2; }
+  100% { opacity: 0; transform: translate(-1vw, -105vh) rotate(-15deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-fx-sweep, .tv-fx-scan, .tv-dial-radar { display: none; }
+  .tv-legend-chip[data-glint]::after, .tv[data-shine] .tv-players-name.leader::after { animation: none; display: none; }
+}

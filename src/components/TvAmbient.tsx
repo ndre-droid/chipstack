@@ -18,7 +18,12 @@ const AMBIENT_SEED = [
   [86, 0.8, 45, 11], [93, 0.6, 53, 27], [12, 1, 42, 38], [68, 0.9, 47, 40],
 ] as const;
 
-const TvAmbient = memo(function TvAmbient({ lite, dust = true }: { lite: boolean; dust?: boolean }) {
+/* What rises through the light, per look: gold dust (Filz & Gold), twinkling gold
+   sparks (Casino), soap bubbles (Playful), data bits (Sci-Fi), the four suits
+   (Pokernacht). Same seed, same slow timings — only the mote changes. */
+const SUITS = ['♠', '♥', '♦', '♣'];
+
+const TvAmbient = memo(function TvAmbient({ lite, dust = true, skin = 'minimal' }: { lite: boolean; dust?: boolean; skin?: string }) {
   // the dust starts after the first paint, so a TV that is still loading fonts and
   // the roster is not also asked to start fourteen animations
   const [live, setLive] = useState(false);
@@ -31,12 +36,15 @@ const TvAmbient = memo(function TvAmbient({ lite, dust = true }: { lite: boolean
     <div className="tv-ambient" aria-hidden>
       <div className="tv-ambient-light" />
       {dust && live && !lite && (
-        <div className="tv-ambient-dust">
+        <div className="tv-ambient-dust" data-skin={skin}>
           {motes.map(([x, s, dur, delay], i) => (
             <i
               key={i}
               style={{ left: `${x}%`, ['--s' as string]: s, ['--d' as string]: `${dur}s`, ['--w' as string]: `-${delay}s` } as CSSProperties}
-            />
+              data-red={skin === 'pokernacht' && (i % 4 === 1 || i % 4 === 2) ? '' : undefined}
+            >
+              {skin === 'pokernacht' ? SUITS[i % 4] : null}
+            </i>
           ))}
         </div>
       )}

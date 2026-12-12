@@ -62,6 +62,7 @@ import { quipsFor, penaltiesFor, houseRulesFor } from '../lib/quips';
 import TvDial from '../components/TvDial';
 import TvLevelUp from '../components/TvLevelUp';
 import TvAmbient from '../components/TvAmbient';
+import TvFx, { usePulse } from '../components/TvFx';
 import TvFps, { fpsWanted } from '../components/TvFps';
 import { setChipRenderBoost } from '../lib/chip3d';
 
@@ -317,6 +318,23 @@ const TvLegend = memo(function TvLegend({
       window.clearTimeout(off);
     };
   }, [shown.length]);
+  /* between the waves, one chip at a time catches the light — a short sheen, then
+     the next chip down the list a few seconds later */
+  const [glint, setGlint] = useState(-1);
+  useEffect(() => {
+    if (!shown.length) return;
+    let n = 0;
+    let off = 0;
+    const id = window.setInterval(() => {
+      setGlint(n % shown.length);
+      n++;
+      off = window.setTimeout(() => setGlint(-1), 1000);
+    }, 4200);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(off);
+    };
+  }, [shown.length]);
   return (
     <div className="tv-legend" ref={ref} data-wave={wave || undefined}>
       <div className="tv-legend-h">{t('tv.chipValues')}</div>
@@ -329,7 +347,7 @@ const TvLegend = memo(function TvLegend({
           <div className="tv-legend-row" key={d.id}>
             {/* in its own box so the slow wave of turning chips (tv-motion.css) moves
                 the chip alone, never the figures beside it */}
-            <span className="tv-legend-chip" style={{ ['--i' as string]: i, ['--n' as string]: shown.length } as CSSProperties}>
+            <span className="tv-legend-chip" data-glint={glint === i && !wave ? '' : undefined} style={{ ['--i' as string]: i, ['--n' as string]: shown.length } as CSSProperties}>
               <Chip value={d.value} color={d.color} accent={d.accent} size={chipSize} shape={d.shape} />
             </span>
             <span className="tv-legend-v">{d.value}</span>
@@ -2032,6 +2050,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      a level length shortened mid-level, or a phone clock that started on another
      length all leave more seconds than that, and the ring then sat full (or
      clamped) for minutes. The period's own peak covers all three. */
+  /* the chip leader's name catches the light now and then (tv-motion.css) */
+  const leaderShine = usePulse(18_000, 1600, 9000);
   const periodKeyStr = `${levelIdx}:${onBreak}:${periodSeq}`;
   const periodPeak = useRef({ key: '', max: 0 });
   if (periodPeak.current.key !== periodKeyStr) periodPeak.current = { key: periodKeyStr, max: 0 };
@@ -2293,6 +2313,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-tv-compact={tvCompact ? '' : undefined}
       data-tv-gpu={gpu}
       data-lu={luOn ? '' : undefined}
+      data-shine={leaderShine ? '' : undefined}
       data-idle={idle ? '' : undefined}
       /* a real TV on the wall (not the Fold's table preview): the control row
          floats over the picture instead of taking a quarter of its height */
@@ -2370,7 +2391,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         />
       )}
       {hasBg && <div className="tv-bg-scrim" />}
-      {!arranging && <TvAmbient lite={gpu === 'lite'} />}
+      {!arranging && <TvAmbient lite={gpu === 'lite'} skin={effTvSkin} />}
+      {!arranging && <TvFx skin={effTvSkin} levelUpSeq={luSeq} levelUpActive={luOn} />}
       {fpsWanted && <TvFps />}
 
       {/* Corner status row: the music pill sits beside the Live pill, in the same
@@ -2596,6 +2618,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 periodKey={periodKeyStr}
                 phase={onBreak ? 'break' : running && seconds <= 30 ? 'urgent' : running && seconds <= 60 ? 'warn' : 'run'}
                 beat={running && !onBreak && seconds > 0 && seconds <= 10}
+                glow={running && !onBreak && seconds > 0 && seconds <= 60 ? (60 - seconds) / 60 : 0}
                 skin={effTvSkin}
               >
                 {onBreak && (

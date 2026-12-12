@@ -21,6 +21,7 @@ export default function TvDial({
   periodKey,
   phase,
   beat = false,
+  glow = 0,
   skin,
   children,
 }: {
@@ -32,6 +33,8 @@ export default function TvDial({
   phase: 'run' | 'warn' | 'urgent' | 'break';
   /** the last ten seconds: the whole face pulses once a second */
   beat?: boolean;
+  /** the last minute: 0..1, the ring's halo grows as the level runs out */
+  glow?: number;
   skin: string;
   children: ReactNode;
 }) {
@@ -165,6 +168,14 @@ export default function TvDial({
             {skin === 'casino' && <circle className="tv-dial-outer" cx="50" cy="50" r={R + 2.6} />}
             {skin === 'scifi' && <circle className="tv-dial-hud" cx="50" cy="50" r={R + 2.8} />}
             <g transform="rotate(-90 50 50)">
+              {/* the last minute: a soft halo round the arc that thickens towards zero —
+                  two wide faint strokes, no blur filter (one repaint a second) */}
+              {glow > 0 && shown > 0.001 && (
+                <g className="tv-dial-halo" style={{ opacity: Math.min(1, glow) }}>
+                  <circle cx="50" cy="50" r={R} style={{ strokeDasharray: `${C} ${C}`, strokeDashoffset: off, strokeWidth: 3 + 5 * glow }} />
+                  <circle cx="50" cy="50" r={R} style={{ strokeDasharray: `${C} ${C}`, strokeDashoffset: off, strokeWidth: 1.5 + 2.5 * glow }} />
+                </g>
+              )}
               {/* a zero-length dash with a round cap still paints a dot at twelve */}
               <circle
                 className="tv-dial-arc"
@@ -196,6 +207,7 @@ export default function TvDial({
             )}
           </svg>
           <div className="tv-dial-glint" />
+          {skin === 'scifi' && <div className="tv-dial-radar" />}
         </div>
       )}
       {children}

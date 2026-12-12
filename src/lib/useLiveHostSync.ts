@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from '../store';
 import { firebaseConfigured } from './firebaseConfig';
 import { backgroundOf, backgroundSignature, liveSignature } from './liveData';
+import { onAppResume } from './appResume';
 import { pushDelay } from './pushPacing';
 import { setTvScreen } from './tvScreen';
 import {
@@ -57,6 +58,8 @@ export function useLiveHostSync() {
   const lastPush = useRef<number | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  /** bumped after a long absence: the session listener is torn down and rebuilt */
+  const [resub, setResub] = useState(0);
 
   const hosting = firebaseConfigured && liveSessionRole === 'host' && !!liveSessionCode;
   // A cheap string that changes iff something the TV mirrors changes. Paced, so a
@@ -165,28 +168,36 @@ export function useLiveHostSync() {
       unsub?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveSessionCode, liveSessionRole]);
+  }, [liveSessionCode, liveSessionRole, resub]);
 
   /* Coming back to the phone is the other moment the TV may be behind: Android can
-     freeze or discard a backgrounded tab mid-write, and the queue's own
-     visibility hook can only re-send what is still pending — it cannot know about a
-     write that was dropped on the floor. Re-sending the current state costs one
-     write and removes a whole class of "I had to press Push". */
+     freeze or discard a backgrounded app mid-write, and the queue's own hook can
+     only re-send what is still pending — it cannot know about a write that was
+     dropped on the floor. So on EVERY return (see lib/appResume — inside the APK the
+     page is often not told it was hidden): say "still here", re-send the table, and
+     flush. After a real absence (> 30 s) the connection itself is suspect too: the
+     Firestore stream is rebuilt and the session listener re-opened, which is what
+     a reload used to do by hand. */
   useEffect(() => {
     if (!firebaseConfigured || liveSessionRole !== 'host' || !liveSessionCode) return;
     const code = liveSessionCode;
-    const wake = () => {
-      if (document.hidden) return;
+    return onAppResume((away) => {
+      void (async () => {
+        try {
+          const live = await import('./liveSession');
+          if (away > 30_000) {
+            await live.kickConnection();
+            setResub((n) => n + 1);
+          }
+          await live.hostHeartbeat(code);
+        } catch {
+          /* offline — the queue retries the data, the next beat covers the rest */
+        }
+      })();
       lastPush.current = Date.now();
       queueData(code, () => stateRef.current);
       flushLiveSync();
-    };
-    document.addEventListener('visibilitychange', wake);
-    window.addEventListener('focus', wake);
-    return () => {
-      document.removeEventListener('visibilitychange', wake);
-      window.removeEventListener('focus', wake);
-    };
+    });
   }, [liveSessionCode, liveSessionRole]);
 
   /* Say "still here". A table where nothing happens for ten minutes (no rebuy, no
@@ -216,22 +227,12 @@ export function useLiveHostSync() {
           /* offline, or the session is gone — the next beat covers it */
         });
     };
-    const wake = () => {
-      if (!document.hidden) beat();
-    };
+    // the beat on the way back is sent by the resume effect above
     beat();
     const id = window.setInterval(beat, HEARTBEAT_MS);
-    document.addEventListener('visibilitychange', wake);
-    window.addEventListener('focus', wake);
-    /* Android's Page Lifecycle: a discarded-then-restored tab gets `resume` and may
-       never see a visibility change. Harmless where it isn't implemented. */
-    window.addEventListener('resume', wake);
     return () => {
       stopped = true;
       window.clearInterval(id);
-      document.removeEventListener('visibilitychange', wake);
-      window.removeEventListener('focus', wake);
-      window.removeEventListener('resume', wake);
     };
   }, [liveSessionCode, liveSessionRole]);
 
