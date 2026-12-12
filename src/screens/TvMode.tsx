@@ -2477,7 +2477,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           dress (panel, hairline, rounded), so it reads as part of the screen rather
           than something laid over it. In the flow, like the Live pill — see tv.css. */}
       {(() => {
-        const np = spotifyNp ?? state.nowPlaying;
+        /* Whichever source is actually playing wins: a paused Spotify must not hide the
+           SoundCloud song the phone reports (and the other way round). */
+        const np = spotifyNp?.playing ? spotifyNp : state.nowPlaying?.playing ? state.nowPlaying : (spotifyNp ?? state.nowPlaying);
         const hasPill = firebaseConfigured && (isTv || isHostView);
         if (!hasPill && !np?.playing && !arranging) return null;
         return (
