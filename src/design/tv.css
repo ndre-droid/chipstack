@@ -1593,3 +1593,7 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tvh-suit { width: calc(var(--row) * 0.36); height: calc(var(--row) * 0.36); shape-rendering: geometricPrecision; }
 .tv-hands, .tv-legend { animation: tv-fade-in 600ms var(--ease-out) backwards; }
 @keyframes tv-fade-in { from { opacity: 0; } }
+
+/* Spotify bubble switch on the TV bar: off reads as off at a glance. */
+.tv-txt.tv-spotify-toggle.off { opacity: .55; text-decoration: line-through; }
+.tv-txt.tv-spotify-toggle.on { color: #1ed760; }

@@ -2960,8 +2960,10 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           {spotifyLoginPossible() &&
             (spotifyOn ? (
               <>
-                <button className="tv-txt" aria-pressed={spotifyShow} onClick={() => setSpotifyShow(!spotifyShow)}>
-                  🎵 Spotify
+                {/* Says its state out loud: a plain "🎵 Spotify" that hid the bubble without
+                    changing looked like a button that does nothing. */}
+                <button className={`tv-txt tv-spotify-toggle ${spotifyShow ? 'on' : 'off'}`} aria-pressed={spotifyShow} onClick={() => setSpotifyShow(!spotifyShow)}>
+                  🎵 Spotify {spotifyShow ? t('tv.spotifyShown') : t('tv.spotifyHidden')}
                 </button>
                 <button className="tv-txt" onClick={spotifyDisconnect} aria-label={t('tv.spotifyDisconnect')} title={t('tv.spotifyDisconnect')}>
                   ⏏
