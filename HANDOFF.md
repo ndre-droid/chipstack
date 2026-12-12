@@ -17,6 +17,7 @@ sound would hijack the user's Sonos).
 - **LIVE WEB APP (primary):** **https://ndre-droid.github.io/chipstack/** — auto-deploys on every
   push to `main`, updates automatically, runs offline after first load. This is the main way the
   user runs it (and the only way the TV runs it — see TV/Live below).
+- **MUSIC BUBBLE NATIVE PART (2026-12-12) — `b3a9a4d` on `main`, APK run `48971738202` + Pages run `48971739923` green → IN SYNC:** added `NowPlayingPlugin.java` + `NowPlayingListener.java` (notification-listener → MediaSessionManager), registered in MainActivity + manifest. JS side (`lib/nowPlaying.ts`) already existed but the plugin never did, so the toggle was invisible. Works for SoundCloud/YouTube/any player with media controls. TV now prefers whichever source is *playing* (Spotify-TV-login vs phone). Untested on a real device. Sideloaded APK on Android 13+: user may need App-Info → ⋮ → "Eingeschränkte Einstellungen zulassen" before notification access can be granted.
 - **REDESIGN BRANCH `redesign/felt-gold` (2026-12-07) — MERGED to `main` 2026-12-10 @ `8bd064c` (Pages run `48608679884` green; APK run `48607410810` from the same commit → APK / `main` / Pages IN SYNC):** ground-up UI redesign —
   design tokens in `src/design/` (tokens → base/shell/controls/plan/features/motion, three
   phone styles: Filz & Gold default + light/dark, Casino, Sci-Fi; TV looks rebased on the same
