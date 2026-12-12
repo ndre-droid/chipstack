@@ -1,4 +1,4 @@
-import { autoTvScale, clampTvScale, isTouchScreen, isTvBrowser, TV_SCALE_MAX, TV_SCALE_MIN } from './tvScale.ts';
+import { autoTvScale, clampTvScale, isConsoleBrowser, isTouchScreen, isTvBrowser, TV_SCALE_MAX, TV_SCALE_MIN } from './tvScale.ts';
 
 /**
  * How big the big screen draws itself is a guess about VIEWING DISTANCE, and the
@@ -65,6 +65,15 @@ console.log('\nauto scale: viewing distance, not pixel count');
   eq('a laptop standing in for the TV is still boosted', withDevice(LAPTOP, autoTvScale), 1.3);
   eq('a tall monitor a notch less', withDevice(MONITOR, autoTvScale), 1.2);
   eq('a TV browser keeps the sizing it was tuned for', withDevice(TV, autoTvScale), 1.1);
+}
+
+console.log('\nconsoles get the full effects');
+{
+  const XBOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox Series X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0';
+  const LG = 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36 WebAppManager';
+  eq('Edge on an Xbox is a console', isConsoleBrowser(XBOX), true);
+  eq('…and not taken for a TV browser', isTvBrowser(XBOX), false);
+  eq('the LG browser is not a console', isConsoleBrowser(LG), false);
 }
 
 console.log('\nthe factor stays in range');
