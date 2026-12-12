@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Sonos speakers only speak plain http on :1400 inside the home network, at IPs
-     nobody can list in advance, so cleartext is allowed app-wide. Everything the app
-     loads from the internet (GitHub Pages, Firebase) is https anyway. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
-</network-security-config>

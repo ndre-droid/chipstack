@@ -1202,9 +1202,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.moreSettings': 'Style, background & more',
 
     'tv.modMusic': 'Music on the TV',
-    'tv.spotifyShown': 'on',
-    'tv.spotifyHidden': 'off',
-    'tv.modMusicDesc': 'Song from your Sonos speakers (SoundCloud, Spotify …) as a bubble — phone in the same Wi-Fi',
+    'tv.modMusicDesc': 'Song from Spotify, SoundCloud, YouTube … as a bubble',
     'tv.fx': 'Effects',
     'tv.fxDesc': 'Motion on the big screen. Auto keeps it light on a TV browser so text stays sharp.',
     'tv.fxAuto': 'Auto',
@@ -2435,9 +2433,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'tv.moreSettings': 'Stil, Hintergrund & mehr',
 
     'tv.modMusic': 'Musik am TV',
-    'tv.spotifyShown': 'an',
-    'tv.spotifyHidden': 'aus',
-    'tv.modMusicDesc': 'Song von deinen Sonos-Boxen (SoundCloud, Spotify …) als Blase – Handy im selben WLAN',
+    'tv.modMusicDesc': 'Song aus Spotify, SoundCloud, YouTube … als Blase',
     'tv.fx': 'Effekte',
     'tv.fxDesc': 'Bewegung auf dem großen Bildschirm. „Automatisch“ hält es im TV-Browser sparsam, damit Text scharf bleibt.',
     'tv.fxAuto': 'Automatisch',

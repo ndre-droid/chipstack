@@ -752,11 +752,11 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      bubble shows whatever the account plays. Showing it is a per-screen choice. */
   const spotifyOn = useSpotifyConnected();
   const [spotifyShow, setSpotifyShowState] = useState(() => {
-    try { return localStorage.getItem('chipstack.spotify.show') !== '0'; } catch { return true; }
+    try { return localStorage.getItem('chipstack.spotify.show2') !== '0'; } catch { return true; }
   });
   const setSpotifyShow = (v: boolean) => {
     setSpotifyShowState(v);
-    try { localStorage.setItem('chipstack.spotify.show', v ? '1' : '0'); } catch { /* private mode */ }
+    try { localStorage.setItem('chipstack.spotify.show2', v ? '1' : '0'); } catch { /* private mode */ }
   };
   const spotifyNp = useSpotifyNowPlaying(spotifyOn && spotifyShow);
   const [cyclePhase, setCyclePhase] = useState(false);
@@ -2477,9 +2477,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           dress (panel, hairline, rounded), so it reads as part of the screen rather
           than something laid over it. In the flow, like the Live pill — see tv.css. */}
       {(() => {
-        /* Whichever source is actually playing wins: a paused Spotify must not hide the
-           SoundCloud song the phone reports (and the other way round). */
-        const np = spotifyNp?.playing ? spotifyNp : state.nowPlaying?.playing ? state.nowPlaying : (spotifyNp ?? state.nowPlaying);
+        const np = spotifyNp ?? state.nowPlaying;
         const hasPill = firebaseConfigured && (isTv || isHostView);
         if (!hasPill && !np?.playing && !arranging) return null;
         return (
@@ -2960,10 +2958,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           {spotifyLoginPossible() &&
             (spotifyOn ? (
               <>
-                {/* Says its state out loud: a plain "🎵 Spotify" that hid the bubble without
-                    changing looked like a button that does nothing. */}
-                <button className={`tv-txt tv-spotify-toggle ${spotifyShow ? 'on' : 'off'}`} aria-pressed={spotifyShow} onClick={() => setSpotifyShow(!spotifyShow)}>
-                  🎵 Spotify {spotifyShow ? t('tv.spotifyShown') : t('tv.spotifyHidden')}
+                <button className="tv-txt" aria-pressed={spotifyShow} onClick={() => setSpotifyShow(!spotifyShow)}>
+                  🎵 Spotify
                 </button>
                 <button className="tv-txt" onClick={spotifyDisconnect} aria-label={t('tv.spotifyDisconnect')} title={t('tv.spotifyDisconnect')}>
                   ⏏
