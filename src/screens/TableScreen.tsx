@@ -97,6 +97,11 @@ export default function TableScreen() {
   const [island, setIsland] = useState(false);
   useEffect(() => {
     const strip = stripRef.current;
+    /* In the side column (unfolded Fold) the strip is never an island. The state
+       could carry over, though: scrolled on the folded phone, then unfolded, the
+       pill stayed a pill in the column — an oval squeezed round the clock, without
+       its level and TV button — until the page was scrolled again. */
+    if (strip?.closest('.screen-support') && island) setIsland(false);
     const scroller = strip?.closest('.screen') as HTMLElement | null;
     if (!strip || !scroller) return;
     let raf = 0;

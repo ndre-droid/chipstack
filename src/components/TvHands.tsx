@@ -45,12 +45,12 @@ function SuitIcon({ suit }: { suit: Suit }) {
 }
 
 /** `cols`: 2 lays the ten hands out as two columns of five (wide panels). */
-function TvHands({ cols = 1 }: { cols?: 1 | 2 }) {
+function TvHands({ cols = 1, swap = null }: { cols?: 1 | 2; swap?: 'out' | 'in' | null }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useFitRows(ref, Math.ceil(HANDS.length / cols), '.tvh-head');
   return (
-    <div className="tv-hands" data-cols={cols} ref={ref} role="list" aria-label={t('hands.title')}>
+    <div className="tv-hands" data-cols={cols} data-swap={swap ?? undefined} ref={ref} role="list" aria-label={t('hands.title')}>
       <div className="tv-legend-h tvh-head">
         <span>{t('hands.title')}</span>
         <span className="tvh-order">▲ {t('hands.strongest')}</span>

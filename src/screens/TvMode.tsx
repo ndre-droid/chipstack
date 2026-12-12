@@ -347,6 +347,7 @@ const TvLegend = memo(function TvLegend({
   chipSize,
   retiredBelow,
   motion = true,
+  swap = null,
 }: {
   rows: Denomination[];
   unitValue: number;
@@ -356,6 +357,8 @@ const TvLegend = memo(function TvLegend({
   retiredBelow: number;
   /** the turning wave and the sheen (Effects → chips) */
   motion?: boolean;
+  /** chips ⇄ hands choreography stage (tv-motion.css, "panel swap") */
+  swap?: 'out' | 'in' | null;
 }) {
   const t = useT();
   const { money } = useFmt();
@@ -394,7 +397,7 @@ const TvLegend = memo(function TvLegend({
     };
   }, [shown.length, motion]);
   return (
-    <div className="tv-legend" ref={ref} data-wave={wave || undefined}>
+    <div className="tv-legend" ref={ref} data-wave={wave || undefined} data-swap={swap ?? undefined}>
       <div className="tv-legend-h">{t('tv.chipValues')}</div>
       {/* A retired chip used to stay on the list, greyed out and labelled "out". The
           intent was to explain where it went; the effect was a 5 still drawn on the
@@ -2694,7 +2697,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 periodKey={periodKeyStr}
                 phase={onBreak ? 'break' : running && seconds <= 30 ? 'urgent' : running && seconds <= 60 ? 'warn' : 'run'}
                 beat={running && !onBreak && seconds > 0 && seconds <= 10}
-                radar={fxOn('scifi')}
                 glow={fxOn('halo') && running && !onBreak && seconds > 0 && seconds <= 60 ? (60 - seconds) / 60 : 0}
                 skin={effTvSkin}
               >
@@ -2793,13 +2795,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         <TvCell id="legend" label={t('tv.panel.legend')} slot={shownLayout.legend} onHide={hidePanel} {...cellProps}>
           {/* chips ⇄ hands: the rows leave in a quick stagger and the new ones come
               in behind them (tv-motion.css, "panel swap") instead of a hard cut */}
-          <div className="tv-swap" data-swap={swapStage ?? undefined}>
-            {swapShown ? (
-              <TvHands key="hands" />
-            ) : (
-              <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} motion={fxOn('chips')} />
-            )}
-          </div>
+          {/* (no wrapper element: the cell's layout rules address the panel as its
+              direct child — a wrapper collapsed the chip list on the TV) */}
+          {swapShown ? (
+            <TvHands key="hands" swap={swapStage} />
+          ) : (
+            <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} motion={fxOn('chips')} swap={swapStage} />
+          )}
         </TvCell>
         )}
         {/* chips AND hands: the ranking gets a panel of its own, under the values

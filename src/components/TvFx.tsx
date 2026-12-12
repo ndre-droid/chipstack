@@ -65,7 +65,7 @@ const TvFx = memo(function TvFx({ skin, levelUpSeq, levelUpActive, sweep: sweepO
   }, [sweep]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const scan = usePulse(16_000, 2300, 6000, scifi && skin === 'scifi');
+  const scan = usePulse(30_000, 3200, 8000, scifi && skin === 'scifi');
 
   return (
     <>

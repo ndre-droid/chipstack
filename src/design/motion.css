@@ -221,7 +221,7 @@
   max-width: 1000px;
 }
 .table-sticky > * { transition: opacity var(--motion-base), max-width var(--motion-slow) var(--motion-ease); }
-.table-sticky.is-island {
+.table-sticky.is-island:not(.support-table *) {
   top: calc(var(--sp-2) - var(--space-screen));
   max-width: 300px;
   margin-inline: auto;
