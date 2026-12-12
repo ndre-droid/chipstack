@@ -11,6 +11,7 @@ import { firebaseConfigured } from './lib/firebaseConfig';
 import { IconPlan, IconChips, IconTable, IconCash, IconSettings, IconOptimizer } from './components/Icons';
 import { useT } from './lib/i18n';
 import { useLiveHostSync } from './lib/useLiveHostSync';
+import { useTvBgRestore } from './lib/useTvBgRestore';
 import { flushLiveSync, queueData } from './lib/liveSyncQueue';
 import { useNativeDeepLink, appSchemeUrl } from './lib/deepLink';
 import { runBackHandlers } from './lib/backHandler';
@@ -122,6 +123,7 @@ function AppShell() {
   const { appearance, skin, deviceIsTv, liveSessionCode, liveSessionRole } = state.settings;
   const t = useT();
   useLiveHostSync();
+  useTvBgRestore();
   /* The live state, for the effects that must send it without depending on it. */
   const stateRef = useRef(state);
   stateRef.current = state;

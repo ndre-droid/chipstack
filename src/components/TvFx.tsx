@@ -35,7 +35,7 @@ export function usePulse(every: number, on: number, first = every, enabled = tru
   return active;
 }
 
-const SWEEP_MS = 2600;
+const SWEEP_MS = 3200;
 const SWEEP_EVERY_MS = 4 * 60_000;
 
 const TvFx = memo(function TvFx({ skin, levelUpSeq, levelUpActive, sweep: sweepOn = true, scifi = true }: { skin: string; levelUpSeq: number; levelUpActive: boolean; sweep?: boolean; scifi?: boolean }) {

@@ -32,6 +32,11 @@ export interface TvFxSettings {
   off: TvFxId[];
 }
 
+export type TvBgMemo =
+  | { kind: 'svg'; url: string; tone: number | null }
+  | { kind: 'photo'; key: string }
+  | { kind: 'none' };
+
 export type Skin = 'minimal' | 'casino' | 'playful' | 'scifi' | 'pokernacht';
 export type ChipArt = 'deco' | 'classic' | 'diamond' | 'sunburst';
 /** How chips are drawn everywhere in the app. See `Settings.chipStyle`. */
@@ -143,6 +148,12 @@ export interface Settings {
   levelAlerts: boolean;
   breakEvery: number;       // auto-break every N levels (0 = off)
   tvBackground: string | null; // optional custom TV background image (data URL)
+  /** The background last used with each TV look, so switching Casino → Sci-Fi →
+   *  Casino brings each look's own picture back. Built-ins are kept whole (a few kB);
+   *  a gallery photo only by a fingerprint, resolved against the saved photos. */
+  tvBgBySkin?: Partial<Record<Skin, TvBgMemo>>;
+  /** A restore that needs an async lookup (a saved photo, or a look's default). */
+  tvBgPending?: { kind: 'photo'; key: string } | { kind: 'default'; skin: Skin } | null;
   tvBackgroundFocus: { x: number; y: number } | null; // salience focal point (0..100%) for smart placement
   tvBackgroundTone: number | null; // mean luminance 0..1 of the background, drives scrim strength
   /**

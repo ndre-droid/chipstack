@@ -373,11 +373,11 @@
    right after each level-up. Above the board, so the board stays unlayered. */
 .tv-fx-sweep { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .tv-fx-sweep i {
-  position: absolute; top: -25%; bottom: -25%; left: 0; width: 24%;
+  position: absolute; top: -25%; bottom: -25%; left: 0; width: 30%;
   --beam: 255, 236, 190;
-  background: linear-gradient(100deg, rgba(var(--beam), 0) 0%, rgba(var(--beam), 0.08) 30%, rgba(var(--beam), 0.24) 50%, rgba(var(--beam), 0.08) 70%, rgba(var(--beam), 0) 100%);
+  background: linear-gradient(100deg, rgba(var(--beam), 0) 0%, rgba(var(--beam), 0.035) 28%, rgba(var(--beam), 0.11) 50%, rgba(var(--beam), 0.035) 72%, rgba(var(--beam), 0) 100%);
   transform: translateX(-130%) skewX(-16deg);
-  animation: tv-fx-sweep 2600ms cubic-bezier(0.45, 0, 0.25, 1) both;
+  animation: tv-fx-sweep 3200ms cubic-bezier(0.45, 0, 0.25, 1) both;
 }
 .tv-fx-sweep[data-skin='scifi'] i { --beam: 90, 225, 255; }
 .tv-fx-sweep[data-skin='playful'] i { --beam: 255, 255, 255; }

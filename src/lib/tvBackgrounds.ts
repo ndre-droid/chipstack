@@ -40,7 +40,45 @@ const H = 900;
 // encodeURIComponent leaves ' untouched, which makes an unquoted CSS url() invalid
 // — escape it here too so the value is safe in every context, quoted or not.
 const svgUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
-const wrap = (inner: string) => `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'>${inner}</svg>`;
+const wrap = (inner: string) => `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'>${soften(inner)}</svg>`;
+
+/**
+ * Glows, not discs. The big tinted circles and ellipses under several backgrounds
+ * (a sun behind the skyline, a pool of light on the felt, a nebula) were flat fills
+ * with a low opacity — on a 65" panel they read as hard-edged coins. Each one is
+ * redrawn here as a slightly larger ellipse filled with a radial gradient that fades
+ * to nothing at its rim. Gradients, not an SVG blur filter: a blur over a 1600×900
+ * picture is the kind of work a TV browser does slowly and softly.
+ *
+ * Only big (≥ 90 units) and faint (≤ 0.35) flat shapes qualify — dots, dust, suns
+ * that are meant to be crisp and anything with a stroke stay as drawn.
+ */
+let glowSeq = 0;
+function soften(inner: string): string {
+  glowSeq = 0; // ids per picture: a preset's URL must not depend on load order
+  let defs = '';
+  const glow = (cx: string, cy: string, rx: number, ry: number, color: string, op: number) => {
+    const id = `sg${glowSeq++}`;
+    defs +=
+      `<radialGradient id='${id}'>` +
+      `<stop offset='0' stop-color='${color}' stop-opacity='${Math.min(1, op * 1.7).toFixed(3)}'/>` +
+      `<stop offset='0.42' stop-color='${color}' stop-opacity='${(op * 1.05).toFixed(3)}'/>` +
+      `<stop offset='0.75' stop-color='${color}' stop-opacity='${(op * 0.32).toFixed(3)}'/>` +
+      `<stop offset='1' stop-color='${color}' stop-opacity='0'/></radialGradient>`;
+    return `<ellipse cx='${cx}' cy='${cy}' rx='${Math.round(rx * 1.4)}' ry='${Math.round(ry * 1.4)}' fill='url(#${id})'/>`;
+  };
+  const out = inner
+    .replace(
+      /<circle cx='([\d.-]+)' cy='([\d.-]+)' r='([\d.]+)' fill='(#[0-9a-fA-F]{3,8})' fill-opacity='([\d.]+)'\/>/g,
+      (m, cx, cy, r, c, o) => (+r >= 90 && +o <= 0.35 ? glow(cx, cy, +r, +r, c, +o) : m),
+    )
+    .replace(
+      /<ellipse cx='([\d.-]+)' cy='([\d.-]+)' rx='([\d.]+)' ry='([\d.]+)' fill='(#[0-9a-fA-F]{3,8})' fill-opacity='([\d.]+)'( transform='[^']*')?\/>/g,
+      (m, cx, cy, rx, ry, c, o, tf) =>
+        Math.min(+rx, +ry) >= 90 && +o <= 0.35 ? glow(cx, cy, +rx, +ry, c, +o).replace('/>', `${tf ?? ''}/>`) : m,
+    );
+  return defs ? `<defs>${defs}</defs>${out}` : out;
+}
 
 /**
  * Deterministic pseudo-random, so a generated background produces the SAME data URL
@@ -580,7 +618,170 @@ const highroller = (() => {
   );
 })();
 
-export const TV_BACKGROUNDS: TvBackground[] = [
+
+/* ------------------------------------------------------------ new, Dec 2026 --- */
+
+/** A soft light: a radial gradient that fades to nothing — never a hard disc. */
+const softDot = (id: string, cx: number, cy: number, r: number, color: string, op: number) =>
+  `<radialGradient id='${id}'>${stop(0, color, op)}${stop(0.55, color, op * 0.45)}${stop(1, color, 0)}</radialGradient>` +
+  `<!--dot--><circle cx='${cx}' cy='${cy}' r='${r}' fill='url(#${id})'/>`;
+const splitDots = (parts: string[]) => {
+  // gradients into <defs>, circles into the picture
+  let defs = '';
+  let body = '';
+  for (const p of parts) {
+    const [d, c] = p.split('<!--dot-->');
+    defs += d;
+    body += c;
+  }
+  return { defs, body };
+};
+
+/** Gold hairline frame with small diamonds at the corners — shared by the deco sets. */
+const goldFrame = (inset: number, color = '#d9b45a', op = 0.32) => {
+  const a = inset;
+  const b = inset + 14;
+  const diamond = (x: number, y: number) => `<path d='M${x} ${y - 9} L${x + 9} ${y} L${x} ${y + 9} L${x - 9} ${y} Z'/>`;
+  return (
+    `<g fill='none' stroke='${color}' stroke-opacity='${op}' stroke-width='2'>` +
+    `<rect x='${a}' y='${a}' width='${W - 2 * a}' height='${H - 2 * a}' rx='6'/>` +
+    `<rect x='${b}' y='${b}' width='${W - 2 * b}' height='${H - 2 * b}' rx='4' stroke-opacity='${(op * 0.55).toFixed(2)}' stroke-width='1'/></g>` +
+    `<g fill='${color}' fill-opacity='${(op * 1.3).toFixed(2)}'>${diamond(a, a)}${diamond(W - a, a)}${diamond(a, H - a)}${diamond(W - a, H - a)}</g>`
+  );
+};
+
+/** Filz & Gold: deep felt under a soft top light, framed in a gold hairline. */
+const feltGold = wrap(
+  `<defs>${radial('g', '50%', '30%', '85%', stop('0%', '#1f5a40') + stop('55%', '#0f3a29') + stop('100%', '#06180f'))}</defs>${fill('g')}` +
+    `<ellipse cx='800' cy='160' rx='700' ry='320' fill='#f3dc9a' fill-opacity='0.06'/>` +
+    goldFrame(34),
+);
+
+/** Gold dust settling on dark felt — sparse, uneven, a little light in the middle. */
+const goldDust = (() => {
+  const r = rng(424242);
+  let dust = '';
+  for (let i = 0; i < 90; i++) {
+    const x = Math.round(r() * W);
+    const y = Math.round(r() * H);
+    dust += `<circle cx='${x}' cy='${y}' r='${(r() * 1.8 + 0.5).toFixed(1)}' fill-opacity='${(0.12 + r() * 0.4).toFixed(2)}'/>`;
+  }
+  return wrap(
+    `<defs>${radial('g', '50%', '45%', '80%', stop('0%', '#163a2b') + stop('60%', '#0b231a') + stop('100%', '#040d09'))}</defs>${fill('g')}` +
+      `<ellipse cx='800' cy='420' rx='620' ry='360' fill='#e8c56a' fill-opacity='0.07'/>` +
+      `<g fill='#e8c56a'>${dust}</g>`,
+  );
+})();
+
+/** Pokernacht: wine-dark baize with a faint gold lattice of the four suits. */
+const cardRoom = (() => {
+  const suits = ['♠', '♥', '♦', '♣'];
+  let marks = '';
+  let k = 0;
+  for (let y = 60; y < H + 60; y += 120) {
+    const shift = (y / 120) % 2 ? 80 : 0;
+    for (let x = -40 + shift; x < W + 80; x += 160) {
+      marks += `<text x='${x}' y='${y}'>${suits[k++ % 4]}</text>`;
+    }
+  }
+  return wrap(
+    `<defs>${radial('g', '50%', '42%', '82%', stop('0%', '#5a1424') + stop('60%', '#330a15') + stop('100%', '#12040a'))}</defs>${fill('g')}` +
+      `<g fill='#e0b65c' fill-opacity='0.07' font-size='46' font-family='serif' text-anchor='middle'>${marks}</g>` +
+      `<ellipse cx='800' cy='400' rx='640' ry='340' fill='#ff6a7a' fill-opacity='0.06'/>`,
+  );
+})();
+
+/** Pokernacht: velvet in deep wine, an art-deco gold frame round the edge. */
+const wineGold = wrap(
+  `<defs>${radial('g', '50%', '38%', '85%', stop('0%', '#4a1020') + stop('58%', '#2a0812') + stop('100%', '#0e0306'))}</defs>${fill('g')}` +
+    `<ellipse cx='800' cy='300' rx='620' ry='300' fill='#ffb48a' fill-opacity='0.05'/>` +
+    goldFrame(40, '#e2b75e', 0.38),
+);
+
+/** Sci-Fi: an aurora — two soft bands of light over a dark sky, a few stars. */
+const aurora = (() => {
+  const r = rng(90210);
+  let stars = '';
+  for (let i = 0; i < 110; i++) {
+    stars += `<circle cx='${Math.round(r() * W)}' cy='${Math.round(r() * H * 0.75)}' r='${(r() * 1.3 + 0.3).toFixed(1)}' fill-opacity='${(0.2 + r() * 0.55).toFixed(2)}'/>`;
+  }
+  return wrap(
+    `<defs>${linear('g', stop(0, '#030714') + stop(0.6, '#06122a') + stop(1, '#02040c'))}</defs>${fill('g')}` +
+      `<g fill='#ffffff'>${stars}</g>` +
+      `<ellipse cx='520' cy='330' rx='720' ry='150' fill='#2ee6b8' fill-opacity='0.12' transform='rotate(-12 520 330)'/>` +
+      `<ellipse cx='1080' cy='420' rx='640' ry='130' fill='#7a5cff' fill-opacity='0.12' transform='rotate(-8 1080 420)'/>` +
+      `<ellipse cx='800' cy='760' rx='900' ry='160' fill='#38bdf8' fill-opacity='0.06'/>`,
+  );
+})();
+
+/** Sci-Fi: a hexagon grid that fades out from the middle, like a hangar floor. */
+const hexgrid = (() => {
+  const R = 44;
+  const w = Math.sqrt(3) * R;
+  let cells = '';
+  for (let row = -1, y = 0; y < H + R; row++, y = row * R * 1.5) {
+    for (let x = row % 2 ? w / 2 : 0; x < W + w; x += w) {
+      const d = Math.hypot((x - 800) / 800, (y - 450) / 450);
+      const op = Math.max(0, 0.22 - d * 0.16);
+      if (op < 0.015) continue;
+      let pts = '';
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI / 3) * k + Math.PI / 6;
+        pts += `${(x + Math.cos(a) * (R - 3)).toFixed(1)},${(y + Math.sin(a) * (R - 3)).toFixed(1)} `;
+      }
+      cells += `<polygon points='${pts.trim()}' stroke-opacity='${op.toFixed(3)}'/>`;
+    }
+  }
+  return wrap(
+    `<defs>${radial('g', '50%', '50%', '75%', stop('0%', '#0a2236') + stop('60%', '#061423') + stop('100%', '#02070d'))}</defs>${fill('g')}` +
+      `<ellipse cx='800' cy='450' rx='560' ry='320' fill='#3fe6ff' fill-opacity='0.07'/>` +
+      `<g fill='none' stroke='#5ae1ff' stroke-width='1.6'>${cells}</g>`,
+  );
+})();
+
+/** Casino: lights of the room, out of focus behind the table. */
+const bokeh = (() => {
+  const r = rng(31337);
+  const colors = ['#f0c060', '#ff8a5c', '#f5e3b0', '#e06a8a'];
+  const parts: string[] = [];
+  for (let i = 0; i < 26; i++) {
+    const rad = Math.round(30 + r() * 90);
+    parts.push(softDot(`b${i}`, Math.round(r() * W), Math.round(r() * H * 0.8), rad, colors[i % 4], 0.08 + r() * 0.14));
+  }
+  const { defs, body } = splitDots(parts);
+  return wrap(
+    `<defs>${radial('g', '50%', '60%', '85%', stop('0%', '#2a1a10') + stop('60%', '#150d08') + stop('100%', '#060403'))}${defs}</defs>${fill('g')}${body}`,
+  );
+})();
+
+/** Playful: soap bubbles drifting over a pastel wash. */
+const bubbles = (() => {
+  const r = rng(5150);
+  let rings = '';
+  for (let i = 0; i < 24; i++) {
+    const rad = Math.round(18 + r() * 70);
+    const x = Math.round(r() * W);
+    const y = Math.round(r() * H);
+    rings +=
+      `<circle cx='${x}' cy='${y}' r='${rad}' fill='#ffffff' fill-opacity='0.16' stroke='#ffffff' stroke-opacity='0.7' stroke-width='2'/>` +
+      `<circle cx='${x - rad * 0.35}' cy='${y - rad * 0.38}' r='${Math.max(3, Math.round(rad * 0.16))}' fill='#ffffff' fill-opacity='0.8'/>`;
+  }
+  return wrap(
+    `<defs>${linear('g', stop(0, '#ffd9ec') + stop(0.5, '#e4e0ff') + stop(1, '#cdf3ff'), '1', '1')}</defs>${fill('g')}${rings}`,
+  );
+})();
+
+/** A dark vignette round the edges: puts the board in a pool of light. */
+const VIGNETTE =
+  `<defs><radialGradient id='vig' cx='50%' cy='48%' r='75%'>${stop(0.55, '#000', 0)}${stop(1, '#000', 0.42)}</radialGradient></defs>` +
+  `<rect width='${W}' height='${H}' fill='url(#vig)'/>`;
+const withVignette = (url: string) => {
+  const prefix = 'data:image/svg+xml,';
+  const svg = decodeURIComponent(url.slice(prefix.length));
+  return svgUrl(svg.replace(/<\/svg>$/, `${VIGNETTE}</svg>`));
+};
+
+const RAW_BACKGROUNDS: TvBackground[] = [
   // at the table — felt, cards, chips
   { id: 'felt', name: 'Felt', tone: 0.18, skin: 'casino', group: 'table', url: svgUrl(felt) },
   { id: 'rail', name: 'Table Rail', tone: 0.16, skin: 'casino', group: 'table', url: svgUrl(rail) },
@@ -592,6 +793,10 @@ export const TV_BACKGROUNDS: TvBackground[] = [
   { id: 'baize', name: 'Emerald', tone: 0.2, skin: 'casino', group: 'table', url: svgUrl(baize) },
   { id: 'midnight', name: 'Midnight Baize', tone: 0.14, skin: 'casino', group: 'table', url: svgUrl(midnight) },
   { id: 'burgundy', name: 'Burgundy', tone: 0.13, skin: 'casino', group: 'table', url: svgUrl(burgundy) },
+  { id: 'feltgold', name: 'Felt & Gold', tone: 0.13, skin: 'minimal', group: 'table', url: svgUrl(feltGold) },
+  { id: 'golddust', name: 'Gold Dust', tone: 0.1, skin: 'minimal', group: 'table', url: svgUrl(goldDust) },
+  { id: 'cardroom', name: 'Card Room', tone: 0.12, skin: 'pokernacht', group: 'table', url: svgUrl(cardRoom) },
+  { id: 'winegold', name: 'Wine & Gold', tone: 0.1, skin: 'pokernacht', group: 'deco', url: svgUrl(wineGold) },
   // deco & lounge — the room around the table
   { id: 'deco', name: 'Art Deco', tone: 0.1, skin: 'casino', group: 'deco', url: svgUrl(deco) },
   { id: 'velvet', name: 'Velvet', tone: 0.14, skin: 'casino', group: 'deco', url: svgUrl(velvet) },
@@ -607,15 +812,19 @@ export const TV_BACKGROUNDS: TvBackground[] = [
   { id: 'roulette', name: 'Roulette', tone: 0.18, skin: 'casino', group: 'vegas', url: svgUrl(roulette) },
   { id: 'dice', name: 'Dice', tone: 0.16, skin: 'casino', group: 'vegas', url: svgUrl(dice) },
   { id: 'highroller', name: 'High Roller', tone: 0.19, skin: 'casino', group: 'vegas', url: svgUrl(highroller) },
+  { id: 'bokeh', name: 'Bokeh', tone: 0.12, skin: 'casino', group: 'vegas', url: svgUrl(bokeh) },
   // sci-fi
   { id: 'neon', name: 'Neon', tone: 0.12, skin: 'scifi', group: 'scifi', url: svgUrl(neon) },
   { id: 'horizon', name: 'Horizon', tone: 0.22, skin: 'scifi', group: 'scifi', url: svgUrl(horizon) },
   { id: 'nebula', name: 'Nebula', tone: 0.11, skin: 'scifi', group: 'scifi', url: svgUrl(nebula) },
   { id: 'circuit', name: 'Circuit', tone: 0.09, skin: 'scifi', group: 'scifi', url: svgUrl(circuit) },
   { id: 'datastream', name: 'Datastream', tone: 0.08, skin: 'scifi', group: 'scifi', url: svgUrl(datastream) },
+  { id: 'aurora', name: 'Aurora', tone: 0.09, skin: 'scifi', group: 'scifi', url: svgUrl(aurora) },
+  { id: 'hexgrid', name: 'Hangar', tone: 0.09, skin: 'scifi', group: 'scifi', url: svgUrl(hexgrid) },
   // playful
   { id: 'confetti', name: 'Confetti', tone: 0.82, skin: 'playful', group: 'playful', url: svgUrl(confetti) },
   { id: 'candy', name: 'Candy', tone: 0.84, skin: 'playful', group: 'playful', url: svgUrl(candy) },
+  { id: 'bubbles', name: 'Bubbles', tone: 0.86, skin: 'playful', group: 'playful', url: svgUrl(bubbles) },
   // minimal / neutral
   { id: 'slate', name: 'Slate', tone: 0.14, skin: 'minimal', group: 'minimal', url: svgUrl(slate) },
   { id: 'carbon', name: 'Carbon', tone: 0.09, skin: 'minimal', group: 'minimal', url: svgUrl(carbon) },
@@ -626,6 +835,15 @@ export const TV_BACKGROUNDS: TvBackground[] = [
   { id: 'halloween', name: '🎃 Halloween', tone: 0.16, skin: 'season', group: 'season', url: svgUrl(halloween) },
   { id: 'summer', name: '🌴 Summer', tone: 0.55, skin: 'season', group: 'season', url: svgUrl(summer) },
 ];
+
+/* Every dark background gets the same soft vignette, so the board sits in a pool of
+   light; light ones (playful, paper, summer) stay flat. */
+export const TV_BACKGROUNDS: TvBackground[] = RAW_BACKGROUNDS.map((b) => (b.tone < 0.45 ? { ...b, url: withVignette(b.url) } : b));
+
+/** What a style starts on when it has no background of its own remembered yet:
+ *  Casino on felt, Sci-Fi on neon, Playful on confetti. Filz & Gold and Pokernacht
+ *  bring their own ground, so they start on none. */
+export const DEFAULT_BACKGROUND_OF_SKIN: Partial<Record<Skin, string>> = { casino: 'felt', scifi: 'neon', playful: 'confetti' };
 
 /** Backgrounds drawn for `skin` first, then everything else — the picker's order. */
 export function backgroundsFor(skin: Skin): TvBackground[] {

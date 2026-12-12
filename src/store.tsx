@@ -2,6 +2,7 @@ import { createContext, useContext, useDeferredValue, useEffect, useMemo, useRed
 import type { ReactNode } from 'react';
 import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale, TvStatTiles, NowPlaying, TvFxSettings } from './types';
 import { TV_FX_IDS } from './types';
+import { withBgPerSkin } from './lib/bgPerSkin';
 
 /** A stored or mirrored effects setting, made safe: unknown ids dropped. */
 function normalizeTvFx(v: unknown): TvFxSettings {
@@ -391,7 +392,7 @@ function baseReducer(state: AppState, action: Action): AppState {
       const patch = arranged
         ? { ...base, tvLayoutAt: Math.max(Date.now(), (state.settings.tvLayoutAt ?? 0) + 1) }
         : base;
-      return { ...state, settings: { ...state.settings, ...patch } };
+      return { ...state, settings: withBgPerSkin(state.settings, { ...state.settings, ...patch }, patch) };
     }
     case 'UPDATE_SESSION':
       return { ...state, session: { ...state.session, ...action.patch } };
@@ -1059,6 +1060,8 @@ function migrate(raw: string | null): AppState {
   }
   if (typeof settings.tvShowLegend !== 'boolean') settings.tvShowLegend = true;
   settings.tvFx = normalizeTvFx(settings.tvFx);
+  if (!settings.tvBgBySkin || typeof settings.tvBgBySkin !== 'object') settings.tvBgBySkin = {};
+  settings.tvBgPending = null;
   if (settings.tvMusicPos !== 'left' && settings.tvMusicPos !== 'center') settings.tvMusicPos = 'right';
   if (typeof settings.breakMinutes !== 'number' || settings.breakMinutes < 1) settings.breakMinutes = 5;
   if (typeof settings.breakEvery !== 'number' || settings.breakEvery < 0) settings.breakEvery = 0;
