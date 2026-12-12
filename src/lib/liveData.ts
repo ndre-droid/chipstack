@@ -35,6 +35,7 @@ export interface LiveData {
   tvShowStats?: boolean;
   tvStatTiles?: import('../types').TvStatTiles;
   tvShowLegend?: boolean;
+  tvFx?: import('../types').TvFxSettings;
   tvMusicPos?: 'left' | 'center' | 'right';
   breakMinutes: number;
   breakEvery: number;
@@ -98,6 +99,7 @@ export function dataOf(state: AppState): LiveData {
     tvShowStats: state.settings.tvShowStats ?? true,
     tvStatTiles: state.settings.tvStatTiles,
     tvShowLegend: state.settings.tvShowLegend ?? true,
+    tvFx: state.settings.tvFx ?? { mode: 'auto', off: [] },
     tvMusicPos: state.settings.tvMusicPos ?? 'right',
     breakMinutes: state.settings.breakMinutes ?? 5,
     breakEvery: state.settings.breakEvery ?? 0,

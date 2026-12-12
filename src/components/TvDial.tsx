@@ -22,6 +22,7 @@ export default function TvDial({
   phase,
   beat = false,
   glow = 0,
+  radar = true,
   skin,
   children,
 }: {
@@ -35,6 +36,8 @@ export default function TvDial({
   beat?: boolean;
   /** the last minute: 0..1, the ring's halo grows as the level runs out */
   glow?: number;
+  /** Sci-Fi's turning radar wedge (Effects → Sci-Fi) */
+  radar?: boolean;
   skin: string;
   children: ReactNode;
 }) {
@@ -207,7 +210,7 @@ export default function TvDial({
             )}
           </svg>
           <div className="tv-dial-glint" />
-          {skin === 'scifi' && <div className="tv-dial-radar" />}
+          {skin === 'scifi' && radar && <div className="tv-dial-radar" />}
         </div>
       )}
       {children}

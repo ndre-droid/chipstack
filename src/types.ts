@@ -23,6 +23,15 @@ export interface BlindLevel {
 
 export type Appearance = 'system' | 'light' | 'dark';
 export type AccentId = 'amber' | 'gold' | 'emerald' | 'cyan' | 'cobalt' | 'violet' | 'crimson' | 'coral';
+export type TvFxId =
+  | 'levelUp' | 'sweep' | 'particles' | 'chips' | 'leader' | 'halo'
+  | 'scifi' | 'newPlayer' | 'breakScene' | 'burnIn' | 'panelSwap';
+export const TV_FX_IDS: TvFxId[] = ['levelUp', 'sweep', 'particles', 'chips', 'leader', 'halo', 'scifi', 'newPlayer', 'breakScene', 'burnIn', 'panelSwap'];
+export interface TvFxSettings {
+  mode: 'auto' | 'full' | 'lite';
+  off: TvFxId[];
+}
+
 export type Skin = 'minimal' | 'casino' | 'playful' | 'scifi' | 'pokernacht';
 export type ChipArt = 'deco' | 'classic' | 'diamond' | 'sunburst';
 /** How chips are drawn everywhere in the app. See `Settings.chipStyle`. */
@@ -118,6 +127,10 @@ export interface Settings {
   tvNowPlaying: boolean;
   tvStatTiles: TvStatTiles; // …and which of those tiles
   tvShowLegend: boolean;
+  /** The big screen's motion effects: how much the screen may afford ('auto' guesses
+   *  from the device — a TV browser gets the light version) and which effects are
+   *  switched off. Missing from `off` = on. Mirrored to the TV. */
+  tvFx?: TvFxSettings;
   /** where the music pill sits in the big screen's top row */
   tvMusicPos?: 'left' | 'center' | 'right';    // the right-hand panel (chip values / poker hands)
   breakMinutes: number;     // length of a break, in minutes (default 5)

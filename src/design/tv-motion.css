@@ -489,3 +489,110 @@
   .tv-fx-sweep, .tv-fx-scan, .tv-dial-radar { display: none; }
   .tv-legend-chip[data-glint]::after, .tv[data-shine] .tv-players-name.leader::after { animation: none; display: none; }
 }
+
+/* H8. chips ⇄ hands: the rows sweep out in a quick stagger, the new rows follow in
+   from the other side, the chips turning and the hand cards flipping up as they land.
+   ~330 ms out, ~700 ms in; transforms only while it runs (crispness rule). */
+.tv-swap { display: contents; }
+.tv-swap[data-swap] .tv-legend, .tv-swap[data-swap] .tv-hands { animation: none; }
+.tv-swap[data-swap='out'] .tv-legend-h { animation: tv-swap-out 220ms cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row) { animation: tv-swap-out 200ms cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+@keyframes tv-swap-out { to { opacity: 0; transform: translateX(-14%); } }
+.tv-swap[data-swap='in'] .tv-legend-h { animation: tv-swap-in 360ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row) { animation: tv-swap-in 380ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes tv-swap-in { from { opacity: 0; transform: translateX(16%); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+.tv-swap[data-swap='in'] .tv-legend-chip > * { animation: tv-swap-chip 520ms cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 32ms + 60ms); }
+@keyframes tv-swap-chip { from { transform: rotateY(-180deg) scale(0.7); } to { transform: none; } }
+.tv-swap[data-swap='in'] .tvh-card { animation: tv-swap-card 420ms cubic-bezier(0.2, 0.9, 0.2, 1) 140ms both; transform-origin: 50% 100%; }
+@keyframes tv-swap-card { from { transform: rotateX(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(2) { animation-delay: 0ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(3) { animation-delay: 16ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(4) { animation-delay: 32ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(5) { animation-delay: 48ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(6) { animation-delay: 64ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(7) { animation-delay: 80ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(8) { animation-delay: 96ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(9) { animation-delay: 112ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(10) { animation-delay: 128ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(11) { animation-delay: 144ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(12) { animation-delay: 160ms; }
+.tv-swap[data-swap='out'] :is(.tv-legend-row, .tvh-row):nth-child(13) { animation-delay: 176ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(2) { animation-delay: 0ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(3) { animation-delay: 32ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(4) { animation-delay: 64ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(5) { animation-delay: 96ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(6) { animation-delay: 128ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(7) { animation-delay: 160ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(8) { animation-delay: 192ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(9) { animation-delay: 224ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(10) { animation-delay: 256ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(11) { animation-delay: 288ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(12) { animation-delay: 320ms; }
+.tv-swap[data-swap='in'] :is(.tv-legend-row, .tvh-row):nth-child(13) { animation-delay: 352ms; }
+
+/* H9. the break: a small deck beside the cup, shuffled every eight seconds */
+.tv-break-art { display: flex; align-items: flex-end; justify-content: center; gap: calc(1.6 * var(--tv-vmin)); margin-bottom: calc(0.6 * var(--tv-vmin)); }
+.tv-break-art .tv-cup { margin-bottom: 0; }
+.tv-shuffle {
+  position: relative; width: calc(3.6 * var(--tv-vmin)); height: calc(5 * var(--tv-vmin));
+  --cw: calc(3.6 * var(--tv-vmin)); perspective: 600px;
+}
+.tv-shuffle i, .tv-shuffle b {
+  position: absolute; inset: 0; border-radius: calc(0.45 * var(--tv-vmin));
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 6px),
+    var(--acc);
+  border: calc(0.25 * var(--tv-vmin)) solid #f6f1e4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transform: translate(calc(var(--k, 0) * -1px), calc(var(--k, 0) * -1px));
+}
+.tv-shuffle b { --k: 6; display: grid; place-items: center; transform-style: preserve-3d; }
+.tv-shuffle b span {
+  position: absolute; inset: calc(-0.25 * var(--tv-vmin)); border-radius: inherit; display: grid; place-items: center;
+  background: #fbf8f0; color: #1b1b1b; font-style: normal; font-weight: 700; font-size: calc(2.6 * var(--tv-vmin)); line-height: 1;
+  backface-visibility: hidden; transform: rotateY(180deg);
+}
+.tv-shuffle b[data-red] span { color: #d23a3a; }
+.tv-shuffle[data-run] i[data-half='l'] { animation: tv-shuf-l 2400ms cubic-bezier(0.45, 0, 0.2, 1) both; animation-delay: calc(var(--k) * 30ms); }
+.tv-shuffle[data-run] i[data-half='r'] { animation: tv-shuf-r 2400ms cubic-bezier(0.45, 0, 0.2, 1) both; animation-delay: calc(var(--k) * 30ms); }
+.tv-shuffle[data-run] b { animation: tv-shuf-top 2800ms cubic-bezier(0.45, 0, 0.2, 1) both; }
+@keyframes tv-shuf-l {
+  0% { transform: translate(calc(var(--k) * -1px), calc(var(--k) * -1px)); }
+  22% { transform: translate(calc(var(--cw) * -0.62), 6%) rotate(-14deg); }
+  38% { transform: translate(calc(var(--cw) * -0.62), 6%) rotate(-14deg); }
+  58% { transform: translate(calc(var(--cw) * -0.08), -14%) rotate(-3deg); }
+  72%, 100% { transform: translate(calc(var(--k) * -1px), calc(var(--k) * -1px)); }
+}
+@keyframes tv-shuf-r {
+  0% { transform: translate(calc(var(--k) * -1px), calc(var(--k) * -1px)); }
+  22% { transform: translate(calc(var(--cw) * 0.62), 6%) rotate(14deg); }
+  38% { transform: translate(calc(var(--cw) * 0.62), 6%) rotate(14deg); }
+  58% { transform: translate(calc(var(--cw) * 0.08), -14%) rotate(3deg); }
+  72%, 100% { transform: translate(calc(var(--k) * -1px), calc(var(--k) * -1px)); }
+}
+@keyframes tv-shuf-top {
+  0%, 64% { transform: translate(-6px, -6px); }
+  76% { transform: translate(-6px, -38%) rotateY(180deg) scale(1.12); }
+  90% { transform: translate(-6px, -38%) rotateY(180deg) scale(1.12); }
+  100% { transform: translate(-6px, -6px) rotateY(360deg); }
+}
+
+/* H10. OLED: the screensaver */
+.tv-saver { position: absolute; inset: 0; z-index: 30; background: #000; cursor: none; animation: tv-saver-in 1.2s ease both; }
+@keyframes tv-saver-in { from { opacity: 0; } to { opacity: 1; } }
+.tv-saver-mark {
+  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center;
+  gap: calc(0.8 * var(--tv-vmin)); transition: opacity 1.2s ease; color: rgba(255, 255, 255, 0.55); text-align: center;
+}
+.tv-saver-chip {
+  width: calc(6 * var(--tv-vmin)); height: calc(6 * var(--tv-vmin)); border-radius: 50%;
+  border: calc(0.8 * var(--tv-vmin)) dashed color-mix(in srgb, var(--acc) 70%, #000);
+  box-shadow: inset 0 0 0 calc(0.9 * var(--tv-vmin)) color-mix(in srgb, var(--acc) 35%, #000);
+}
+.tv-saver-time { font-family: var(--tv-digits, var(--tv-num)); font-size: calc(7 * var(--tv-vmin)); line-height: 1; color: rgba(255, 255, 255, 0.45); }
+.tv-saver-label { font-family: var(--tv-head); letter-spacing: 0.3em; text-transform: uppercase; font-size: calc(1.6 * var(--tv-vmin)); color: color-mix(in srgb, var(--acc) 60%, #000); }
+.tv-saver-hint { font-size: calc(1.2 * var(--tv-vmin)); color: rgba(255, 255, 255, 0.25); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-swap[data-swap] *, .tv-shuffle * { animation: none !important; }
+}

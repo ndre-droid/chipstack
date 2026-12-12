@@ -1,4 +1,3 @@
-import { adoptFxParam } from './lib/tvScale';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/orbitron/500.css';
@@ -43,7 +42,6 @@ import ErrorBoundary from './components/ErrorBoundary.tsx';
    build cannot load is the crash most worth surviving. See components/ErrorBoundary. */
 /* A page load that is Spotify handing back a login (?code=…) trades it for tokens
    and returns to the TV screen first; every other load renders straight away. */
-adoptFxParam(); // `?fx=full|lite|auto` — read before App tidies the URL
 completeSpotifyLogin()
   .catch(() => false)
   .then((navigating) => {

@@ -6,7 +6,7 @@ import { addPhoto, addVideo, deletePhoto, deleteVideo, listPhotos, rejectVideo, 
 import { useT } from '../lib/i18n';
 import { useQrDataUrl } from '../lib/qr';
 import { analyzeBackground } from '../lib/imageAnalysis';
-import type { AccentId, Skin, TvTextRole } from '../types';
+import type { AccentId, Skin, TvTextRole, TvFxId } from '../types';
 import { Toggle } from './Toggle';
 import { nowPlayingAccess, nowPlayingAvailable, openNowPlayingSettings } from '../lib/nowPlaying';
 import {
@@ -451,6 +451,52 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
           </div>
         )}
       </div>
+
+      {/* The big screen's motion: how much, and which. Out here with the modules —
+          it is decided looking at the wall ("the sparkles are too much"). */}
+      {(() => {
+        const fx = settings.tvFx ?? { mode: 'auto' as const, off: [] as TvFxId[] };
+        const setFx = (next: Partial<typeof fx>) => dispatch({ type: 'UPDATE_SETTINGS', patch: { tvFx: { ...fx, ...next } } });
+        const rows: [TvFxId, string, string, string | null][] = [
+          ['levelUp', '🎬', t('tv.fx.levelUp'), null],
+          ['sweep', '🔦', t('tv.fx.sweep'), null],
+          ['particles', '✨', t('tv.fx.particles'), t('tv.fx.particlesDesc')],
+          ['chips', '🪙', t('tv.fx.chips'), null],
+          ['panelSwap', '🔁', t('tv.fx.panelSwap'), null],
+          ['leader', '👑', t('tv.fx.leader'), null],
+          ['halo', '⏳', t('tv.fx.halo'), null],
+          ['newPlayer', '🃏', t('tv.fx.newPlayer'), null],
+          ['breakScene', '☕', t('tv.fx.breakScene'), null],
+          ['scifi', '🛰️', t('tv.fx.scifi'), null],
+          ['burnIn', '🛡️', t('tv.fx.burnIn'), t('tv.fx.burnInDesc')],
+        ];
+        return (
+          <div className="card tv-modules tv-fx-card">
+            <div className="tv-side-pick-k">{t('tv.fx')}</div>
+            <div className="segmented tv-side-seg" role="radiogroup" aria-label={t('tv.fx')}>
+              {([['auto', t('tv.fxAuto')], ['full', t('tv.fxFull')], ['lite', t('tv.fxLite')]] as const).map(([id, label]) => (
+                <button key={id} role="radio" aria-checked={fx.mode === id} className={fx.mode === id ? 'active' : ''} onClick={() => setFx({ mode: id })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="faint tv-side-desc">{fx.mode === 'lite' ? t('tv.fxLiteNote') : t('tv.fxDesc')}</div>
+            {rows.map(([id, ic, label, desc]) => {
+              const on = !fx.off.includes(id);
+              return (
+                <div className="tv-mod-row" key={id}>
+                  <span className="tv-mod-ic" aria-hidden>{ic}</span>
+                  <div className="tv-mod-text">
+                    <div className="tv-mod-label">{label}</div>
+                    {desc && <div className="faint tv-mod-desc">{desc}</div>}
+                  </div>
+                  <Toggle on={on} label={label} onChange={() => setFx({ off: on ? [...fx.off, id] : fx.off.filter((x) => x !== id) })} />
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       <button className="tv-bc-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span>⚙ {t('tv.moreSettings')}</span>

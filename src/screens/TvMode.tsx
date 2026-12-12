@@ -2,7 +2,9 @@ import { createPortal } from 'react-dom';
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useStore } from '../store';
-import type { Denomination } from '../types';
+import type { Denomination, TvFxId } from '../types';
+import TvShuffle from '../components/TvShuffle';
+import TvSaver, { useBurnInShift } from '../components/TvSaver';
 import Chip from '../components/Chip';
 import TvHands from '../components/TvHands';
 import NowPlayingIsland from '../components/NowPlayingIsland';
@@ -100,6 +102,39 @@ const digitCells = (text: string) =>
       : <i className="tv-d-sep" key={i}>{c}</i>,
   );
 
+/**
+ * A value that changes with a little choreography: the old content stays up for the
+ * exit (`'out'`), then the new one is swapped in and plays its entrance (`'in'`).
+ * Off: a plain cut, as before.
+ */
+const SWAP_OUT_MS = 330;
+const SWAP_IN_MS = 750;
+function useSwap<T>(value: T, enabled: boolean): [T, 'out' | 'in' | null] {
+  const [shown, setShown] = useState(value);
+  const [stage, setStage] = useState<'out' | 'in' | null>(null);
+  useEffect(() => {
+    if (Object.is(value, shown)) return;
+    if (!enabled) {
+      setShown(value);
+      setStage(null);
+      return;
+    }
+    setStage('out');
+    const a = window.setTimeout(() => {
+      setShown(value);
+      setStage('in');
+    }, SWAP_OUT_MS);
+    return () => window.clearTimeout(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, enabled]);
+  useEffect(() => {
+    if (stage !== 'in') return;
+    const b = window.setTimeout(() => setStage(null), SWAP_IN_MS);
+    return () => window.clearTimeout(b);
+  }, [stage]);
+  return [shown, stage];
+}
+
 /* How big a roster row is allowed to get.
    These three are the whole answer to "the player names are too small on the TV".
    The fitter below never makes a row bigger than the space it has, so a cap is only
@@ -170,6 +205,7 @@ const TvRoster = memo(function TvRoster({
   bounties,
   currency,
   listRef,
+  deal = true,
 }: {
   rows: TvRosterRow[];
   rosterRows: number;
@@ -184,6 +220,8 @@ const TvRoster = memo(function TvRoster({
   bounties: boolean;
   currency: string;
   listRef: React.RefObject<HTMLDivElement | null>;
+  /** a player who sits down mid-game is dealt in like a card (Effects → new player) */
+  deal?: boolean;
 }) {
   const t = useT();
   const { money } = useFmt();
@@ -202,6 +240,22 @@ const TvRoster = memo(function TvRoster({
       const top = el.offsetTop;
       next.set(id, top);
       const was = tops.current.get(id);
+      /* someone new at the table (not the first paint of the list): dealt in —
+         flipped up from flat and slid in from the side, then left alone */
+      if (!calm && deal && was === undefined && tops.current.size > 0 && el.animate) {
+        el.animate(
+          [
+            { transform: 'perspective(600px) translateX(-18%) rotateX(80deg)', opacity: 0 },
+            { transform: 'perspective(600px) translateX(2%) rotateX(-8deg)', opacity: 1, offset: 0.7 },
+            { transform: 'none', opacity: 1 },
+          ],
+          { duration: 650, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        );
+        el.animate(
+          [{ backgroundColor: 'color-mix(in srgb, var(--acc) 22%, transparent)' }, { backgroundColor: 'transparent' }],
+          { duration: 1800, delay: 500, easing: 'ease-out' },
+        );
+      }
       if (!calm && was !== undefined && Math.abs(was - top) > 2 && el.animate) {
         el.animate(
           [{ transform: `translateY(${was - top}px)` }, { transform: 'none' }],
@@ -210,7 +264,7 @@ const TvRoster = memo(function TvRoster({
       }
     });
     tops.current = next;
-  }, [order, listRef]);
+  }, [order, listRef, deal]);
   return (
     <div
       className="tv-players tv-roster"
@@ -292,6 +346,7 @@ const TvLegend = memo(function TvLegend({
   currency,
   chipSize,
   retiredBelow,
+  motion = true,
 }: {
   rows: Denomination[];
   unitValue: number;
@@ -299,6 +354,8 @@ const TvLegend = memo(function TvLegend({
   chipSize: number;
   /** face value of the smallest chip still in play — smaller ones are shown as out */
   retiredBelow: number;
+  /** the turning wave and the sheen (Effects → chips) */
+  motion?: boolean;
 }) {
   const t = useT();
   const { money } = useFmt();
@@ -308,6 +365,7 @@ const TvLegend = memo(function TvLegend({
   /* every 24 s the chips turn over one after another, for a few seconds only */
   const [wave, setWave] = useState(false);
   useEffect(() => {
+    if (!motion) return;
     let off = 0;
     const id = window.setInterval(() => {
       setWave(true);
@@ -317,12 +375,12 @@ const TvLegend = memo(function TvLegend({
       window.clearInterval(id);
       window.clearTimeout(off);
     };
-  }, [shown.length]);
+  }, [shown.length, motion]);
   /* between the waves, one chip at a time catches the light — a short sheen, then
      the next chip down the list a few seconds later */
   const [glint, setGlint] = useState(-1);
   useEffect(() => {
-    if (!shown.length) return;
+    if (!shown.length || !motion) return;
     let n = 0;
     let off = 0;
     const id = window.setInterval(() => {
@@ -334,7 +392,7 @@ const TvLegend = memo(function TvLegend({
       window.clearInterval(id);
       window.clearTimeout(off);
     };
-  }, [shown.length]);
+  }, [shown.length, motion]);
   return (
     <div className="tv-legend" ref={ref} data-wave={wave || undefined}>
       <div className="tv-legend-h">{t('tv.chipValues')}</div>
@@ -565,7 +623,11 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      `drop-shadow` filter around piles of chips that are moving. Both are repainted
      per frame, and at 4K that is what the stutter actually was. Answered once —
      whether this is a TV browser does not change mid-session. */
-  const gpu = useMemo(() => tvGpuBudget(), []);
+  const autoGpu = useMemo(() => tvGpuBudget(), []);
+  /* The effects switches (Big screen → Effects on the phone, mirrored here). */
+  const fxSet = state.settings.tvFx ?? { mode: 'auto' as const, off: [] as TvFxId[] };
+  const gpu = fxSet.mode === 'auto' ? autoGpu : fxSet.mode;
+  const fxOn = (id: TvFxId) => !fxSet.off.includes(id);
   /* How big a chip may be drawn on the big screen. The row already fills the width on
      its own; this is the height bound, because a pile of eleven plus the room a chip
      falls through is roughly two and a half chips tall. Measured against the SCALED
@@ -701,6 +763,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     return () => window.clearInterval(id);
   }, [handsMode]);
   const sideShowsHands = handsMode === 'on' || (handsMode === 'cycle' && cyclePhase);
+  const [swapShown, swapStage] = useSwap(sideShowsHands, fxOn('panelSwap'));
   const [liveLost, setLiveLost] = useState(false); // the session listener dropped and is re-opening
   const [connectToast, setConnectToast] = useState(false); // brief "phone connected" cue
   /* When the host phone last said anything. Android silently discards a
@@ -821,6 +884,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvShowStats: data.tvShowStats ?? true,
                 tvStatTiles: data.tvStatTiles,
                 tvShowLegend: data.tvShowLegend ?? true,
+                tvFx: data.tvFx,
                 tvMusicPos: data.tvMusicPos ?? 'right',
                 breakMinutes: data.breakMinutes,
                 breakEvery: data.breakEvery,
@@ -2050,8 +2114,10 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      a level length shortened mid-level, or a phone clock that started on another
      length all leave more seconds than that, and the ring then sat full (or
      clamped) for minutes. The period's own peak covers all three. */
+  /* OLED: the board drifts a few pixels every three minutes (TvSaver) */
+  const burnShift = useBurnInShift(fxOn('burnIn') && (isTv || deviceIsTv));
   /* the chip leader's name catches the light now and then (tv-motion.css) */
-  const leaderShine = usePulse(18_000, 1600, 9000);
+  const leaderShine = usePulse(18_000, 1600, 9000, fxOn('leader'));
   const periodKeyStr = `${levelIdx}:${onBreak}:${periodSeq}`;
   const periodPeak = useRef({ key: '', max: 0 });
   if (periodPeak.current.key !== periodKeyStr) periodPeak.current = { key: periodKeyStr, max: 0 };
@@ -2322,6 +2388,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       data-tv-shape={tvShape({ w: canvasW, h: canvasH })}
       style={{
         ['--tv-scale']: tvScale,
+        ...(burnShift[0] || burnShift[1] ? { translate: `${burnShift[0]}px ${burnShift[1]}px` } : {}),
         ...(hiK > 1
           ? {
               zoom: hiK,
@@ -2391,8 +2458,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         />
       )}
       {hasBg && <div className="tv-bg-scrim" />}
-      {!arranging && <TvAmbient lite={gpu === 'lite'} skin={effTvSkin} />}
-      {!arranging && <TvFx skin={effTvSkin} levelUpSeq={luSeq} levelUpActive={luOn} />}
+      {!arranging && <TvAmbient lite={gpu === 'lite'} skin={effTvSkin} dust={fxOn('particles')} />}
+      {!arranging && <TvSaver
+          enabled={fxOn('burnIn') && (isTv || deviceIsTv)}
+          paused={!running || !showTimer}
+          activity={state}
+          label={t('tv.saverLabel')}
+          hint={t('tv.saverHint')}
+          lang={language ?? 'de'}
+        />}
+      {!arranging && <TvFx skin={effTvSkin} levelUpSeq={luSeq} levelUpActive={luOn} sweep={fxOn('sweep')} scifi={fxOn('scifi')} />}
       {fpsWanted && <TvFps />}
 
       {/* Corner status row: the music pill sits beside the Live pill, in the same
@@ -2501,14 +2576,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         </div>
       )}
 
-      <TvLevelUp
+      {fxOn('levelUp') && <TvLevelUp
         seq={luSeq}
         title={t('tv.blindsUp')}
         blinds={level ? `${level.smallBlind} / ${level.bigBlind}` : ''}
         skin={effTvSkin}
         chip={luChip}
         onActive={setLuOn}
-      />
+      />}
 
       <div
         className="tv-grid"
@@ -2576,6 +2651,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               bounties={bountyMode && !isCash}
               currency={currency}
               listRef={rosterListRef}
+              deal={fxOn('newPlayer')}
             />
           </TvCell>
         )}
@@ -2618,12 +2694,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 periodKey={periodKeyStr}
                 phase={onBreak ? 'break' : running && seconds <= 30 ? 'urgent' : running && seconds <= 60 ? 'warn' : 'run'}
                 beat={running && !onBreak && seconds > 0 && seconds <= 10}
-                glow={running && !onBreak && seconds > 0 && seconds <= 60 ? (60 - seconds) / 60 : 0}
+                radar={fxOn('scifi')}
+                glow={fxOn('halo') && running && !onBreak && seconds > 0 && seconds <= 60 ? (60 - seconds) / 60 : 0}
                 skin={effTvSkin}
               >
                 {onBreak && (
-                  <div className="tv-cup" aria-hidden>
-                    <span className="tv-cup-steam"><i /><i /><i /></span>☕
+                  <div className="tv-break-art" aria-hidden>
+                    <div className="tv-cup">
+                      <span className="tv-cup-steam"><i /><i /><i /></span>☕
+                    </div>
+                    {fxOn('breakScene') && <TvShuffle />}
                   </div>
                 )}
                 {levelEl}
@@ -2711,11 +2791,15 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         <Column side="right" on={!placed}>
         {tvShowLegend !== false && (
         <TvCell id="legend" label={t('tv.panel.legend')} slot={shownLayout.legend} onHide={hidePanel} {...cellProps}>
-          {sideShowsHands ? (
-            <TvHands key="hands" />
-          ) : (
-            <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} />
-          )}
+          {/* chips ⇄ hands: the rows leave in a quick stagger and the new ones come
+              in behind them (tv-motion.css, "panel swap") instead of a hard cut */}
+          <div className="tv-swap" data-swap={swapStage ?? undefined}>
+            {swapShown ? (
+              <TvHands key="hands" />
+            ) : (
+              <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} motion={fxOn('chips')} />
+            )}
+          </div>
         </TvCell>
         )}
         {/* chips AND hands: the ranking gets a panel of its own, under the values

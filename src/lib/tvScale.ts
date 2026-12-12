@@ -71,33 +71,8 @@ export function isConsoleBrowser(ua = typeof navigator === 'undefined' ? '' : na
   return /xbox/i.test(ua);
 }
 
-/** `?fx=full` / `?fx=lite` on the TV's URL pins the budget on that device (stored);
- *  `?fx=auto` forgets it. For trying the full effects on a set that was guessed. */
-const FX_KEY = 'chipstack.tvfx';
-/** Called from main.tsx before React: the app tidies its URL on the way in, so by the
- *  time the big screen asks, the query string may already be gone. */
-export function adoptFxParam(): void {
-  try {
-    const q = new URLSearchParams(window.location.search).get('fx');
-    if (q === 'full' || q === 'lite') localStorage.setItem(FX_KEY, q);
-    else if (q === 'auto') localStorage.removeItem(FX_KEY);
-  } catch {
-    /* no storage — the automatic guess stands */
-  }
-}
-function pinnedBudget(): 'full' | 'lite' | null {
-  try {
-    const v = localStorage.getItem(FX_KEY);
-    return v === 'full' || v === 'lite' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
 export function tvGpuBudget(): 'full' | 'lite' {
   if (typeof navigator === 'undefined') return 'full';
-  const pinned = typeof window === 'undefined' ? null : pinnedBudget();
-  if (pinned) return pinned;
   // checked before the core count: a console may report few cores to the browser
   if (isConsoleBrowser()) return 'full';
   if (isTvBrowser()) return 'lite';

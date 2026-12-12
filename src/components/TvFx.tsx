@@ -38,7 +38,7 @@ export function usePulse(every: number, on: number, first = every, enabled = tru
 const SWEEP_MS = 2600;
 const SWEEP_EVERY_MS = 4 * 60_000;
 
-const TvFx = memo(function TvFx({ skin, levelUpSeq, levelUpActive }: { skin: string; levelUpSeq: number; levelUpActive: boolean }) {
+const TvFx = memo(function TvFx({ skin, levelUpSeq, levelUpActive, sweep: sweepOn = true, scifi = true }: { skin: string; levelUpSeq: number; levelUpActive: boolean; sweep?: boolean; scifi?: boolean }) {
   /* the spotlight: on a timer, and once the level-up scene has lifted */
   const [sweep, setSweep] = useState(0);
   const timer = useRef(0);
@@ -65,11 +65,11 @@ const TvFx = memo(function TvFx({ skin, levelUpSeq, levelUpActive }: { skin: str
   }, [sweep]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const scan = usePulse(16_000, 2300, 6000, skin === 'scifi');
+  const scan = usePulse(16_000, 2300, 6000, scifi && skin === 'scifi');
 
   return (
     <>
-      {showSweep && <div className="tv-fx-sweep" key={sweep} data-skin={skin} aria-hidden><i /></div>}
+      {sweepOn && showSweep && <div className="tv-fx-sweep" key={sweep} data-skin={skin} aria-hidden><i /></div>}
       {scan && <div className="tv-fx-scan" aria-hidden />}
     </>
   );

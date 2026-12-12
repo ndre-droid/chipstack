@@ -1,6 +1,15 @@
 import { createContext, useContext, useDeferredValue, useEffect, useMemo, useReducer, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale, TvStatTiles, NowPlaying } from './types';
+import type { AppState, CarryBalance, ChipSet, Denomination, TimelineEvent, BlindLevel, Preset, Settings, SessionConfig, LedgerPlayer, AccentId, Skin, ChipArt, LeagueGame, Moment, CountingProgress, Person, TvLayout, TvTextScale, TvStatTiles, NowPlaying, TvFxSettings } from './types';
+import { TV_FX_IDS } from './types';
+
+/** A stored or mirrored effects setting, made safe: unknown ids dropped. */
+function normalizeTvFx(v: unknown): TvFxSettings {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<TvFxSettings>;
+  const mode = o.mode === 'full' || o.mode === 'lite' ? o.mode : 'auto';
+  const off = Array.isArray(o.off) ? o.off.filter((x) => TV_FX_IDS.includes(x)) : [];
+  return { mode, off };
+}
 
 import { applySharedSettings, shareableSettings } from './lib/settingsScope';
 import { normalizeCalibrations } from './lib/chipRuler';
@@ -69,6 +78,7 @@ const defaultSettings: Settings = {
   tvNowPlaying: false,
   tvStatTiles: { pot: true, players: true, avg: true, bounty: true },
   tvShowLegend: true,
+  tvFx: { mode: 'auto', off: [] },
   tvMusicPos: 'right',
   breakMinutes: 5,
   breakAt: null,
@@ -201,6 +211,7 @@ type Action =
       tvShowStats?: boolean;
       tvStatTiles?: TvStatTiles;
       tvShowLegend?: boolean;
+      tvFx?: TvFxSettings;
       tvMusicPos?: 'left' | 'center' | 'right';
       breakMinutes?: number;
       breakEvery?: number;
@@ -496,6 +507,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.tvStatTiles !== undefined && takeArr ? { tvStatTiles: action.tvStatTiles } : {}),
           ...(action.tvShowLegend !== undefined && takeArr ? { tvShowLegend: action.tvShowLegend } : {}),
           ...(action.tvMusicPos !== undefined && takeArr ? { tvMusicPos: action.tvMusicPos } : {}),
+          ...(action.tvFx !== undefined ? { tvFx: normalizeTvFx(action.tvFx) } : {}),
           ...(action.breakMinutes !== undefined ? { breakMinutes: action.breakMinutes } : {}),
           ...(action.breakEvery !== undefined ? { breakEvery: action.breakEvery } : {}),
           // mirror the phone's language so the TV's labels + number grouping match
@@ -1046,6 +1058,7 @@ function migrate(raw: string | null): AppState {
     settings.tvStatTiles = { pot: b(st.pot), players: b(st.players), avg: b(st.avg), bounty: b(st.bounty) };
   }
   if (typeof settings.tvShowLegend !== 'boolean') settings.tvShowLegend = true;
+  settings.tvFx = normalizeTvFx(settings.tvFx);
   if (settings.tvMusicPos !== 'left' && settings.tvMusicPos !== 'center') settings.tvMusicPos = 'right';
   if (typeof settings.breakMinutes !== 'number' || settings.breakMinutes < 1) settings.breakMinutes = 5;
   if (typeof settings.breakEvery !== 'number' || settings.breakEvery < 0) settings.breakEvery = 0;
