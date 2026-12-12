@@ -58,10 +58,40 @@ export default function TvDial({
       if (ck !== cellKey) {
         cellKey = ck;
         passes = 0;
+        settle = 0;
       }
       const h = el.offsetHeight;
       const want = Math.hypot(el.offsetWidth, h) * 1.04;
-      const cap = cell ? Math.min(cell.clientWidth, cell.clientHeight) * 0.97 : want;
+      /* A cell that grows with its content (the tall phone layout: overflow
+         visible, height auto) must not cap the ring by its height — the ring shrank
+         the text, the cell shrank with it, and round it went until the clock was
+         gone. Only a clipping cell has a height worth respecting. */
+      const clipsY = !!cell && getComputedStyle(cell).overflowY !== 'visible';
+      const screenH = (el.closest('.tv') as HTMLElement | null)?.clientHeight ?? window.innerHeight;
+      let cap = cell ? (clipsY ? Math.min(cell.clientWidth, cell.clientHeight) : Math.min(cell.clientWidth, screenH * 0.4)) * 0.97 : want;
+      /* The ring is centred on the TEXT, and the text is not always centred in the
+         cell: a break adds the cup on top, a house rule or a top moment sits below
+         and pushes the dial up. A circle as big as the cell then ran past its top,
+         and the cell's overflow:hidden cut the arc off flat (seen on the TV in the
+         break). So the cap is twice the distance to the NEAREST edge, with room for
+         the outer rims (Casino, Sci-Fi) and the comet's halo. Offsets, not rects:
+         the last-ten-seconds beat scales the face and must not resize the ring. */
+      if (cell) {
+        let x = 0;
+        let y = 0;
+        let n: HTMLElement | null = el;
+        while (n && n !== cell) {
+          x += n.offsetLeft;
+          y += n.offsetTop;
+          n = n.offsetParent as HTMLElement | null;
+        }
+        if (n === cell) {
+          const cx = x + el.offsetWidth / 2 - cell.clientLeft;
+          const cy = y + h / 2 - cell.clientTop;
+          const room = 2 * Math.min(cx, cell.clientWidth - cx, ...(clipsY ? [cy, cell.clientHeight - cy] : [])) * 0.93;
+          if (room > 40) cap = Math.min(cap, room);
+        }
+      }
       let nk = k;
       if (want > cap * 1.01) nk = k * (cap / want) * 0.985;
       else if (k < 1 && want < cap * 0.9) nk = Math.min(1, k * (cap / want) * 0.97);
@@ -79,14 +109,25 @@ export default function TvDial({
         // the ring reaches past the text block above and below; keep what follows
         // the dial (colour-up, house rule…) outside the circle, not on its line
         setOver(Math.max(0, Math.round((next - h) / 2)));
+        /* the margins just set move the dial without resizing anything, which no
+           ResizeObserver reports — look once more after that layout */
+        if (settle < 4) {
+          settle++;
+          raf = requestAnimationFrame(() => requestAnimationFrame(measure));
+        }
       }
     };
+    let settle = 0;
+    let raf = 0;
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     if (cell) ro.observe(cell);
     document.fonts?.ready?.then(measure).catch(() => {});
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, []);
 
   /* The refill: a new period first draws the ring empty, then lets it sweep full. */
@@ -110,6 +151,7 @@ export default function TvDial({
   const off = C * (1 - shown);
   const deg = 360 * shown;
   const tail = (len: number) => ({
+    opacity: shown > 0.001 ? undefined : 0,
     strokeDasharray: `${Math.min(len, shown * C)} ${C}`,
     strokeDashoffset: -Math.max(0, shown * C - Math.min(len, shown * C)),
   });
@@ -123,10 +165,11 @@ export default function TvDial({
             {skin === 'casino' && <circle className="tv-dial-outer" cx="50" cy="50" r={R + 2.6} />}
             {skin === 'scifi' && <circle className="tv-dial-hud" cx="50" cy="50" r={R + 2.8} />}
             <g transform="rotate(-90 50 50)">
+              {/* a zero-length dash with a round cap still paints a dot at twelve */}
               <circle
                 className="tv-dial-arc"
                 cx="50" cy="50" r={R}
-                style={{ strokeDasharray: `${C} ${C}`, strokeDashoffset: off }}
+                style={{ strokeDasharray: `${C} ${C}`, strokeDashoffset: off, opacity: shown > 0.001 || stage === 'sweep' ? 1 : 0 }}
               />
               {skin !== 'scifi' && skin !== 'playful' && (
                 <>

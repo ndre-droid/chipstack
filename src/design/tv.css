@@ -535,6 +535,9 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
    and centres inside it. On a tabular face 1ch is already the digit advance, so
    this changes nothing; on a proportional one it stops the clock from shuffling
    sideways on every tick. */
+.tv-time { display: grid; justify-items: center; }
+.tv-time > span { grid-area: 1 / 1; }
+.tv-time-sizer { visibility: hidden; }
 .tv-d { display: inline-block; width: 1ch; text-align: center; font-style: normal; }
 .tv-d-sep { font-style: normal; }
 .tv-time.urgent { color: var(--color-danger); }

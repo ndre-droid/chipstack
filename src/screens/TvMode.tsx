@@ -976,10 +976,12 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
 
   /** Start (or re-arm) the current period: the painted seconds and the deadline
    *  they are derived from always move together. */
-  const setPeriod = (secs: number, run: boolean) => {
+  const setPeriod = (secs: number, run: boolean, fresh = true) => {
     setSeconds(secs);
     deadline.current = run ? Date.now() + secs * 1000 : null;
-    setPeriodSeq((n) => n + 1);
+    // ±1′ is not a new period: bumping the key there made the ring drain to empty
+    // and sweep back on every tap
+    if (fresh) setPeriodSeq((n) => n + 1);
   };
 
   const pushClockIfConnected = (li: number, ob: boolean, run: boolean, secs: number) => {
@@ -1558,7 +1560,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      about a side pot, or the host wants the last level a little longer. */
   const adjustTime = (delta: number) => {
     const secs = Math.max(0, Math.min(99 * 60, seconds + delta));
-    setPeriod(secs, running);
+    setPeriod(secs, running, false);
     pushClockIfConnected(levelIdx, onBreak, running, secs);
   };
   const resetLevel = () => {
@@ -2026,7 +2028,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     if (onBreak) setHouseRuleIdx(Math.floor(Math.random() * Math.max(1, houseRules.length)));
   }, [onBreak, houseRules.length]);
 
-  const pct = Math.max(0, Math.min(100, (seconds / ((onBreak ? breakMins : minutesPerLevel) * 60)) * 100));
+  /* What the ring is a fraction OF. Normally the nominal length — but +1′ past it,
+     a level length shortened mid-level, or a phone clock that started on another
+     length all leave more seconds than that, and the ring then sat full (or
+     clamped) for minutes. The period's own peak covers all three. */
+  const periodKeyStr = `${levelIdx}:${onBreak}:${periodSeq}`;
+  const periodPeak = useRef({ key: '', max: 0 });
+  if (periodPeak.current.key !== periodKeyStr) periodPeak.current = { key: periodKeyStr, max: 0 };
+  periodPeak.current.max = Math.max(periodPeak.current.max, seconds);
+  const periodTotal = Math.max(1, (onBreak ? breakMins : minutesPerLevel) * 60, periodPeak.current.max);
+  const pct = Math.max(0, Math.min(100, (seconds / periodTotal) * 100));
 
   /* ------------------------------------------------------------- quick buy-in --
      Somebody rebuys at level 7 and wants €20 in chips. Everything needed to answer
@@ -2582,7 +2593,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             return (
               <TvDial
                 frac={pct / 100}
-                periodKey={`${levelIdx}:${onBreak}:${periodSeq}`}
+                periodKey={periodKeyStr}
                 phase={onBreak ? 'break' : running && seconds <= 30 ? 'urgent' : running && seconds <= 60 ? 'warn' : 'run'}
                 beat={running && !onBreak && seconds > 0 && seconds <= 10}
                 skin={effTvSkin}
@@ -2594,7 +2605,12 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 )}
                 {levelEl}
                 {blindsEl}
-                <div className={`tv-time ${running && seconds <= 30 ? 'urgent' : ''}`}>{digitCells(fmtClock(seconds))}</div>
+                <div className={`tv-time ${running && seconds <= 30 ? 'urgent' : ''}`}>
+                  {/* sized for 00:00 always: 9:59 is a digit narrower than 10:00, and the
+                      ring (measured off this block) shrank and grew at that tick */}
+                  <span className="tv-time-sizer" aria-hidden>{digitCells('00:00')}</span>
+                  <span className="tv-time-now">{digitCells(fmtClock(seconds))}</span>
+                </div>
                 <div className="tv-next">{onBreak ? '' : next ? t('tv.next', { blinds: `${next.smallBlind} / ${next.bigBlind}` }) : t('tv.finalLevel')}</div>
                 <div className="tv-timeline">
                   <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
