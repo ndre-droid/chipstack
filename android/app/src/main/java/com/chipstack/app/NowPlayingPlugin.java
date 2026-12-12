@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -31,6 +32,7 @@ import java.util.List;
  * Reads Android's media sessions, so it is player-agnostic: SoundCloud, Spotify,
  * YouTube Music, a browser tab, the Sonos app — whatever shows media controls in the
  * notification shade. Needs "notification access" (NowPlayingListener), granted once.
+ * Plus the Sonos speakers in the same Wi-Fi (SonosReader), which need no access at all.
  *
  * get() answers: { access, playing, title, artist, app, appLabel, art, duration, position }
  * — the shape of nowPlayingCore.ts' Raw. `art` is a small JPEG data URL, because it
@@ -43,6 +45,7 @@ public class NowPlayingPlugin extends Plugin {
 
     private String artKey = null;
     private String artData = null;
+    private int artTries = 0;
 
     private boolean hasAccess() {
         Context ctx = getContext();
@@ -74,13 +77,51 @@ public class NowPlayingPlugin extends Plugin {
         call.resolve();
     }
 
+    private SonosReader sonos;
+
+    /**
+     * Sonos first when it is PLAYING (that is where the music usually is at the table,
+     * and it needs no notification access), then the phone's own media sessions, then
+     * a paused Sonos. Each source failing on its own is just "no news" from it.
+     */
     @PluginMethod
     public void get(PluginCall call) {
+        if (sonos == null) sonos = new SonosReader(getContext());
+        SonosReader.Song sn = null;
+        try { sn = sonos.read(); } catch (Exception ignored) { /* no Wi-Fi etc. */ }
+        if (sn != null && sn.playing) { call.resolve(fromSonos(sn)); return; }
+
+        JSObject r = fromSessions();
+        boolean sessionPlaying = r.has("title") && r.optBoolean("playing", false);
+        if (!sessionPlaying && sn != null) { call.resolve(fromSonos(sn)); return; }
+        call.resolve(r);
+    }
+
+    private JSObject fromSonos(SonosReader.Song sn) {
+        JSObject r = new JSObject();
+        SonosReader.put(r, sn);
+        String key = "sonos|" + sn.title + "|" + sn.artist + "|" + sn.artUrl;
+        if (!key.equals(artKey) || artData == null) {
+            if (!key.equals(artKey)) artTries = 0;
+            artKey = key;
+            artData = null;
+            if (sn.artUrl != null && artTries < 3) {
+                artTries++;
+                try {
+                    byte[] b = SonosReader.fetch(sn.artUrl, null, null, 2 * 1024 * 1024);
+                    artData = toDataUrl(BitmapFactory.decodeByteArray(b, 0, b.length));
+                } catch (Exception ignored) { /* no cover then */ }
+            }
+        }
+        if (artData != null) r.put("art", artData);
+        return r;
+    }
+
+    private JSObject fromSessions() {
         JSObject r = new JSObject();
         if (!hasAccess()) {
             r.put("access", false);
-            call.resolve(r);
-            return;
+            return r;
         }
         r.put("access", true);
         Context ctx = getContext();
@@ -90,8 +131,7 @@ public class NowPlayingPlugin extends Plugin {
             sessions = msm.getActiveSessions(new ComponentName(ctx, NowPlayingListener.class));
         } catch (Exception e) {
             // SecurityException right after access was revoked, or a vendor quirk.
-            call.resolve(r);
-            return;
+            return r;
         }
 
         // A playing player wins; otherwise the most recent one that has a song (paused).
@@ -105,10 +145,7 @@ public class NowPlayingPlugin extends Plugin {
             if (playing) { pick = c; break; }
             if (pick == null) pick = c;
         }
-        if (pick == null) {
-            call.resolve(r);
-            return;
-        }
+        if (pick == null) return r;
 
         MediaMetadata md = pick.getMetadata();
         PlaybackState st = pick.getPlaybackState();
@@ -138,13 +175,14 @@ public class NowPlayingPlugin extends Plugin {
             r.put("position", pos);
         }
 
+        // Players often deliver the cover a moment after the title: retry while missing.
         String key = pkg + "|" + title + "|" + artist;
-        if (!key.equals(artKey)) {
+        if (!key.equals(artKey) || artData == null) {
             artKey = key;
             artData = art(md);
         }
         if (artData != null) r.put("art", artData);
-        call.resolve(r);
+        return r;
     }
 
     private static String title(MediaMetadata md) {
@@ -172,9 +210,13 @@ public class NowPlayingPlugin extends Plugin {
         Bitmap b = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (b == null) b = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (b == null) b = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        return toDataUrl(b);
+    }
+
+    /** Centre square, shrunk: a few KB is all the mirrored state should carry. */
+    private static String toDataUrl(Bitmap b) {
         if (b == null) return null;
         try {
-            // Centre square, shrunk: a few KB is all the mirrored state should carry.
             int side = Math.min(b.getWidth(), b.getHeight());
             Bitmap sq = Bitmap.createBitmap(b, (b.getWidth() - side) / 2, (b.getHeight() - side) / 2, side, side);
             Bitmap small = Bitmap.createScaledBitmap(sq, ART_PX, ART_PX, true);
