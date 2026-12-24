@@ -30,7 +30,8 @@
             </intent-filter>
 
             <!-- Deep link: chipstack://tv/NNNN opens the app straight into a session.
-                 The TV's QR encodes the https page; on Android it hands off here. -->
+                 The TV's QR encodes the https page; on Android it hands off here.
+                 chipstack://scan/... brings back stacks counted on the page in Claude. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -61,6 +62,18 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
     </application>
+
+    <!-- Counting stacks by photo asks Android for its camera app (a plain
+         `<input type="file" capture>` in the page). Since Android 11 an app may not
+         even SEE another app it has not named here: the question would come back
+         "there is no camera", and the phone would open the file picker instead.
+         No CAMERA permission on purpose: the system camera takes the picture, and
+         declaring the permission would make Android demand it for that as well. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <!-- Permissions -->
 
