@@ -37,6 +37,8 @@ export default function ConnectToTv() {
      Table tab every single night — above the people actually playing. A CONNECTED
      session is a different card: that one is the live status and stays open. */
   const [open, setOpen] = useState(false);
+  /** the connected line, unfolded to the full status card */
+  const [more, setMore] = useState(false);
 
   const connected = liveSessionRole === 'host' && !!liveSessionCode;
 
@@ -208,7 +210,6 @@ export default function ConnectToTv() {
   // The outbound half of the link: the heartbeat above says the TV is there, this
   // says whether what you changed on the phone actually reached it.
   const stuck = sync.status === 'retrying';
-  const [more, setMore] = useState(false);
   const showMore = more || stuck;
   const syncTone = stuck ? (sync.online ? 'warn' : 'off') : sync.status === 'syncing' ? 'wait' : 'on';
   const syncLabel =
