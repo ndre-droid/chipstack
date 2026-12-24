@@ -241,7 +241,7 @@ function against(table: { p: number[]; unknown: number }[], worth: number[][], g
     const next = new Map<number, Way>();
     for (const [sum, way] of ahead[i]) {
       table[i].p.forEach((p, r) => {
-        if (p < 1e-4) return;
+        if (p < 5e-4) return;
         const s = sum + worth[i][r];
         const top = way.top * p;
         const had = next.get(s);
@@ -271,7 +271,7 @@ function against(table: { p: number[]; unknown: number }[], worth: number[][], g
   for (let i = n - 1; i >= 0; i--) {
     for (const [sum, way] of behind[i + 1]) {
       table[i].p.forEach((p, r) => {
-        if (p < 1e-4) return;
+        if (p < 5e-4) return;
         const s = sum + worth[i][r];
         const had = behind[i].get(s);
         if (had) had.p += way.p * p;
@@ -281,7 +281,7 @@ function against(table: { p: number[]; unknown: number }[], worth: number[][], g
     lean(behind[i]);
   }
   const p = table.map((s, i) => s.p.map((own, r) => {
-    if (own < 1e-4) return (1 - believe) * own;
+    if (own < 5e-4) return (1 - believe) * own;
     let rest = 0;
     for (const [sum, way] of ahead[i]) rest += way.p * (behind[i + 1].get(goal - sum - worth[i][r])?.p ?? 0);
     return believe * Math.min(1, (rest * own) / end.p) + (1 - believe) * own;
@@ -300,6 +300,6 @@ function against(table: { p: number[]; unknown: number }[], worth: number[][], g
 function lean<T extends { p: number }>(sums: Map<number, T>): Map<number, T> {
   let most = 0;
   for (const w of sums.values()) most = Math.max(most, w.p);
-  for (const [s, w] of sums) if (w.p < most * 1e-6) sums.delete(s);
+  for (const [s, w] of sums) if (w.p < most * 1e-5) sums.delete(s);
   return sums;
 }

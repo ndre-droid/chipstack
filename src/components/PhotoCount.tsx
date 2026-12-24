@@ -209,8 +209,8 @@ export default function PhotoCount({
                 <span>{t('count.passTable')} <b>{money(total)}</b></span>
               </div>
               <div className="ph-track" aria-hidden><i style={{ width: `${Math.min(100, (counted / total) * 100)}%` }} /></div>
-              {all && gap === 0 && (exact || over) && <p><IconCheck size={18} /> {t('scan.sumOk')}</p>}
-              {!all && over && standing.fits && <p className="ph-good"><IconCheck size={18} /> {t('scan.partOk')}</p>}
+              {all && gap === 0 && (exact || over) && <p className="ph-tick"><IconCheck size={18} /> <span>{t('scan.sumOk')}</span></p>}
+              {!all && over && standing.fits && <p className="ph-tick ph-good"><IconCheck size={18} /> <span>{t('scan.partOk')}</span></p>}
               {standing.phase === 'looking' && <p role="status">{t(standing.looking === 1 ? 'scan.lookingOne' : 'scan.looking', { n: standing.looking })}</p>}
               {all && over && gap !== null && gap !== 0 && (
                 <p>

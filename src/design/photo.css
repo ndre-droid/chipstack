@@ -55,6 +55,8 @@
 .ph-track { height: 10px; margin: var(--sp-2) 0 2px; border-radius: 5px; background: var(--color-border); overflow: hidden; }
 .ph-track i { display: block; height: 100%; border-radius: 5px; background: var(--color-accent); transition: width var(--motion-slow, .32s) var(--motion-ease, ease); }
 .ph-sum p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: var(--sp-2) 0 0; line-height: 1.45; }
+.ph-sum p.ph-tick { flex-wrap: nowrap; align-items: flex-start; }
+.ph-tick svg { flex: none; margin-top: 2px; }
 .ph-sum.ok .ph-track i { background: var(--color-success); }
 .ph-sum.ok p { color: var(--color-success); font-weight: 600; font-size: var(--text-body); }
 .ph-sum.off .ph-track i { background: var(--color-danger); }

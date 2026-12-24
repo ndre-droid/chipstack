@@ -117,6 +117,7 @@ let failures = 0;
 /** closer looks for the table as a whole, when no single stack was in doubt */
 let extra = 0;
 let pause: ReturnType<typeof setTimeout> | undefined;
+let soon: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function read(): Shots {
@@ -256,7 +257,7 @@ function settle() {
   const missing = ids.map((id, i) => ({ id, i })).filter(({ id }) => !known.includes(id));
   let total: { units: number; trust: number } | null = null;
   if (round.total !== null && !missing.length) total = { units: round.total, trust: 0.9 };
-  else if (round.total !== null && closed && missing.every(({ id, i }) => !shots[id] && before[i] > 0)) {
+  else if (round.total !== null && closed && missing.every(({ id, i }) => !isBusy(shots[id]) && before[i] > 0)) {
     total = { units: round.total - missing.reduce((sum, { i }) => sum + before[i], 0), trust: 0.6 };
   }
   const score = loadScores().find((s) => s.by === PHONE);
@@ -293,15 +294,18 @@ const name = (id: string, stack: number) => `${id}/${stack}`;
 /** Is there anything left that only a closer look can settle? Then have it, if it is time. */
 function plan() {
   const how = round?.how;
-  const photosFirst = queue.length > 0 || running > 0 || (!!round && !!how && !closed && !round.ids.every((id) => shots[id]));
+  // photos first, they may settle everything: also the one that has to be taken again
+  const photosFirst = queue.length > 0 || running > 0 || (!!round && !!how && !closed && !round.ids.every((id) => hasNumbers(shots[id])));
   if (round && how && verdict && !photosFirst && !standing.trouble && !pause && !isDone(verdict)) {
     const v = verdict;
     const under = new Set([...looks].flatMap((l) => l.at.map((a) => name(a.id, a.stack))));
     const open = judged
       .map((j, k) => ({ ...j, v: v.stacks[k] }))
-      .filter(({ id, stack }) =>
-        stack >= 0 && !shots[id].checked && photos.has(id) && shots[id].found?.[stack] && !under.has(name(id, stack))
-        && (tries.get(name(id, stack)) ?? 0) < MAX_LOOKS && !shots[id].rows.some((r) => r.stack === stack && r.edited))
+      .filter(({ id, stack }) => {
+        const s = shots[id];
+        return stack >= 0 && !!s?.found?.[stack] && !s.checked && photos.has(id) && !under.has(name(id, stack))
+          && (tries.get(name(id, stack)) ?? 0) < MAX_LOOKS && !s.rows.some((r) => r.stack === stack && r.edited);
+      })
       .sort((a, b) => a.v.p - b.v.p);
     let todo = open.filter((o) => !isSure(o.v, v));
     // everything is sure on its own, only not quite all of it together: the weakest four, twice at most
@@ -343,7 +347,7 @@ function look(stacks: { id: string; stack: number }[], how: HowToCount) {
       failures++;
       // once more by itself; after that the person has to decide
       if (failures < 2 && (code === 'busy' || code === 'answer' || code === 'offline')) {
-        pause = setTimeout(() => { pause = undefined; plan(); }, 3000);
+        pause = setTimeout(() => { pause = undefined; settle(); plan(); }, 3000);
       } else stand({ trouble: code });
     })
     .finally(() => {
@@ -370,6 +374,7 @@ function mark() {
 export function lookAgain() {
   failures = 0;
   stand({ trouble: null });
+  settle();
   plan();
 }
 
@@ -459,14 +464,19 @@ export function editRow(id: string, i: number, to: { n?: number; color?: ScanCol
       return r.stack >= 0 && r.stack === row.stack ? { ...r, edited: true } : r;
     }),
   });
-  settle();
-  plan();
+  rethink();
 }
 export function addRow(id: string, color: ScanColor) {
   const s = shots[id];
   if (!s) return;
   patch(id, { rows: [...s.rows, { color, n: 1, sure: true, phone: null, looks: [], stack: -1, edited: true }] });
-  settle();
+  rethink();
+}
+/* Somebody is tapping + and −: the sum on the screen follows at once, what that means for
+   the other stacks can wait until the finger rests. */
+function rethink() {
+  clearTimeout(soon);
+  soon = setTimeout(() => { settle(); plan(); }, 250);
 }
 export function checkShot(id: string) {
   patch(id, { checked: true });
@@ -514,6 +524,7 @@ export function clearShots() {
   tries.clear();
   clearTimeout(idle);
   clearTimeout(pause);
+  clearTimeout(soon);
   pause = undefined;
   closed = false;
   extra = 0;
