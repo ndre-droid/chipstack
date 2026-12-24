@@ -33,7 +33,9 @@ const strip = (nr: number, colors: Colors) => {
 };
 const RIGHT: Colors[] = [[['yellow', 14]], [['purple', 3], ['orange', 9]], [['purple', 1], ['red', 19]]];
 
-const player = (id: string, name: string, buyIn: number) => ({ id, name, emoji: '🦊', buyIn, cashOut: 0, chips: Math.round(buyIn * 100) });
+/** everybody starts on a stack nobody would count, so that a number that did not move shows */
+const OLD = 777;
+const player = (id: string, name: string, buyIn: number) => ({ id, name, emoji: '🦊', buyIn, cashOut: 0, chips: OLD });
 async function seat(page: Page, ledger: object[]) {
   await page.addInitScript((people) => {
     if (localStorage.getItem('chipstack.state.v1')) return;
@@ -45,8 +47,11 @@ async function seat(page: Page, ledger: object[]) {
     localStorage.setItem('chipstack.view', 'table');
   }, ledger);
 }
-const stacks = (page: Page) =>
-  page.evaluate(() => (JSON.parse(localStorage.getItem('chipstack.state.v1')!).ledger as { chips: number }[]).map((p) => p.chips));
+/** The stacks as they are saved — which the app does a moment after they change. */
+const expectStacks = (page: Page, want: number[]) =>
+  expect
+    .poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('chipstack.state.v1')!).ledger as { chips: number }[]).map((p) => p.chips)))
+    .toEqual(want);
 
 /** Claude, as far as this test is concerned. `third` is what the second photo's red stack gets. */
 async function standIn(page: Page, answers: { looks: (look: number) => Colors[] | number }) {
@@ -103,7 +108,7 @@ test('two photos become two stacks, and the sum settles a doubt', async ({ page 
   await page.getByRole('button', { name: 'That is right' }).click();
   await page.getByRole('button', { name: 'Use these stacks' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(await stacks(page)).toEqual([WORTH, WORTH]);
+  await expectStacks(page, [WORTH, WORTH]);
 
   expect(seen).toHaveLength(2 + 2 + 2 + 1);
   expect(seen[0].body.model).toBe('claude-opus-5-6');
@@ -114,7 +119,7 @@ test('two photos become two stacks, and the sum settles a doubt', async ({ page 
 
   // and one tap takes it all back
   await page.getByRole('button', { name: 'Undo' }).click();
-  expect(await stacks(page)).toEqual([16545, 16545]);
+  await expectStacks(page, [OLD, OLD]);
 });
 
 test('a gap is named, a number can be corrected, a refused key says so', async ({ page }) => {
@@ -133,7 +138,7 @@ test('a gap is named, a number can be corrected, a refused key says so', async (
   await page.getByRole('button', { name: 'That is right' }).click();
   await expect(page.getByText('The sum is right to the cent.')).toBeVisible();
   await page.getByRole('button', { name: 'Use these stacks' }).click();
-  expect(await stacks(page)).toEqual([WORTH + 25]);
+  await expectStacks(page, [WORTH + 25]);
 
   await page.unroute('https://api.anthropic.com/v1/messages');
   await standIn(page, { looks: () => 401 });
@@ -158,7 +163,7 @@ test('photos go on being counted while the game goes on', async ({ page }) => {
   await page.getByText('Photos counted').click();
   await expect(page.getByRole('button', { name: /Ann/ })).toContainText('€165.45');
   await page.getByRole('button', { name: 'Use 1 stack' }).click();
-  expect((await stacks(page))[1]).toBe(2000); // nobody photographed Ben: his stack stays
+  await expectStacks(page, [WORTH, OLD]); // nobody photographed Ben: his stack stays
 });
 
 test('using the finished stacks does not lose the photo still being counted', async ({ page }) => {
@@ -182,6 +187,7 @@ test('using the finished stacks does not lose the photo still being counted', as
   release();
   await page.getByText('Photos counted').click();
   await expect(page.getByRole('button', { name: /Ben/ })).toContainText('€165.45');
+  await expectStacks(page, [WORTH, OLD]);
 });
 
 test.describe('a count that comes back from the page in Claude', () => {
@@ -197,7 +203,7 @@ test.describe('a count that comes back from the page in Claude', () => {
     await page.getByRole('button', { name: 'Use them in this browser' }).click();
     await expect(page.getByText('The sum is right to the cent.')).toBeVisible();
     await page.getByRole('button', { name: 'Use these stacks' }).click();
-    expect(await stacks(page)).toEqual([100, 250]);
+    await expectStacks(page, [100, 250]);
   });
 
   test.describe('anywhere else', () => {
@@ -206,7 +212,8 @@ test.describe('a count that comes back from the page in Claude', () => {
       await seat(page, [player('a', 'Ann', 1), player('b', 'Ben', 2.5)]);
       await page.goto(link);
       await expect(page.getByRole('dialog', { name: 'Stacks by photo' })).toContainText('2 of 2 counted');
-      expect(await stacks(page)).toEqual([100, 250]);
+      await page.waitForTimeout(1500); // longer than the app waits before it saves
+      await expectStacks(page, [OLD, OLD]);
     });
   });
 });

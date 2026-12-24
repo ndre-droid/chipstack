@@ -157,7 +157,7 @@ export default function PhotoRound({
               <button className="link-btn" onClick={() => setSetup(true)}>{t('scan.setup')}</button>
             </>
           ) : (
-            <a className="link-btn" href={pageLink} target="_blank" rel="noreferrer"><IconCamera size={18} />&nbsp;{t('scan.again')}: {t('scan.viaPlan')}</a>
+            <a className="link-btn" href={pageLink} target="_blank" rel="noreferrer"><IconCamera size={18} />&nbsp;{t('scan.morePhotos')}</a>
           )}
           {!started && (
             <button className="mins-toggle cr-all" onClick={onSwitchStyle}><span>{t('count.otherPhoto')}</span></button>

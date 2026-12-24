@@ -115,7 +115,7 @@
 .ph-models small { font-size: var(--text-label); color: var(--color-text-muted); }
 .ph-foot { margin-top: var(--sp-3); font-size: var(--text-label); line-height: 1.45; color: var(--color-text-muted); }
 .ph-foot.is-bad { color: var(--color-danger); }
-.ph-foot .link-btn { min-height: 40px; }
+.ph-foot .link-btn { min-height: 40px; text-decoration: none; }
 
 /* the table's own list: photos are being counted while the game goes on */
 .ph-strip-bar { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 56px; margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); text-align: left;
