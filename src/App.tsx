@@ -16,6 +16,7 @@ import { flushLiveSync, queueData } from './lib/liveSyncQueue';
 import { useNativeDeepLink, appSchemeUrl, appScanUrl } from './lib/deepLink';
 import { matchPlayers, parseScanLink, scanChips, type ScanResult } from './lib/chipScan';
 import { receiveShots } from './lib/scanSession';
+import { noteComeBack } from './lib/scanPage';
 import { runBackHandlers } from './lib/backHandler';
 import { isNative } from './lib/platform';
 import { warmChip3d } from './lib/chip3d';
@@ -290,6 +291,7 @@ function AppShell() {
     if (!scanIn) return;
     const ids = matchPlayers(scanIn, seated);
     receiveShots(scanIn.flatMap((r, i) => (ids[i] ? [{ id: ids[i], stacks: r.stacks }] : [])));
+    noteComeBack();
     setScanIn(null);
     go('table');
   };

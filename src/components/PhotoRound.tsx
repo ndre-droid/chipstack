@@ -7,7 +7,7 @@ import { addToBill, askApi, loadBill, loadKey, loadModel, saveKey, saveModel } f
 import { useT } from '../lib/i18n';
 import { linksOpenHere, openLinkSettings } from '../lib/outside';
 import { isNative } from '../lib/platform';
-import { goesOverPage, onTheTable, openScanner, rememberPage, seatedPlayers } from '../lib/scanPage';
+import { goesOverPage, hasComeBack, onTheTable, openScanner, rememberPage, seatedPlayers } from '../lib/scanPage';
 import { dropShots, keepScore, loadScores, phoneScore, useShots, wilson, type HowToCount } from '../lib/scanSession';
 import { useStore } from '../store';
 import type { LedgerSnapshot } from '../types';
@@ -185,6 +185,7 @@ function OutThere({ onOpen, onClose, onOther }: { onOpen: () => void; onClose: (
       <div className="cr-body ph-arrive">
         <div className="ph-wrap" style={{ width: '100%' }}>
           <p>{t('scan.outNote')}</p>
+          {!hasComeBack() && <p className="ph-first">{t('scan.outFirst')}</p>}
           <button className="btn btn-primary btn-block" onClick={onOpen}><IconCamera size={20} /> {t('scan.outAgain')}</button>
           {detour && (
             <div className="ph-detour">

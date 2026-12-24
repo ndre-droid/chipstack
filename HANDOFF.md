@@ -33,7 +33,8 @@ One photo per player → **one question to Claude**: where do the stacks stand, 
 **the phone counts them itself** → all stacks at once against the money on the table → only what
 is still open goes back to Claude as enlarged strips, four to a question → a result that is right
 to the cent is written with an "Undo", anything else is shown first. Photos are counted in the
-background; the sheet can be closed.
+background; the sheet can be closed. The way in is the camera button beside the heading
+"Players": among the buttons under the list it was off the screen from five players on.
 
 | What | Where |
 |---|---|
@@ -110,6 +111,9 @@ npm run build:scanner  # dist-scanner/scan.html, the page inside Claude
   while it measures can bring the old endless loop back. The e2e test "every name is whole and
   the list comes to rest" catches the cut names; the loop itself only showed up on a *paired*
   TV (LG user agent, dpr 2) with a mocked `liveSession` chunk — 5 of 98 random tables.
+- GitHub's test runner has no graphics card and draws the 1080p big screen in software; on a slow
+  evening that took longer than five seconds and kept a good build offline. So the tests wait
+  longer there, and only there (`playwright.config.ts`).
 - Never send `undefined` to Firestore (`ignoreUndefinedProperties` stays on; `getDb()` is the
   only place an instance is made).
 - `.tv-bg-video` is `z-index: 0`, never −1.

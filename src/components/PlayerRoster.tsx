@@ -217,6 +217,13 @@ function PlayerRoster({
 
   const closeRow = () => { setMenuId(null); setPrompt(null); };
 
+  const photoRound = () => {
+    // the way over the page has been chosen before: off to the camera at once
+    if (goesOverPage() && !loadKey() && !photographed.length) openScanner(state);
+    setByPhoto(true);
+    setRound(true);
+  };
+
   /* Android back closes whatever the row has open, innermost first, before it gets
      anywhere near leaving the app. The sheets (counting round, player sheet) register
      themselves, so they are not listed here. */
@@ -311,12 +318,19 @@ function PlayerRoster({
     <>
       <div className="section-label">
         {t('roster.title')}
-        {ledger.length > 3 ? (
-          <button className="pr-sort hint" onClick={cycleSort} aria-label={t('roster.sort')}>
-            <IconSort size={14} /> {sortLabel}
+        {/* Up here and not among the buttons under the list: with five at the table those
+            are off the screen, and this is the one that is wanted in the middle of a game. */}
+        {ledger.length > 0 ? (
+          <button className="pr-cam" onClick={photoRound} aria-label={t('scan.title')}>
+            <IconCamera size={18} /> {t('scan.short')}
           </button>
         ) : (
           <span className="hint">{t('roster.hint')}</span>
+        )}
+        {ledger.length > 3 && (
+          <button className="pr-sort hint" onClick={cycleSort} aria-label={t('roster.sort')}>
+            <IconSort size={14} /> {sortLabel}
+          </button>
         )}
       </div>
 
@@ -676,20 +690,6 @@ function PlayerRoster({
                   happens; the round stays available and stops being the suggestion. */}
               <button className="btn btn-sm btn-ghost" onClick={() => { setByPhoto(false); setRound(true); }}>
                 🧮 {t('roster.countRound')}
-              </button>
-              <button
-                className="icon-btn"
-                style={{ flex: 'none' }}
-                onClick={() => {
-                  // the way over the page has been chosen before: off to the camera at once
-                  if (goesOverPage() && !loadKey() && !photographed.length) openScanner(state);
-                  setByPhoto(true);
-                  setRound(true);
-                }}
-                aria-label={t('scan.title')}
-                title={t('scan.title')}
-              >
-                <IconCamera size={20} />
               </button>
               <button
                 className={`icon-btn ${tableMenu ? 'active' : ''}`}

@@ -48,6 +48,24 @@ export function rememberPage(yes: boolean) {
   }
 }
 
+/* Has a result ever come back from there? Until then the waiting screen explains the
+   first visit: signing in loses the end of the link, and with it who is playing. */
+const BACK = 'chipstack.scan.back';
+export const hasComeBack = () => {
+  try {
+    return localStorage.getItem(BACK) === '1';
+  } catch {
+    return false;
+  }
+};
+export function noteComeBack() {
+  try {
+    localStorage.setItem(BACK, '1');
+  } catch {
+    /* the explanation stays */
+  }
+}
+
 /** Off to the page. Straight from the tap, or a browser will not open a new tab. */
 export function openScanner(state: AppState) {
   rememberPage(true);

@@ -331,6 +331,13 @@ test.describe('a count that comes back from the page in Claude', () => {
   });
 });
 
+test('the camera button is on the screen without scrolling, however many sit there', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await seat(page, ['Ann', 'Ben', 'Cem', 'Dora', 'Elif', 'Finn', 'Gül', 'Hugo'].map((name, i) => player(`p${i}`, name, 10)));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Stacks by photo' })).toBeInViewport({ ratio: 1 });
+});
+
 test('the way over the page in Claude is remembered, and carries the table along', async ({ page }) => {
   await seat(page, [player('a', 'Ann', 1), player('b', 'Ben', 2.5)]);
   await page.addInitScript(() => {
@@ -341,6 +348,7 @@ test('the way over the page in Claude is remembered, and carries the table along
   await page.getByRole('button', { name: 'Stacks by photo' }).click();
   await page.getByRole('button', { name: /On your Claude plan/ }).click();
   await expect(page.getByText('The Chip-Scanner is open in the browser')).toBeVisible();
+  await expect(page.getByText('The first time: sign in to Claude there')).toBeVisible();
   expect((await opened())[0]).toMatch(/^https:\/\/claude\.ai\/artifact\/\w+#scan-100-nash-350-777x777-P-Ann-Ben$/);
   await page.getByRole('button', { name: 'Close' }).click();
   // from now on the camera button goes there at once

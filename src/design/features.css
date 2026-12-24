@@ -962,8 +962,10 @@ input[type='color'] { cursor: pointer; }
    table shows none of these at all. Deliberately quiet: it is a footnote on the
    stack figure it sits under, not a prompt. */
 .pr-row-age { margin-top: 2px; text-align: right; font-size: var(--text-caption); color: var(--color-text-subtle); }
+/* `width`: a box that starts in the middle may only be half as wide as the screen on its
+   own, and folded a line of four words into three. */
 .snackbar { position: fixed; left: 50%; bottom: calc(var(--nav-clearance) + 14px); transform: translateX(-50%);
-  z-index: 70; display: flex; align-items: center; gap: 10px; max-width: min(92vw, 420px);
+  z-index: 70; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(92vw, 420px);
   padding: 8px 10px 8px 14px; border-radius: var(--radius-card); background: var(--color-border);
   border: 1px solid var(--color-border); box-shadow: var(--shadow-raised); font-size: var(--text-label); }
 
@@ -1094,6 +1096,13 @@ input[type='color'] { cursor: pointer; }
 .pr-sort { min-height: 44px; display: inline-flex; align-items: center; background: none; border: none; padding: 2px 0 2px 8px; font: inherit;
   color: var(--color-text-subtle); cursor: pointer; }
 .pr-sort:hover { color: var(--color-text-muted); }
+
+/* the camera, beside the heading */
+.pr-cam { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; margin-left: auto; padding: 0 13px 0 11px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-raised); color: var(--color-text);
+  font: 600 var(--text-label)/1 var(--font-body); letter-spacing: 0; cursor: pointer; }
+.pr-cam::after { content: ''; position: absolute; inset: -5px -4px; }
+.section-label .pr-cam + .hint { margin-left: 0; }
 
 /* Fiddly little controls keep their look but get a real 44px target. */
 .pr-more, .pr-emoji, .preset-x { position: relative; }
