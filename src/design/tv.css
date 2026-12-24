@@ -1664,11 +1664,16 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-legend[data-cols] .tv-legend-m { font-size: calc(var(--row) * 0.38); }
 
 /* --- the clock face, one size up ----------------------------------------------- */
-.tv-dial .tv-time { font-size: calc(min(clamp(68px, calc(20.5 * var(--tv-vmin)), 460px), 27cqw) * var(--tv-fs-clock, 1)); }
-.tv-dial .tv-blinds { font-size: calc(min(clamp(28px, calc(7 * var(--tv-vmin)), 156px), 16cqw) * var(--tv-fs-blinds, 1)); }
+/* no cqw here: webOS 22 does not know the unit and would drop the whole line. The dial
+   measures itself and scales the text until the ring fits (TvDial). */
+.tv-dial .tv-time { font-size: calc(clamp(68px, calc(20.5 * var(--tv-vmin)), 460px) * var(--tv-fs-clock, 1)); }
+.tv-dial .tv-blinds { font-size: calc(clamp(28px, calc(7 * var(--tv-vmin)), 156px) * var(--tv-fs-blinds, 1)); }
 .tv-dial .tv-level { font-size: calc(clamp(15px, calc(2.6 * var(--tv-vmin)), 52px) * var(--tv-fs-level, 1)); }
 .tv-next { font-size: calc(clamp(15px, calc(2.7 * var(--tv-vmin)), 52px) * var(--tv-fs-level, 1)); color: var(--tv-dim); }
 .tv-timeline { font-size: calc(clamp(12px, calc(2 * var(--tv-vmin)), 38px) * var(--tv-fs-level, 1)); color: var(--tv-dim); }
+/* time · running since · end ≈ on one line made the text wider than the ring likes, and
+   the countdown paid for it with a quarter of its size. Two lines, and it keeps it. */
+.tv-dial .tv-timeline { flex-wrap: wrap; justify-content: center; row-gap: 0.15em; max-width: calc(34 * var(--tv-vmin)); }
 .tv-legend-h, .tv-players-h { font-size: calc(clamp(12px, calc(1.9 * var(--tv-vmin)), 36px) * var(--tv-fs-legend, 1)); }
 .tv-players-h { font-size: calc(clamp(12px, calc(1.9 * var(--tv-vmin)), 36px) * var(--tv-fs-players, 1)); }
 .tv-quip { font-size: calc(clamp(14px, calc(2.3 * var(--tv-vmin)), 44px) * var(--tv-fs-quips, 1)); color: var(--tv-dim); }

@@ -52,6 +52,7 @@ export default function TvDial({
     const host = el.parentElement ?? el;
     const baseClock = parseFloat(getComputedStyle(host).getPropertyValue('--tv-fs-clock')) || 1;
     const baseBlinds = parseFloat(getComputedStyle(host).getPropertyValue('--tv-fs-blinds')) || 1;
+    const baseLevel = parseFloat(getComputedStyle(host).getPropertyValue('--tv-fs-level')) || 1;
     let k = 1;
     let passes = 0;
     let cellKey = '';
@@ -103,6 +104,9 @@ export default function TvDial({
         k = nk;
         el.style.setProperty('--tv-fs-clock', String(baseClock * k));
         el.style.setProperty('--tv-fs-blinds', String(baseBlinds * k));
+        /* the small lines give way too, down to the size they always had — or the
+           countdown alone pays for "next" and the wall clock under it */
+        el.style.setProperty('--tv-fs-level', String(baseLevel * Math.max(0.74, k)));
         return; // the observer comes back once the text has its new size
       }
       const next = Math.round(Math.min(want, cap));
