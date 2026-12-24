@@ -13,7 +13,9 @@ import { useT } from './lib/i18n';
 import { useLiveHostSync } from './lib/useLiveHostSync';
 import { useTvBgRestore } from './lib/useTvBgRestore';
 import { flushLiveSync, queueData } from './lib/liveSyncQueue';
-import { useNativeDeepLink, appSchemeUrl } from './lib/deepLink';
+import { useNativeDeepLink, appSchemeUrl, appScanUrl } from './lib/deepLink';
+import { matchPlayers, parseScanLink, scanChips, type ScanResult } from './lib/chipScan';
+import { receiveShots } from './lib/scanSession';
 import { runBackHandlers } from './lib/backHandler';
 import { isNative } from './lib/platform';
 import { warmChip3d } from './lib/chip3d';
@@ -22,6 +24,7 @@ import { useWindowLayout } from './lib/windowLayout';
 import { installDragDismiss } from './lib/dragDismiss';
 import GuestView from './screens/GuestView';
 import { SupportSlot } from './components/Support';
+import ScanArrival from './components/ScanArrival';
 import { useNowPlaying } from './lib/nowPlaying';
 import type { NowPlaying } from './types';
 
@@ -73,6 +76,11 @@ const initialTvCode: string | null = (() => {
     return null;
   }
 })();
+
+/** `?scan=…`: stacks that were counted on the page in Claude and are on their way here.
+ *  Read once, like the TV code above; the raw link is kept for handing it to the app. */
+const initialScanUrl = typeof window === 'undefined' ? '' : window.location.href;
+const initialScan: ScanResult[] | null = parseScanLink(initialScanUrl);
 
 /* `?screen=tv` (or a plain `#tv`): THIS device is the big screen.
    Opening that one URL on an iPad, a laptop or a TV browser boots straight into
@@ -146,8 +154,10 @@ function AppShell() {
     dispatch({ type: 'UPDATE_SETTINGS', patch: { liveSessionCode: code, liveSessionRole: 'host', deviceIsTv: false } });
   const connectAsGuest = (code: string) =>
     dispatch({ type: 'UPDATE_SETTINGS', patch: { liveSessionCode: code, liveSessionRole: 'guest', deviceIsTv: false } });
-  // Native app: opened via chipstack://tv/NNNN (or the https App Link).
-  useNativeDeepLink(setPendingCode);
+  /** a photo count that came in as a link and is not in the table yet */
+  const [scanIn, setScanIn] = useState<ScanResult[] | null>(initialScan);
+  // Native app: opened via chipstack://tv/NNNN or chipstack://scan/… (or the https App Link).
+  useNativeDeepLink(setPendingCode, setScanIn);
 
   // On the WEB, a phone that scanned the QR can hand off into the installed app.
   const isAndroidWeb = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
@@ -167,7 +177,7 @@ function AppShell() {
   // that session (the TV already created the doc), then strips the param so a
   // reload doesn't re-trigger it. Runs once on load.
   useEffect(() => {
-    if (!initialTvCode) return;
+    if (!initialTvCode && !initialScan) return;
     const url = window.location.origin + window.location.pathname + window.location.hash;
     window.history.replaceState(null, '', url);
   }, []);
@@ -271,6 +281,26 @@ function AppShell() {
       }
     }
   }, []);
+
+  /* Put a count that came in as a link in front of the host: matched to the people at
+     the table, open in the photo round, one tap away from the TV — but not written to
+     the ledger behind their back. */
+  const seated = state.ledger.filter((p) => !p.out && !(p.cashOut > 0));
+  const takeScan = () => {
+    if (!scanIn) return;
+    const ids = matchPlayers(scanIn, seated);
+    receiveShots(scanIn.flatMap((r, i) => (ids[i] ? [{ id: ids[i], stacks: r.stacks }] : [])));
+    setScanIn(null);
+    go('table');
+  };
+  /* On an Android browser the link has only come half way: the table lives in the app. */
+  const handScanOver = isAndroidWeb && !isNative();
+  const takeScanRef = useRef(takeScan);
+  takeScanRef.current = takeScan;
+  const scanCanLand = !!scanIn && seated.length > 0 && !handScanOver;
+  useEffect(() => {
+    if (scanCanLand) takeScanRef.current();
+  }, [scanCanLand]);
 
   const toSettings = () => go(view === 'settings' ? lastTab.current : 'settings');
   const goTab = (tab: Tab) => go(tab);
@@ -466,6 +496,16 @@ function AppShell() {
           <aside className="screen-support" ref={slotRef(v)} />
         </main>
       ))}
+
+      {scanIn && !scanCanLand && (
+        <ScanArrival
+          results={scanIn}
+          chips={scanChips(state.denominations)}
+          appUrl={handScanOver ? appScanUrl(initialScanUrl) : null}
+          onHere={seated.length > 0 ? takeScan : undefined}
+          onClose={() => setScanIn(null)}
+        />
+      )}
 
       {toast && <div className="snackbar app-toast">{toast}</div>}
 

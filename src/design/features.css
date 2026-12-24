@@ -2052,7 +2052,7 @@ input[type='color'] { cursor: pointer; }
 /* a narrow phone: the quick rebuy waits in the "…" menu, the name keeps its letters */
 @container (max-width: 345px) { .pr-row .pr-rebuy { display: none; } .pr-row .pr-stack.is-result { grid-column: 4; } }
 .pr-actions .btn { padding-inline: 8px; white-space: nowrap; }
-@media (max-width: 400px) { .pr-actions { flex-wrap: wrap; } .pr-actions .btn:first-child { flex: 1 0 100%; } }
+@media (max-width: 520px) { .pr-actions { flex-wrap: wrap; } .pr-actions .btn:first-child { flex: 1 0 100%; } }
 
 /* the TV link while all is well: one line, the code always in sight */
 .tvline {

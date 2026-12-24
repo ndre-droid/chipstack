@@ -34,7 +34,7 @@ export default function PassAroundRound({
   levelIdx?: number | null;
   onClose: () => void;
   onUndoable?: (previous: LedgerSnapshot) => void;
-  /** back to the one-person slider round */
+  /** back to the question of how to count */
   onSwitchStyle: () => void;
 }) {
   const { state, dispatch } = useStore();
@@ -313,7 +313,7 @@ export default function PassAroundRound({
           })}
         </div>
         <button className="mins-toggle cr-all" onClick={onSwitchStyle}>
-          <span>{t('count.styleSolo')}</span>
+          <span>{t('count.otherPass')}</span>
         </button>
       </div>
 

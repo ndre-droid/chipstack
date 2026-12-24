@@ -4,19 +4,24 @@ import { useBackHandler } from '../lib/backHandler';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
 import { useWakeLock } from '../lib/useWakeLock';
+import { hasShots } from '../lib/scanSession';
 import StackShareRound from './StackShareRound';
 import PassAroundRound from './PassAroundRound';
+import PhotoRound from './PhotoRound';
 import type { LedgerSnapshot } from '../types';
+
+type Style = 'solo' | 'pass' | 'photo';
 
 /**
  * The way into the counting round — and the one question it asks before it starts.
  *
- * There are two honest ways to count a table and they need different screens, not a
- * setting buried three taps deep: either ONE person holds the phone and divides the
- * pot by eye (StackShareRound), or the phone goes ROUND and everybody counts their
- * own pile (PassAroundRound). A table does the same thing every week, so the answer
- * is asked once and then remembered — with a way back on both screens, because the
- * night one player is missing is the night you swap.
+ * There are three honest ways to count a table and they need different screens, not a
+ * setting buried three taps deep: ONE person holds the phone and divides the pot by eye
+ * (StackShareRound), the phone goes ROUND and everybody counts their own pile
+ * (PassAroundRound), or somebody takes a photo of every pile and Claude counts
+ * (PhotoRound). A table does the same thing every week, so the answer is asked once and
+ * then remembered — with a way back on every screen, because the night one player is
+ * missing is the night you swap.
  *
  * The screen also stays awake for as long as the round is open: a phone that goes
  * round the table spends most of the round in nobody's hand.
@@ -25,44 +30,34 @@ export default function CountRound({
   levelIdx,
   onClose,
   onUndoable,
+  start,
 }: {
   levelIdx?: number | null;
   onClose: () => void;
   onUndoable?: (previous: LedgerSnapshot) => void;
+  /** the button that was pressed already said how */
+  start?: Style;
 }) {
   const { state, dispatch } = useStore();
   const t = useT();
-  const [style, setStyle] = useState<'solo' | 'pass' | null>(state.settings.countStyle ?? null);
+  // photos that are counted, or still being counted, are what this was opened for
+  const [style, setStyle] = useState<Style | null>(
+    () => start ?? (hasShots(state.ledger.map((p) => p.id)) ? 'photo' : (state.settings.countStyle ?? null)),
+  );
 
   useWakeLock(true);
   useBackHandler(style === null, onClose);
 
-  const pick = (next: 'solo' | 'pass') => {
+  const pick = (next: Style) => {
     setStyle(next);
     dispatch({ type: 'UPDATE_SETTINGS', patch: { countStyle: next } });
   };
+  const ask = () => setStyle(null);
+  const round = { levelIdx, onClose, onUndoable, onSwitchStyle: ask };
 
-  if (style === 'pass') {
-    return (
-      <PassAroundRound
-        levelIdx={levelIdx}
-        onClose={onClose}
-        onUndoable={onUndoable}
-        onSwitchStyle={() => pick('solo')}
-      />
-    );
-  }
-
-  if (style === 'solo') {
-    return (
-      <StackShareRound
-        levelIdx={levelIdx}
-        onClose={onClose}
-        onUndoable={onUndoable}
-        onSwitchStyle={() => pick('pass')}
-      />
-    );
-  }
+  if (style === 'pass') return <PassAroundRound {...round} />;
+  if (style === 'solo') return <StackShareRound {...round} />;
+  if (style === 'photo') return <PhotoRound onClose={onClose} onUndoable={onUndoable} onSwitchStyle={ask} />;
 
   return (
     <div className="cr-sheet" role="dialog" aria-modal="true">
@@ -81,6 +76,11 @@ export default function CountRound({
           <span className="pass-style-icon">🔁</span>
           <b>{t('count.stylePass')}</b>
           <span className="faint">{t('count.stylePassNote')}</span>
+        </button>
+        <button className="pass-style" onClick={() => pick('photo')}>
+          <span className="pass-style-icon">📷</span>
+          <b>{t('count.stylePhoto')}</b>
+          <span className="faint">{t('count.stylePhotoNote')}</span>
         </button>
       </div>
     </div>

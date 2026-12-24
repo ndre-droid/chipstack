@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { parseScanLink, type ScanResult } from './chipScan';
 
 /**
  * Deep-linking so the TV's QR opens the installed ChipStack APP (with full remote
@@ -7,6 +8,9 @@ import { useEffect } from 'react';
  * via the `chipstack://tv/NNNN` custom scheme; if the app isn't installed the web app
  * just keeps working as the host. Inside the app, @capacitor/app delivers the launch /
  * resume URL and we pull the code out of it.
+ *
+ * The same two doors take a finished photo count: `?scan=…` on the web, and
+ * `chipstack://scan/…` into the app (see lib/chipScan.ts for what is inside).
  */
 
 const CODE_RE = /^\d{4}$/;
@@ -35,12 +39,30 @@ export function appSchemeUrl(code: string): string {
   return `chipstack://tv/${code}`;
 }
 
+/** The same count, addressed to the installed app instead of the web page. */
+export function appScanUrl(webUrl: string): string {
+  return `chipstack://scan/${/[?&]scan=([a-z2-7]+)/i.exec(webUrl)?.[1] ?? ''}`;
+}
+
+/* Android hands the launch link out again every time the app starts from its icon in
+   the same task, so a count that has been taken in once must not come back tomorrow. */
+const LAST_SCAN = 'chipstack.scan.last';
+function firstTime(url: string): boolean {
+  try {
+    if (localStorage.getItem(LAST_SCAN) === url) return false;
+    localStorage.setItem(LAST_SCAN, url);
+  } catch {
+    /* no storage: better twice than never */
+  }
+  return true;
+}
+
 /**
  * Native only: when the app is launched or resumed from a `chipstack://` link (or the
- * https App Link), call `onCode` with the session code. No-op on the web, where the
- * plugin import is skipped entirely.
+ * https App Link), call `onCode` with the session code, or `onScan` with the stacks that
+ * were counted elsewhere. No-op on the web, where the plugin import is skipped entirely.
  */
-export function useNativeDeepLink(onCode: (code: string) => void) {
+export function useNativeDeepLink(onCode: (code: string) => void, onScan: (results: ScanResult[]) => void) {
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     let active = true;
@@ -52,11 +74,18 @@ export function useNativeDeepLink(onCode: (code: string) => void) {
         const launch = await App.getLaunchUrl();
         if (active && launch?.url) {
           const c = parseTvCode(launch.url);
+          const scan = parseScanLink(launch.url);
           if (c) onCode(c);
+          else if (scan && firstTime(launch.url)) onScan(scan);
         }
         const sub = await App.addListener('appUrlOpen', (data) => {
           const c = parseTvCode(data.url);
+          const scan = parseScanLink(data.url);
           if (c) onCode(c);
+          else if (scan) {
+            firstTime(data.url); // sent on purpose: always taken, and remembered
+            onScan(scan);
+          }
         });
         cleanup = () => sub.remove();
       } catch {

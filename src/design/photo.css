@@ -1,0 +1,139 @@
+/* ============================================================
+   Counting stacks from a photo (components/PhotoCount.tsx).
+   Runs in the app AND on the scanner page inside Claude, so it
+   leans on tokens and the cr-* sheet only.
+   ============================================================ */
+.ph-wrap { max-width: 620px; margin: 0 auto; }
+.ph-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ph-sheet .cr-body { overscroll-behavior: contain; }
+
+/* where to hold the phone */
+.ph-how { margin: 0 0 var(--sp-4); border-radius: var(--radius-card); overflow: hidden; background: var(--color-surface-raised); }
+.ph-how svg { display: block; width: 100%; height: auto; background: var(--color-surface-sunken); }
+.ph-how figcaption { padding: var(--sp-3) var(--sp-4); font-size: var(--text-label); line-height: 1.45; color: var(--color-text-muted); }
+.ph-how-view { fill: var(--color-accent); opacity: .16; }
+.ph-how-table { fill: var(--color-border); }
+.ph-how-phone { fill: var(--color-surface); stroke: var(--color-text); stroke-width: 2.5; }
+.ph-how-lens { fill: var(--color-accent); }
+
+/* the players, in seating order: the whole row is the button */
+.ph-list { display: grid; gap: var(--sp-2); }
+.ph-player { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3);
+  width: 100%; min-height: 68px; padding: var(--sp-2) var(--sp-3); text-align: left; overflow: hidden;
+  border-radius: var(--radius-card); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+.ph-player:disabled { opacity: 1; }
+.ph-player:focus-visible, .ph-color:focus-visible, .ph-strip:focus-visible, .ph-step button:focus-visible, .ph-colors button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ph-player.is-next { border-color: var(--color-accent-line); background: var(--color-surface-raised); }
+.ph-player.is-failed { border-color: var(--color-danger); }
+.ph-face { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-surface-raised);
+  font-family: var(--font-emoji); font-size: var(--emoji-md); line-height: 1; position: relative; }
+.ph-face.is-letter { font-family: var(--font-display); font-size: var(--num-sm); font-weight: 700; color: var(--color-accent); }
+.ph-player.is-busy .ph-face::after { content: ''; position: absolute; inset: -3px; border-radius: 50%;
+  border: 3px solid var(--color-accent-soft); border-top-color: var(--color-accent); animation: ph-turn 1s linear infinite; }
+@keyframes ph-turn { to { transform: rotate(360deg); } }
+.ph-who { display: grid; gap: 1px; }
+.ph-who b { font-size: var(--text-lead); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-who small { font-size: var(--text-label); line-height: 1.35; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.ph-amount { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: var(--num-md); font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums; }
+.ph-amount i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-success); color: var(--color-bg); }
+.ph-cam { color: var(--color-text-muted); }
+.ph-player.is-next .ph-cam { color: var(--color-accent); }
+.ph-good, .ph-up { color: var(--color-success); }
+.ph-warn { color: var(--color-accent); font-weight: 600; }
+.ph-bad, .ph-down { color: var(--color-danger); }
+.ph-up, .ph-down { white-space: nowrap; }
+.ph-yours { color: var(--color-text-muted); }
+
+/* the check-sum: how much of the money on the table has been found */
+.ph-sum { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-card); background: var(--color-surface-raised);
+  font-size: var(--text-label); color: var(--color-text-muted); }
+.ph-sum-row { display: flex; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
+.ph-sum b { color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ph-track { height: 10px; margin: var(--sp-2) 0 2px; border-radius: 5px; background: var(--color-border); overflow: hidden; }
+.ph-track i { display: block; height: 100%; border-radius: 5px; background: var(--color-accent); transition: width var(--motion-slow, .32s) var(--motion-ease, ease); }
+.ph-sum p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: var(--sp-2) 0 0; line-height: 1.45; }
+.ph-sum.ok .ph-track i { background: var(--color-success); }
+.ph-sum.ok p { color: var(--color-success); font-weight: 600; font-size: var(--text-body); }
+.ph-sum.off .ph-track i { background: var(--color-danger); }
+.ph-sum.off p b { color: var(--color-danger); }
+
+.ph-gallery { margin-top: var(--sp-2); }
+.ph-bar:empty { display: none; }
+.ph-bar a.btn { text-decoration: none; }
+.ph-bar .btn { flex: 1 1 0; min-width: 0; min-height: 56px; }
+.ph-bar .ph-snap { flex: 1.5 1 0; font-size: var(--text-lead); }
+.ph-bar .ph-snap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-bar .btn-ghost { flex: 1 1 0; padding: 0 var(--sp-3); }
+
+/* one player's stacks */
+.ph-check { z-index: 61; }
+.ph-check-sum { font-size: var(--num-md); color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.ph-photo { display: block; width: 100%; max-height: 34vh; object-fit: contain; margin-bottom: var(--sp-2); border-radius: var(--radius-control); background: var(--color-surface-sunken); }
+.ph-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--sp-2) var(--sp-3); align-items: center; padding: var(--sp-3) 0;
+  border-top: 1px solid var(--color-border); }
+.ph-photo + .ph-row { border-top: 0; }
+.ph-row.is-open { box-shadow: inset 3px 0 0 var(--color-accent); padding-left: var(--sp-3); }
+.ph-strip { position: relative; display: block; width: 44px; height: 84px; padding: 0; border: 0; border-radius: var(--rad-8); overflow: hidden; background: var(--color-surface-sunken); }
+.ph-strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ph-strip i { position: absolute; left: 3px; top: 3px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--color-accent); color: var(--color-on-accent);
+  font: 700 12px/18px var(--font-body); text-align: center; }
+.ph-strip.is-empty { width: 28px; height: 28px; margin: 0 8px; border-radius: 50%; border: 1px solid var(--color-border-strong); }
+.ph-what { display: grid; justify-items: start; }
+.ph-what small { font-size: var(--text-label); line-height: 1.35; }
+.ph-color { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0; border-radius: var(--rad-8); font-weight: 600; font-size: var(--text-body); color: var(--color-text); }
+.ph-color i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--color-border-strong); }
+.ph-step { display: inline-flex; align-items: center; }
+.ph-step button { width: 46px; height: 48px; border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-surface-raised); color: var(--color-text); font-size: var(--text-heading); line-height: 1; }
+.ph-step output { min-width: 50px; text-align: center; font-family: var(--font-display); font-size: var(--num-md); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.ph-colors { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-1) 0; }
+.ph-colors button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--color-border-strong); }
+.ph-colors button.on { box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 6px var(--color-accent); }
+
+/* the strip, as large as the phone allows: count along and correct it right here */
+.ph-zoom { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--color-bg); }
+.ph-zoom img { flex: 1; min-height: 0; width: 100%; object-fit: contain; padding: var(--sp-3) 0; }
+.ph-zoom-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border); background: var(--color-surface); }
+
+/* who counts, and who pays */
+.ph-way { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px var(--sp-3); width: 100%; margin-bottom: var(--sp-3); padding: var(--sp-4); text-align: left; text-decoration: none;
+  border-radius: var(--radius-card); border: 1px solid var(--color-border); background: var(--color-surface-raised); color: var(--color-text); }
+.ph-way > svg { grid-row: 1 / 3; align-self: center; justify-self: center; color: var(--color-accent); }
+.ph-way b { font-size: var(--text-lead); }
+.ph-way span { font-size: var(--text-label); line-height: 1.45; color: var(--color-text-muted); }
+.ph-way.is-first { border-color: var(--color-accent); }
+.ph-steps { margin: 0 0 var(--sp-4); padding-left: var(--sp-5); font-size: var(--text-label); line-height: 1.55; }
+.ph-steps a { color: var(--color-accent); font-weight: 600; }
+.ph-field { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-3); font-size: var(--text-label); font-weight: 600; }
+.ph-models { display: grid; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-4); padding: 0; border: 0; }
+.ph-models legend { padding: 0; margin-bottom: var(--sp-2); font-size: var(--text-label); font-weight: 600; }
+.ph-models label { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); min-height: 52px; padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-surface); }
+.ph-models label:has(input:checked) { border-color: var(--color-accent); }
+.ph-models input { width: 20px; height: 20px; accent-color: var(--color-accent); }
+.ph-models small { font-size: var(--text-label); color: var(--color-text-muted); }
+.ph-foot { margin-top: var(--sp-3); font-size: var(--text-label); line-height: 1.45; color: var(--color-text-muted); }
+.ph-foot.is-bad { color: var(--color-danger); }
+.ph-foot .link-btn { min-height: 40px; }
+
+/* the table's own list: photos are being counted while the game goes on */
+.ph-strip-bar { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 56px; margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); text-align: left;
+  border-radius: var(--radius-control); border: 1px solid var(--color-accent-line); background: var(--color-accent-soft); color: var(--color-text); font-weight: 600; }
+.ph-strip-bar > span { flex: 1; min-width: 0; }
+.ph-strip-bar svg { flex: none; color: var(--color-accent); }
+.ph-strip-bar em { font-style: normal; color: var(--color-accent); }
+
+/* a result arriving by link, on a phone that also has the app */
+.ph-arrive { display: flex; flex-direction: column; justify-content: center; }
+.ph-arrive .btn { min-height: 60px; font-size: var(--text-lead); margin-top: var(--sp-3); text-decoration: none; }
+.ph-arrive h2 { margin: 0 0 var(--sp-1); font-family: var(--font-display); font-size: var(--num-md); line-height: 1.05; }
+.ph-arrive p { margin: 0 0 var(--sp-3); color: var(--color-text-muted); }
+.ph-arrive ul { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: 0; list-style: none; }
+.ph-arrive li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--color-border); font-weight: 600; }
+.ph-arrive li span { color: var(--color-text-muted); font-weight: 400; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-player.is-busy .ph-face::after { animation: none; }
+  .ph-track i { transition: none; }
+}

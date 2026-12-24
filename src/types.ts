@@ -196,7 +196,7 @@ export interface Settings {
    *  lib/stackShare.ts). 'pass': the phone goes round, everybody picks their own name
    *  and counts their own pile (see lib/passRound.ts). Unset asks once, then sticks —
    *  a table counts the same way every week. Per-device, like `countMode`. */
-  countStyle?: 'solo' | 'pass';
+  countStyle?: 'solo' | 'pass' | 'photo';
   /** The one-off "drag your bar" hint on the pass-around player screen, dismissed
    *  after the first person has used it. Per-device: it teaches the phone's owner's
    *  friends, and only once. */

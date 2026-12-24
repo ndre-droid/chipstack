@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { morph, morphBack } from '../lib/morph';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
-import { IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
+import { IconCamera, IconCheck, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
 import { EmojiPicker } from './EmojiPicker';
 import CountStack from './CountStack';
 import CountRound from './CountRound';
@@ -18,6 +18,7 @@ import { useBackHandler } from '../lib/backHandler';
 import { resetLocalClock } from '../lib/localClock';
 import { haptic } from '../lib/platform';
 import PeoplePicker from './PeoplePicker';
+import { isBusy, useScanCall, useShots } from '../lib/scanSession';
 import { ageLabel, oldestCountedAt, rowAgeOf, STALE_MS } from '../lib/countAge';
 import type { LedgerSnapshot } from '../types';
 
@@ -71,6 +72,14 @@ function PlayerRoster({
   const [editId, setEditId] = useState<string | null>(null);
   /** the whole-table round: one screen of bars that always adds up */
   const [round, setRound] = useState(false);
+  /** …opened by its camera button, which has already answered how to count */
+  const [byPhoto, setByPhoto] = useState(false);
+  /* Photos are counted while the game goes on (see lib/scanSession): the list says how
+     far it has got, and a result that came in from outside opens by itself. */
+  const shots = useShots();
+  const photographed = ledger.filter((p) => shots[p.id] && !p.out && !(p.cashOut > 0));
+  const beingCounted = photographed.filter((p) => isBusy(shots[p.id])).length;
+  useScanCall(() => { setByPhoto(true); setRound(true); });
   /** …and whether this one was asked for from outside, so the answer goes back */
   const asked = useRef(false);
   /* The request itself. Zero is "never asked", so mounting is not a request, and a
@@ -318,6 +327,17 @@ function PlayerRoster({
           </>
         ) : (
           <>
+            {photographed.length > 0 && !round && (
+              <button className="ph-strip-bar" onClick={() => { setByPhoto(true); setRound(true); }}>
+                {beingCounted ? <IconCamera size={20} /> : <IconCheck size={20} />}
+                <span role="status">
+                  {beingCounted
+                    ? t('scan.stripBusy', { done: photographed.length - beingCounted, total: photographed.length })
+                    : t('scan.stripDone')}
+                </span>
+                <em>{t('scan.look')}</em>
+              </button>
+            )}
             <div className="pr-list">
               {shown.map((p) => {
                 const gone = !!p.out;
@@ -635,8 +655,17 @@ function PlayerRoster({
               {/* Never the primary button any more. Walking the table is an event that
                   stops the game, so the screen asking for it is the reason it never
                   happens; the round stays available and stops being the suggestion. */}
-              <button className="btn btn-sm btn-ghost" onClick={() => setRound(true)}>
+              <button className="btn btn-sm btn-ghost" onClick={() => { setByPhoto(false); setRound(true); }}>
                 🧮 {t('roster.countRound')}
+              </button>
+              <button
+                className="icon-btn"
+                style={{ flex: 'none' }}
+                onClick={() => { setByPhoto(true); setRound(true); }}
+                aria-label={t('scan.title')}
+                title={t('scan.title')}
+              >
+                <IconCamera size={20} />
               </button>
               <button
                 className={`icon-btn ${tableMenu ? 'active' : ''}`}
@@ -741,7 +770,9 @@ function PlayerRoster({
       {confirm.node}
       {round && (
         <CountRound
+          key={byPhoto ? 'photo' : 'ask'} // a result coming in takes over whatever round is open
           levelIdx={levelIdx}
+          start={byPhoto ? 'photo' : undefined}
           onClose={() => {
             setRound(false);
             if (asked.current) {

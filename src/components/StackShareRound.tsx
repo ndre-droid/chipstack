@@ -222,7 +222,7 @@ export default function StackShareRound({
         <p className="faint cr-note">{t('count.shareNote')}</p>
         {onSwitchStyle && (
           <button className="mins-toggle cr-all" onClick={onSwitchStyle}>
-            <span>🔁 {t('count.stylePass')}</span>
+            <span>{t('count.otherSolo')}</span>
           </button>
         )}
       </div>

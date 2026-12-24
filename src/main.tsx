@@ -29,6 +29,7 @@ import './design/shell.css';
 import './design/controls.css';
 import './design/plan.css';
 import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
+import './design/photo.css'; // counting stacks from a photo
 import './design/tv.css'; // phase 2: the big screen
 import './design/tv-table.css'; // the cash game's table view
 import './design/tv-motion.css'; // the big screen's choreography (ring, level-up, ambient, scenes)

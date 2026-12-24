@@ -159,6 +159,13 @@ export const IconSort = ({ size }: IProps) => (
   </svg>
 );
 
+export const IconCamera = ({ size }: IProps) => (
+  <svg {...s(size)} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 8h3l1.6-2.4A1.4 1.4 0 0 1 9.8 5h4.4a1.4 1.4 0 0 1 1.2.6L17 8h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 8z" />
+    <circle cx="12" cy="13.2" r="3.4" />
+  </svg>
+);
+
 export const IconClose = ({ size }: IProps) => (
   <svg {...s(size)} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
     <path d="M6 6l12 12M18 6L6 18" />
