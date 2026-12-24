@@ -17,23 +17,51 @@ tournament. German/English. Installable PWA plus a sideloaded Android APK (Galax
 | APK | release tag `android-latest`, workflow "Build Android APK", **manual only** |
 | Live sync | Firebase project `chipstack-live`, one Firestore document per 4-digit code |
 
-## State (2026-12-24)
-- `main` = `66c96b8` = what Pages serves.
-- Branch **`feature/tischansicht-und-fixes`** — built, tested, **not merged**. What is in it:
-  - TV, cash without a clock: the players sit **round a poker table** (`components/TvTable.tsx`,
-    `lib/tableSeats.ts`, `design/tv-table.css`). Switch "Am Pokertisch / Als Liste" in the TV
-    card (`settings.tvSeats`, synced).
-  - TV roster: two-line rows and a fitter that **converges**. The old one could swing between
-    two sizes for ever and froze the big screen (5 of 98 random tables; now 0 of 98) and cut
-    long names (56 of 98; now 0).
-  - Chip values and hand ranking side by side work again (the ranking was a 96 px stripe),
-    legend shows only the chips in play and sizes them to the room there is.
-  - Pairing screen: four big digits when the TV waits for a phone.
-  - Phone: compact player rows, one-line TV status, balanced clock pill, no overflow at 360 dp.
-  - The phone's own clock **survives a restart** (`lib/localClock.ts`, 12 h limit).
-  - Trend line and night awards no longer read a **rebuy** as a win (`TrailPoint.base`).
-  - Money fields show and take "6,20"; the last English words in the German UI are gone.
-- Before merging: look at it on the real LG and the real Fold. Neither can be done here.
+## State (2026-12-24, evening)
+- `main` = `1bf0f83`, live on Pages and in the APK `android-latest`: the table view on the TV, the
+  converging roster, the pairing screen, the clock that survives a restart, rebuy-aware trend
+  lines, "6,20" in money fields. **Not yet seen on the real LG or the real Fold.**
+- Branch **`feature/stacks-per-foto`** — built, tested, **not merged**: counting the table by
+  photo. See the next section.
+
+## Counting stacks by photo
+Built and thrown away twice (OpenCV 31.07., Gemini 01.–02.08., deleted 15.08.2026), asked for
+again on 24.12.2026. Measurements, reasons and the next stages are in
+[`docs/superpowers/specs/2026-12-24-live-stacks.md`](docs/superpowers/specs/2026-12-24-live-stacks.md) —
+read that first, and do not bring the old geometry/voting code back.
+
+One photo per player → Claude says where the stacks stand → the phone cuts each into an enlarged
+strip with a ruler → Claude counts it twice, a third time if the two disagree → the money on the
+table settles what is still open (`settleBySum`) → one tap writes the stacks. Photos are counted
+in the background; the sheet can be closed.
+
+| What | Where |
+|---|---|
+| Prompts, voting, sum check, prices, links (pure, tested) | `lib/chipScan.ts` |
+| Cutting strips | `lib/chipStrip.ts` |
+| One photo from shutter to number | `lib/scanRun.ts` |
+| The queue and the round | `lib/scanSession.ts` |
+| The screen (store-free, used twice) | `components/PhotoCount.tsx`, `design/photo.css` |
+| In the app, key setup | `components/PhotoRound.tsx`, `lib/claudeApi.ts` |
+| A result arriving by link | `components/ScanArrival.tsx`, `lib/deepLink.ts` |
+| The page inside Claude | `scan.html`, `src/scan/`, `npm run build:scanner` |
+
+**Two ways to pay, one screen.** An app may not spend somebody's Claude plan, Anthropic allows
+that to its own apps only. So:
+1. *Over the plan, no extra cost:* the private page "Chip-Scanner" inside Claude
+   (`SCANNER_PAGE` in `PhotoRound.tsx`). The app opens it with `#scan-…` (players, chips, points on
+   the table), the page answers with `…/chipstack/?scan=…`, and on an Android phone the web app
+   hands that on as `chipstack://scan/…`. After a change to the shared code: build it and publish
+   `dist-scanner/scan.html` as the page's `index.html`.
+2. *In the app:* the user's own API key, straight from the phone to api.anthropic.com. The key
+   lives in its own localStorage slot, never in the app state, so it is in no backup, share code,
+   preset or live session (an e2e test holds that). In a browser it is session-only, because
+   github.io storage is shared by all his pages. Android's own encrypted device backup does
+   include app storage; the advice is a spend limit on the key.
+
+Traps: Android hides the camera app from an app that does not name it in `<queries>` (the phone
+would open the file picker); no CAMERA permission, or the system camera demands it too; Capacitor
+never deletes the pictures it takes, `MainActivity.sweepPhotos` does.
 
 ## Decisions that stand — ask before touching any of these
 - **Never push to `main`, deploy or build the APK without an explicit yes.** Work on a branch,
@@ -53,12 +81,6 @@ tournament. German/English. Installable PWA plus a sideloaded Android APK (Galax
 - The TV link card stays on the phone. Only the host's phone runs the app during a night.
 - Stacks are allowed to be roughly right; **anything that stops the game to count is wrong**.
 
-## Counting stacks with a camera
-Built and thrown away twice (OpenCV 31.07., Gemini 01.–02.08., deleted 15.08.2026). The user
-asked again on 24.12.2026. Measurements and the plan are in
-[`docs/superpowers/specs/2026-12-24-live-stacks.md`](docs/superpowers/specs/2026-12-24-live-stacks.md) —
-read that first, and do not bring the old geometry/voting code back.
-
 ## Run, check, ship
 ```bash
 npm install
@@ -66,6 +88,7 @@ npm run dev            # :5173
 npx tsc -b && npm test && npx oxlint
 npm run build          # dist/
 npm run test:e2e       # Playwright, needs a browser
+npm run build:scanner  # dist-scanner/scan.html, the page inside Claude
 ```
 - Feature branch → push → (after a yes) `git merge --ff-only` into `main` → Pages deploys itself.
 - APK: `gh workflow run "Build Android APK" --ref <branch>`.
@@ -101,8 +124,9 @@ npm run test:e2e       # Playwright, needs a browser
 | Text | `lib/i18n.ts` (every key in both languages) |
 
 ## Open
-1. Merge the branch above, then check on the LG and on the Fold.
-2. Signing: move the key into a GitHub secret. Costs one uninstall + reinstall (export a backup
+1. Look at `main` on the LG and on the Fold.
+2. Photo count: 20–30 real stacks first (the page keeps score by itself, collection `scans`).
+   Then merge, build the APK, and try the way there and back on the phone.
+3. Signing: move the key into a GitHub secret. Costs one uninstall + reinstall (export a backup
    first), so the user decides when.
-3. `targetSdk` 34 → 35 needs an edge-to-edge pass first (see the archive).
-4. Live stacks: decide which stage to build (spec above).
+4. `targetSdk` 34 → 35 needs an edge-to-edge pass first (see the archive).

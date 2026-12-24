@@ -36,9 +36,31 @@ lamp. No hands, no glare, no fingerprints. The strip positions were set by hand 
 picture. The model read them in a long working session, not through the API at a fixed
 setting. Real photos come next; a private test page for that exists ("Chip-Scanner").
 
+## Built the same evening: one photo per player
+Branch `feature/stacks-per-foto`. Not stage 2 below but the simpler thing the user asked for
+("dass ich schnell ein Foto von den Stacks mache"): walk round the table, one photo each.
+
+- **The whole chain once, blind, in the app itself** (`e2e` uses a stand-in, this did not): five
+  of the sharp pictures above went through the running app, and Claude Opus 5.6 answered every
+  question it asked, *including where the stacks stand*. 15 questions, 20 stacks, **20 exact**
+  (84–100 %), sum right to the cent. Same renders as above, so this says the chain works, not
+  that the hit rate is higher.
+- The strips the app cuts are the ones that were measured: mean difference 0.5 of 255 per
+  colour value, which is JPEG noise.
+- **The sum check is new and does more than a fourth look would.** What everybody holds is known
+  to the cent. If the looks disagree about a stack, every combination of what they said is tried
+  against the total; exactly one that fits is the answer, two or none leave the question open.
+- **Colour has three witnesses**, the two strips and the whole photo. On a strip under a warm
+  lamp an orange 50 can pass for something else, and a wrong colour costs more than a chip.
+- Cost with an API key, from the size of what is sent: about 6,400 tokens in per player
+  (2.6 cents) and 5,000–10,000 out, mostly thinking (10–20 cents) with Opus 5.6. Half of that
+  with Sonnet, under one cent with Haiku, neither tried. The app adds up the real figures from
+  every answer. On the plan (page inside Claude) it costs usage, not money.
+
 ## Build it in this order
-1. **Real chips first.** 20–30 stacks through the test page. Go on only at 90 % exact or
-   better, with every miss flagged as "check".
+1. **Real chips first.** 20–30 stacks through the page or the app. Go on only at 90 % exact or
+   better, with every miss flagged as "check". Both keep score, and only of counts that were
+   proved: the sum was right, or somebody opened the photo and confirmed it.
 2. **Turn-around scan in the app.** Phone in the middle of the table, one slow turn (about
    8 s) between two hands. The seams run sideways, so turning blurs *along* them. The
    gyroscope says which way the phone looks, the seating order says whose stack it is. Keep
@@ -57,7 +79,6 @@ chips moved, which is enough to trigger step 3.
 
 ## Practical
 - API key only on the host's phone (settings, device-local, never synced, never in the repo).
-- Rough cost of one table (22 stacks, two passes): 12 images of about 1.2 megapixels plus
-  thinking; at $4 / $20 per million tokens some 0.2–0.8 $, mostly depending on how long the
-  model thinks. Estimated, not measured.
+- Rough cost of one table of five with an API key and Opus 5.6: 0.6–1.2 $ (see above; the
+  0.2–0.8 $ written here first was too low). Estimated, not measured.
 - Never write a doubtful count silently. The old version lost the user's trust that way.
