@@ -57,17 +57,17 @@ function StartingStack({ levelIdx }: Props) {
       id="table.stack"
       title={isStart ? t('table.startingStack') : t('table.handoutTitle')}
       hint={isStart ? t('table.startingStackHint') : t('table.handoutHint')}
-      summary={`${num(stack.totalValue)} ${t('plan.chips').toLowerCase()} · ${money(amount, currency)} · ${stack.chipCount} ${t('plan.chips').toLowerCase()}`}
+      summary={`${t('chips.pieces', { n: stack.chipCount })} · ${t('chips.face', { n: num(stack.totalValue) })} · ${money(amount, currency)}`}
       defaultOpen={state.ledger.length === 0}
     >
       <div className="card">
         <ChipStackViz denoms={stack.denomsUsed} counts={stack.counts} />
         <div className="start-stack-meta">
-          <span>
-            <b>{num(stack.totalValue)}</b> {t('plan.chips').toLowerCase()}
-          </span>
-          <span className="faint">· {money(amount, currency)} ·</span>
-          <span className="faint">{stack.chipCount} {t('plan.chips').toLowerCase()}</span>
+          {/* pieces, face value, money — "1.000 chips · 10 € · 14 chips" used the one
+              word for two different numbers */}
+          <b>{t('chips.pieces', { n: stack.chipCount })}</b>
+          <span className="faint">· {t('chips.face', { n: num(stack.totalValue) })} ·</span>
+          <span className="faint">{money(amount, currency)}</span>
         </div>
 
         <StackTuner levelIdx={levelIdx} syncBuyIn />

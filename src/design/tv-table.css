@@ -1,0 +1,106 @@
+/* ============================================================
+   The big screen's cash-game centre: the table from above
+   (components/TvTable). Static paint only — no blur, no
+   animation, nothing a 2022 TV browser has to repaint.
+   ============================================================ */
+.tv {
+  --tvt-felt: radial-gradient(75% 95% at 50% 30%, #23754f 0%, #175a3d 42%, #0e3f2b 78%, #0a3022 100%);
+  --tvt-rail: linear-gradient(180deg, #3b2c1a 0%, #241a0f 40%, #140e08 100%);
+  --tvt-rim: #d9a938;
+  --tvt-plate: #101c18;
+  --tvt-ink: #f4eee0;
+}
+.tv[data-tv-skin='casino'] {
+  --tvt-felt: radial-gradient(75% 95% at 50% 30%, #2c7a4c 0%, #1b5a37 45%, #0f3d25 80%, #0a2c1a 100%);
+  --tvt-rail: linear-gradient(180deg, #5a3a1e 0%, #38220f 45%, #1e1208 100%);
+  --tvt-rim: #d8b36a; --tvt-plate: #0f2216;
+}
+.tv[data-tv-skin='scifi'] {
+  --tvt-felt: radial-gradient(75% 95% at 50% 30%, #12305f 0%, #0b1f45 45%, #07132d 80%, #050d20 100%);
+  --tvt-rail: linear-gradient(180deg, #14264a 0%, #0b1631 45%, #060c1c 100%);
+  --tvt-rim: #3fe6ff; --tvt-plate: #081226; --tvt-ink: #e6f0ff;
+}
+.tv[data-tv-skin='pokernacht'] {
+  --tvt-felt: radial-gradient(75% 95% at 50% 30%, #7b1f35 0%, #5a1526 45%, #3b0c18 80%, #2a0811 100%);
+  --tvt-rail: linear-gradient(180deg, #3a2417 0%, #21130b 45%, #120904 100%);
+  --tvt-rim: #f0b62f; --tvt-plate: #1d090f; --tvt-ink: #fdf6e6;
+}
+.tv[data-tv-skin='playful'] {
+  --tvt-felt: radial-gradient(75% 95% at 50% 30%, #57b784 0%, #3d9f6c 55%, #328a5c 100%);
+  --tvt-rail: linear-gradient(180deg, #d4431f 0%, #b93414 55%, #95270d 100%);
+  --tvt-rim: #ffe7b5; --tvt-plate: #fffaf0; --tvt-ink: #201a12;
+}
+.tvt { position: relative; flex: 1 1 auto; align-self: stretch; width: 100%; min-height: 0; }
+.tvt-rail {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  border-radius: 9999px; padding: calc(2.7 * var(--tv-vmin));
+  background: var(--tvt-rail);
+  box-shadow: 0 calc(3.4 * var(--tv-vmin)) calc(7 * var(--tv-vmin)) rgba(0, 0, 0, 0.55), inset 0 2px 1px rgba(255, 255, 255, 0.14), inset 0 -3px 6px rgba(0, 0, 0, 0.5);
+}
+.tvt-felt {
+  position: relative; width: 100%; height: 100%; border-radius: 9999px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.03) 0 1px, transparent 1px 3px),
+    var(--tvt-felt);
+  box-shadow: 0 0 0 2px var(--tvt-rim), inset 0 calc(1.2 * var(--tv-vmin)) calc(4 * var(--tv-vmin)) rgba(0, 0, 0, 0.5);
+  display: grid; place-items: center;
+}
+/* the betting line */
+.tvt-line { position: absolute; inset: 15% 10%; border-radius: 9999px; border: 2px solid var(--tvt-rim); opacity: 0.32; }
+.tvt-print { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; color: #f4eee0; }
+.tvt-print .tv-level { color: rgba(244, 238, 224, 0.78); font-size: calc(2.4 * var(--tv-vmin) * var(--tv-fs-level, 1)); }
+.tv .tv-clock-static .tvt-print .tv-blinds { font-size: calc(14 * var(--tv-vmin) * var(--tv-fs-blinds, 1)); line-height: 1; margin: calc(0.6 * var(--tv-vmin)) 0 calc(0.4 * var(--tv-vmin)); color: var(--tvt-rim); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.28); }
+.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-print .tv-blinds { font-size: calc(10.5 * var(--tv-vmin) * var(--tv-fs-blinds, 1)); }
+.tvt-print .tv-next { color: rgba(244, 238, 224, 0.9); margin-top: 0; }
+.tvt-print .tv-timeline { color: rgba(244, 238, 224, 0.72); }
+.tvt-print .tv-timeline .tv-wall { color: rgba(244, 238, 224, 0.9); }
+.tvt-pot { margin-top: calc(1 * var(--tv-vmin)); padding: 0.18em 0.8em 0.24em; border-radius: 999px; background: rgba(0, 0, 0, 0.3); color: #f4eee0; font-family: var(--tv-num); font-weight: 700; font-size: calc(3.2 * var(--tv-vmin)); }
+.tvt-pot small { font-family: var(--tv-body); font-weight: 500; font-size: 0.6em; opacity: 0.85; margin-left: 0.35em; }
+
+.tv .tv-clock-static .tvt-print .tv-blinds { background: none; border: 0; padding: 0; box-shadow: none; }
+.tv .tv-clock-static .tvt-print .tv-blinds[data-long] { font-size: calc(10.6 * var(--tv-vmin) * var(--tv-fs-blinds, 1)); }
+
+/* somebody sits off each end: their chips need the room beside the blinds */
+.tv .tv-clock-static .tvt[data-ends] .tvt-print .tv-blinds { font-size: calc(9.6 * var(--tv-vmin) * var(--tv-fs-blinds, 1)); }
+.tv[data-tv-skin='scifi'] .tv-clock-static .tvt[data-ends] .tvt-print .tv-blinds { font-size: calc(7.6 * var(--tv-vmin) * var(--tv-fs-blinds, 1)); }
+
+/* one player: a plate over the rail */
+.tvt-seat {
+  position: absolute; z-index: 2;
+  display: flex; align-items: center; gap: 0.5em;
+  padding: 0 0.8em 0 0.26em; border-radius: 999px;
+  background: var(--tvt-plate); color: var(--tvt-ink);
+  border: 2px solid var(--tv-line);
+  box-shadow: 0 0.35em 0.9em rgba(0, 0, 0, 0.45); text-align: left;
+}
+.tvt-seat.is-leader { border-color: var(--tvt-rim); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 0.35em 1.1em rgba(0, 0, 0, 0.5); }
+.tvt-face {
+  flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07); font-family: var(--font-emoji); line-height: 1;
+}
+.tvt-face i { font-style: normal; line-height: 1; }
+.tvt-who { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.1; }
+.tvt-name { font-family: var(--tv-body); font-weight: 600; font-size: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvt-seat.is-leader .tvt-name { color: var(--tvt-rim); font-weight: 700; }
+.tv[data-tv-skin='playful'] .tvt-seat.is-leader .tvt-name { color: var(--acc); }
+.tvt-stack { font-family: var(--tv-num); font-weight: 700; font-size: 1.16em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tvt-stack small { font-size: 0.68em; margin-left: 0.5em; font-weight: 600; }
+.tvt-stack small.pos { color: var(--color-success); }
+.tvt-stack small.neg { color: var(--color-danger); }
+.tvt-seat.is-out { opacity: 0.55; }
+.tvt-seat.is-out .tvt-name { text-decoration: line-through; }
+.tvt-seat.is-out .tvt-face { filter: grayscale(1); }
+.tv[data-tv-skin='scifi'] .tvt-stack { font-size: 0.84em; }
+.tv[data-tv-skin='casino'] .tvt-stack { font-size: 1.02em; }
+
+/* their chips, on the felt in front of them */
+.tvt-piles { position: absolute; z-index: 1; display: flex; align-items: flex-end; transform: translate(-50%, -100%); }
+.tvt-pile { display: block; margin-inline: -0.5%; }
+.tvt-pile .chip3d { filter: none; }
+
+/* the table takes the list's column as well — the names are at the table now */
+.tv-grid[data-mode='auto'][data-table] { grid-template-columns: minmax(0, 3.1fr) minmax(0, 0.9fr) !important; }
+.tv-grid[data-mode='auto'][data-table] > .tv-side:not(.tv-right) { display: none; }
+.tv-grid[data-table] .tv-cell-clock { overflow: visible; }
+.tv-grid[data-table] .tv-cell-clock::before { display: none; }

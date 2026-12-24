@@ -41,6 +41,7 @@ const phone: Settings = {
   rosterSort: 'chips',
   tvShowPayouts: false,
   tvHands: 'off',
+  tvSeats: 'table',
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,

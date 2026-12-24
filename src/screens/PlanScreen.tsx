@@ -232,8 +232,9 @@ export default function PlanScreen() {
             <button className="preset-save" onClick={() => setShareOpen(true)}>
               <IconShare size={14} /> {t('plan.share')}
             </button>
+            {/* nothing saved yet: the two buttons say what can be done, a squeezed
+                "no saved setups" next to them said only what is missing */}
             <div className="preset-list">
-              {presets.length === 0 && <span className="faint" style={{ fontSize: 'var(--text-caption)', fontWeight: 500 }}>{t('plan.noSavedSetups')}</span>}
               {presets.map((p) => (
                 <div className="preset-chip" key={p.id}>
                   <button onClick={() => dispatch({ type: 'LOAD_PRESET', id: p.id })}>{p.name}</button>
@@ -267,7 +268,7 @@ export default function PlanScreen() {
                 </div>
               </div>
               <div className="hero-sub">
-                {fmtMoney(heroTotal * unit, cur)} · {num(heroTotal)} pts · {heroUsed.length}{' '}
+                {fmtMoney(heroTotal * unit, cur)} · {t('chips.face', { n: num(heroTotal) })} · {heroUsed.length}{' '}
                 {t(heroUsed.length === 1 ? 'plan.denomOne' : 'plan.denomMany')}
                 {edited && !tuned && <span className="badge-soft" style={{ marginLeft: 8 }}>{t('plan.edited')}</span>}
               </div>
@@ -424,7 +425,7 @@ export default function PlanScreen() {
               <span className={effTotal === buyInUnits ? 'bal-ok' : 'bal-bad'}>
                 {effTotal === buyInUnits
                   ? t('plan.balances')
-                  : `${effTotal > buyInUnits ? '+' : ''}${num(effTotal - buyInUnits)} pts vs buy-in`}
+                  : t('plan.vsBuyIn', { n: `${effTotal > buyInUnits ? '+' : '−'}${num(Math.abs(effTotal - buyInUnits))}` })}
               </span>
               {edited && (
                 <button className="link-btn" onClick={() => setOverride(null)}>
@@ -931,8 +932,8 @@ function StageCard({ blind, level, stack }: { blind: BlindLevel; level: number; 
       </div>
       <div className="divider" style={{ margin: '8px 0 0' }} />
       <div className="mini-row stage-total">
-        <span>{stack.chipCount} chips</span>
-        <span className="m-count">{num(stack.totalValue)} pts</span>
+        <span>{t('chips.pieces', { n: num(stack.chipCount) })}</span>
+        <span className="m-count">{t('chips.face', { n: num(stack.totalValue) })}</span>
       </div>
     </div>
   );

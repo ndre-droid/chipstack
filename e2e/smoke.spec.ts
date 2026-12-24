@@ -66,7 +66,7 @@ test('a fresh install already answers the question the app is for', async ({ pag
   // is the first thing to go.
   await expect(page.getByText('Each player starts with')).toBeVisible();
   const summary = await page.locator('main.is-active').getByText(/denominations?$/).first().innerText();
-  expect(summary).toMatch(/€\d+ · [\d,.]+ pts · \d+ denominations?/);
+  expect(summary).toMatch(/€\d+ · worth [\d,.]+ · \d+ denominations?/);
   await expect(page.locator('main.is-active').getByText('Balances to the buy-in')).toBeVisible();
 });
 
@@ -397,6 +397,48 @@ test('equal stacks crown nobody on the big screen', async ({ page }) => {
   await page.goto('/');
   await seatFour(page);
   await page.getByRole('button', { name: /Big screen/ }).first().click();
-  await expect(page.locator('.tv-players-name').first()).toBeVisible();
-  await expect(page.locator('.tv-players-name.leader')).toHaveCount(0);
+  // cash without a clock seats them round the table, everything else is the list
+  await expect(page.locator('.tvt-name:visible, .tv-players-name:visible').first()).toBeVisible();
+  await expect(page.locator('.tvt-seat.is-leader, .tv-players-name.leader')).toHaveCount(0);
+});
+
+/**
+ * The size of the players' list is worked out by measuring it. That once had no resting
+ * point: two sizes each made the other one right, the list was rewritten for ever and the
+ * wall stood still. The same measuring cut long names in half of all tables.
+ */
+test('on the big screen every name is whole and the list comes to rest', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('chipstack.state.v1')) return;
+    const now = Date.now();
+    const night: [string, number, number[]][] = [
+      ['Nahuel', 10, [1000, 660, 1190, 1520]],
+      ['Maximilian', 20, [1000, 480, 1340, 905]],
+      ['Laura', 10, [1000, 1410, 870, 2215]],
+      ['Meret', 10, [1000, 930, 1105, 360]],
+    ];
+    localStorage.setItem('chipstack.state.v1', JSON.stringify({
+      settings: { language: 'en', gameMode: 'cash', cashUseTimer: true, onboardedAt: now, unitValue: 0.01, currency: '€' },
+      session: { playerCount: 4, buyIn: 10 },
+      ledger: night.map(([name, buyIn, h], i) => ({
+        id: `p${i}`, name, emoji: '🦊', buyIn, cashOut: 0, stakeChips: 1000, chips: h[3], countedAt: now,
+        chipHistory: h.map((chips, k) => ({ at: now - (4 - k) * 1_200_000, chips })),
+      })),
+    }));
+    localStorage.setItem('chipstack.view', 'table');
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Big screen/ }).first().click();
+  await expect(page.locator('.tv-players-name:visible')).toHaveCount(4);
+  await page.waitForTimeout(2500);
+  const cut = await page.locator('.tv-players-name:visible').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  expect(cut, 'names that do not fit their row').toEqual([]);
+  const rewrites = await page.locator('.tv-roster').first().evaluate((el) => new Promise<number>((done) => {
+    let n = 0;
+    const seen = new MutationObserver(() => n++);
+    seen.observe(el, { attributes: true, attributeFilter: ['style'] });
+    setTimeout(() => { seen.disconnect(); done(n); }, 1000);
+  }));
+  expect(rewrites, 'the list is still being resized').toBeLessThan(3);
 });

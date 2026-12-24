@@ -99,6 +99,7 @@
   color: var(--color-text-muted);
   text-align: center;
   line-height: 1.2;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 /* phase 2: the TV draws its own labels */
@@ -237,6 +238,10 @@
   transition: opacity var(--motion-fast);
 }
 .chip-toggle.off { opacity: 0.45; text-decoration: line-through; }
+/* "pick one of these": the chosen one is filled. The others are simply not chosen —
+   they used to share .off with the excluded chips above and read as broken. */
+.chip-toggle.pick { color: var(--color-text-muted); }
+.chip-toggle.pick.is-on { background: color-mix(in srgb, var(--color-accent) 18%, transparent); border-color: var(--color-accent); color: var(--color-text); font-weight: 600; }
 
 /* per-chip limits */
 .limits-list { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }

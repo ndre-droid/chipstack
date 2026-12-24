@@ -223,7 +223,11 @@
 .table-sticky > * { transition: opacity var(--motion-base), max-width var(--motion-slow) var(--motion-ease); }
 .table-sticky.is-island:not(.support-table *) {
   top: calc(var(--sp-2) - var(--space-screen));
-  max-width: 300px;
+  /* blinds · clock · play, evenly across the pill. It used to be 300 px with the three
+     of them pushed to the left and an empty third where the hidden buttons still stood. */
+  max-width: 264px;
+  justify-content: space-between;
+  gap: var(--sp-2);
   margin-inline: auto;
   margin-bottom: var(--sp-3);
   padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4);
@@ -237,6 +241,7 @@
 .table-sticky.is-island .ts-latereg,
 .table-sticky.is-island .ts-stats,
 .table-sticky.is-island .ts-tv { opacity: 0; max-width: 0; max-height: 0; overflow: hidden; padding: 0; margin: 0; border-width: 0; pointer-events: none; }
+.table-sticky.is-island:not(.support-table *) :is(.ts-latereg, .ts-stats, .ts-tv, .spacer) { position: absolute; }
 .table-sticky.is-island .ts-blinds { font-size: var(--text-title); }
 .table-sticky.is-island .ts-time { font-size: var(--text-heading); }
 .table-sticky.is-island .spacer { flex: 0 0 var(--sp-2); }

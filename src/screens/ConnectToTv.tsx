@@ -208,6 +208,8 @@ export default function ConnectToTv() {
   // The outbound half of the link: the heartbeat above says the TV is there, this
   // says whether what you changed on the phone actually reached it.
   const stuck = sync.status === 'retrying';
+  const [more, setMore] = useState(false);
+  const showMore = more || stuck;
   const syncTone = stuck ? (sync.online ? 'warn' : 'off') : sync.status === 'syncing' ? 'wait' : 'on';
   const syncLabel =
     sync.status === 'syncing'
@@ -223,26 +225,33 @@ export default function ConnectToTv() {
   return (
     <>
       {connected ? (
-        <div className="section-label">
-          {t('connect.title')}
-          <span className="hint">{t('tv.liveConnected')}</span>
-        </div>
+        /* While everything arrives this is one line — the code stays in sight, the
+           players stay on the first screen. It opens by itself the moment something
+           is stuck, because then it is the thing that needs looking at. */
+        <button className="tvline" onClick={() => setMore((v) => !v)} aria-expanded={showMore}>
+          <span className={`live-dot ${online ? 'on' : tvSeen ? 'off' : 'wait'}`} />
+          <span className="tvline-t">{statusLabel}</span>
+          <span className="tvline-code">{liveSessionCode}</span>
+          <span className="tvline-age">{sync.status === 'synced' && syncedAge ? syncedAge : syncLabel}</span>
+          <span className={`chevron ${showMore ? 'rot90' : ''}`}><IconChevron size={16} /></span>
+        </button>
       ) : (
         <button
           className="mins-toggle connect-toggle"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
-          <span>
-            📺 {t('connect.title')}
-            <span className="hint" style={{ marginLeft: 8 }}>{t('connect.collapsedHint')}</span>
+          <span className="connect-ic" aria-hidden>📺</span>
+          <span className="connect-t">
+            {t('connect.title')}
+            <span className="hint">{t('connect.collapsedHint')}</span>
           </span>
           <span className={`chevron ${open ? 'rot90' : ''}`}>
             <IconChevron size={16} />
           </span>
         </button>
       )}
-      {(connected || open) && (
+      {(connected ? showMore : open) && (
       <div className="card">
         {connected ? (
           <>

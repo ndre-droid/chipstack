@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Section from '../components/Section';
 import RollingNumber from '../components/RollingNumber';
+import { fmtNum } from '../lib/money';
 import { useStore } from '../store';
 import { useT } from '../lib/i18n';
 import {
@@ -368,7 +369,7 @@ export default function OptimizerScreen() {
                   </div>
                 </div>
                 <div className="hero-sub">
-                                    {t('opt.heroSub', { v: chosen.total, n: Math.floor(handsUntilBroke(chosen.total, sb, s.players, s.blindMode)) })}
+                                    {t('opt.heroSub', { v: fmtNum(chosen.total, lang), n: Math.floor(handsUntilBroke(chosen.total, sb, s.players, s.blindMode)) })}
                 </div>
                 <ChipStackViz denoms={vizDenoms} counts={vizCounts} surface="plan" roomyChipSize={104} />
               </div>
@@ -401,6 +402,13 @@ export default function OptimizerScreen() {
                     </button>
                   ))}
                 </div>
+                {/* the dot in a card's corner had its meaning only in a tooltip, which a
+                    phone never shows */}
+                {result.top.some((d) => d.unpayable.length > 0 || d.bigChipBB > BIG_CHIP_MAX_BB) && (
+                  <div className="opt-warn-key">
+                    <span className="opt-warn-dot" aria-hidden /> {t('opt.warnDot')}
+                  </div>
+                )}
               </div>
 
               {/* details of the picked option */}

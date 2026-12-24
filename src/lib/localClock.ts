@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { initialClock, secondsLeft, type ClockState } from './clockLogic';
+import { initialClock, isUntouched, packClock, secondsLeft, unpackClock, type ClockState } from './clockLogic';
 
 /**
  * The phone's OWN blind clock — the one on the Table tab when this device is not
@@ -12,11 +12,35 @@ import { initialClock, secondsLeft, type ClockState } from './clockLogic';
  * both, and because the state is the deadline-based `ClockState` the phone's clock
  * and the big screen speak exactly the same language.
  *
+ * It is also kept on the device. Android closes an app that sits in a pocket, and an
+ * app that came back at level 1 with a full, stopped clock had lost the night's
+ * blinds — the manual blind level of a cash game lives here too. A running clock is
+ * a deadline, so it simply catches up (see `unpackClock`).
+ *
  * Nothing here talks to the cloud: while hosting, the TV owns the clock and this
  * module is not used at all.
  */
 
-let clock: ClockState | null = null;
+const KEY = 'chipstack.clock.v1';
+
+function load(): ClockState | null {
+  try {
+    return unpackClock(localStorage.getItem(KEY), Date.now());
+  } catch {
+    return null;
+  }
+}
+
+function save(c: ClockState) {
+  try {
+    if (isUntouched(c)) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, packClock(c, Date.now()));
+  } catch {
+    /* private mode or a full disk: the clock still runs, it just is not kept */
+  }
+}
+
+let clock: ClockState | null = load();
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -34,9 +58,15 @@ function ensure(minutesPerLevel: number): ClockState {
   return clock;
 }
 
+/** A new night starts at level 1, whatever the last one ended on. */
+export function resetLocalClock(minutesPerLevel: number): void {
+  setLocalClock(initialClock(minutesPerLevel));
+}
+
 export function setLocalClock(next: ClockState): void {
   if (next === clock) return;
   clock = next;
+  save(next);
   emit();
 }
 

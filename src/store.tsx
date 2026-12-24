@@ -18,7 +18,7 @@ import { DEFAULT_TV_TEXT_SCALE, isDefaultTvLayout, normalizeTvLayout, normalizeT
 
 /** Settings that make up the big screen's arrangement (see `tvLayoutAt`). */
 const ARRANGEMENT_KEYS = ['tvLayout', 'tvShowStats', 'tvStatTiles', 'tvShowPlayers', 'tvShowLegend', 'tvShowPayouts', 'tvShowBustOrder', 'tvMusicPos'] as const;
-import { pushTrail } from './lib/chipTrail';
+import { breakEven, pushTrail } from './lib/chipTrail';
 import { STATE_KEY } from './lib/stateKey';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -73,6 +73,7 @@ const defaultSettings: Settings = {
   rosterSort: 'seat',
   tvShowPayouts: false,
   tvHands: 'off',
+  tvSeats: 'table',
   tvShowBustOrder: false,
   tvShowNames: true,
   tvShowStats: true,
@@ -207,6 +208,7 @@ type Action =
       tvRosterSort?: 'seat' | 'chips' | 'profit';
       tvShowPayouts?: boolean;
       tvHands?: 'off' | 'on' | 'cycle' | 'both';
+      tvSeats?: 'table' | 'list';
       tvShowBustOrder?: boolean;
       tvShowNames?: boolean;
       tvShowStats?: boolean;
@@ -502,6 +504,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.tvRosterSort !== undefined ? { tvRosterSort: action.tvRosterSort } : {}),
           ...(action.tvShowPayouts !== undefined && takeArr ? { tvShowPayouts: action.tvShowPayouts } : {}),
           ...(action.tvHands !== undefined ? { tvHands: action.tvHands } : {}),
+          ...(action.tvSeats !== undefined ? { tvSeats: action.tvSeats } : {}),
           ...(action.tvShowBustOrder !== undefined && takeArr ? { tvShowBustOrder: action.tvShowBustOrder } : {}),
           ...(action.tvShowNames !== undefined ? { tvShowNames: action.tvShowNames } : {}),
           ...(action.tvShowStats !== undefined && takeArr ? { tvShowStats: action.tvShowStats } : {}),
@@ -781,7 +784,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           return {
             ...p,
             chips,
-            chipHistory: pushTrail(p.chipHistory, { at, chips: chips ?? 0 }),
+            chipHistory: pushTrail(p.chipHistory, { at, chips: chips ?? 0, base: breakEven(p, state.settings.unitValue || 0.01) }),
             countedAt: counted ? at : p.countedAt,
           };
         }),
@@ -1049,6 +1052,7 @@ function migrate(raw: string | null): AppState {
   settings.chipRulerCals = normalizeCalibrations(settings.chipRulerCals);
   if (typeof settings.tvShowPayouts !== 'boolean') settings.tvShowPayouts = false;
   if (!['on', 'cycle', 'both'].includes(settings.tvHands as string)) settings.tvHands = 'off';
+  if (settings.tvSeats !== 'list') settings.tvSeats = 'table';
   if (typeof settings.tvShowBustOrder !== 'boolean') settings.tvShowBustOrder = false;
   if (typeof settings.tvShowNames !== 'boolean') settings.tvShowNames = true;
   if (typeof settings.tvShowStats !== 'boolean') settings.tvShowStats = true;

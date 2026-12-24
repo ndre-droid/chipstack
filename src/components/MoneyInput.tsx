@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { parseMoney } from '../lib/money';
+import { useStore } from '../store';
+import { inputMoney, parseMoney } from '../lib/money';
 
 /**
  * A money field you can actually type into on a German keyboard.
@@ -34,12 +35,14 @@ export default function MoneyInput({
   onEnter?: () => void;
   ariaLabel?: string;
 }) {
-  const [text, setText] = useState(value ? String(value) : '');
+  // "6,20" on a German phone, not "6.2" — `parseMoney` reads either
+  const lang = useStore().state.settings.language ?? 'en';
+  const [text, setText] = useState(inputMoney(value, lang));
 
   useEffect(() => {
     // our own keystroke echoing back through the store — leave the text alone
     if (parseMoney(text) === value) return;
-    setText(value ? String(value) : '');
+    setText(inputMoney(value, lang));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
@@ -53,7 +56,7 @@ export default function MoneyInput({
       placeholder={placeholder}
       value={text}
       onFocus={(e) => e.currentTarget.select()}
-      onBlur={() => setText(value ? String(value) : '')}
+      onBlur={() => setText(inputMoney(value, lang))}
       onChange={(e) => {
         setText(e.target.value);
         onCommit(parseMoney(e.target.value));

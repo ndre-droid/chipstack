@@ -1,12 +1,16 @@
 import {
+  CLOCK_MAX_AGE_MS,
   cancelBreak,
   goLevel,
   initialClock,
+  isUntouched,
+  packClock,
   resetPeriod,
   secondsLeft,
   setMinutesPerLevel,
   startBreak,
   togglePlayPause,
+  unpackClock,
   type ClockState,
 } from './clockLogic.ts';
 
@@ -171,6 +175,24 @@ console.log('\nbreaks');
 
   const pausedBreak: ClockState = { ...c, running: false, periodEndsAt: null };
   eq('cancelling a paused break does not start the clock', cancelBreak(pausedBreak).periodEndsAt, null);
+}
+
+console.log('\nkept on the device');
+{
+  const now = Date.now();
+  const running = togglePlayPause(goLevel(initialClock(15), 2, 6));
+  const back = unpackClock(packClock(running, now), now + 5 * 60_000);
+  eq('level survives a restart', back?.levelIdx, 2);
+  eq('a running clock comes back running', back?.running, true);
+  eq('with the same deadline', back?.periodEndsAt, running.periodEndsAt);
+  const paused = unpackClock(packClock({ ...initialClock(15), remaining: 512 }, now), now + 3600_000);
+  eq('a paused clock keeps its seconds', paused && secondsLeft(paused), 512);
+  eq("last night's clock is not tonight's", unpackClock(packClock(running, now), now + CLOCK_MAX_AGE_MS + 1), null);
+  eq('nothing saved', unpackClock(null, now), null);
+  eq('broken text', unpackClock('{oops', now), null);
+  eq('missing fields', unpackClock('{"at":' + now + ',"clock":{"levelIdx":1}}', now), null);
+  eq('an untouched clock is not worth keeping', isUntouched(initialClock(20)), true);
+  eq('a level up is', isUntouched(goLevel(initialClock(20), 1, 6)), false);
 }
 
 Date.now = realNow;

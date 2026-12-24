@@ -69,6 +69,16 @@ const shortTrail: LedgerPlayer[] = [
 ];
 check('two points is a line, not a story', !nightAwards({ ledger: shortTrail, timeline: [], unitValue: UNIT, bounty: false }).some((a) => a.id === 'comeback'));
 
+console.log('\na rebuy is not a comeback');
+/* Ben goes broke, buys in again and plays that stack level: his pile jumps from 100 to
+   2000, his night does not. `base` is what he had put in when each point was counted. */
+const bought = [2000, 900, 100, 2000, 2050].map((chips, i) => ({ at: i + 1, chips, base: i < 3 ? 2000 : 4000 }));
+const rebought: LedgerPlayer[] = [
+  { id: 'a', name: 'Ann', buyIn: 20, cashOut: 0, chips: 2600, chipHistory: trail(2000, 1900, 2100, 2300, 2600) },
+  { id: 'b', name: 'Ben', buyIn: 40, cashOut: 0, chips: 2050, chipHistory: bought },
+];
+check('buying chips is not climbing back', !nightAwards({ ledger: rebought, timeline: [], unitValue: UNIT, bounty: false }).some((a) => a.id === 'comeback' && a.name === 'Ben'));
+
 console.log('\nnobody made money');
 const allDown: LedgerPlayer[] = [
   { id: 'a', name: 'Ann', buyIn: 20, cashOut: 0, chips: 0, out: true },

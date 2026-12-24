@@ -23,6 +23,17 @@ export function fmtMoney(amount: number, currency: string, lang: string = 'en'):
   return `${currency}${n}`;
 }
 
+/** An amount as it stands in a text field: no currency, no grouping, the language's own
+ *  decimal sign, and cents in pairs ("6,20", never "6.2"). Empty for zero. */
+export function inputMoney(amount: number, lang: string = 'en'): string {
+  if (!amount) return '';
+  return amount.toLocaleString(localeFor(lang), {
+    useGrouping: false,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 6,
+  });
+}
+
 /** Plain integer/number grouped for `lang` (e.g. chip points, average stack). */
 export function fmtNum(n: number, lang: string = 'en'): string {
   return n.toLocaleString(localeFor(lang));

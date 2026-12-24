@@ -57,7 +57,6 @@
   padding: 0 var(--sp-4);
   background: color-mix(in srgb, var(--color-surface) 94%, transparent);
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   font-size: var(--text-label);
@@ -91,6 +90,8 @@
 .opt-cmp th:last-child, .opt-cmp td:last-child { padding-right: var(--sp-3); }
 .opt-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -1px; border: 1px solid color-mix(in srgb, var(--color-text) 35%, transparent); }
 .opt-warn-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); margin-left: var(--sp-2); vertical-align: 2px; }
+.opt-warn-key { margin-top: var(--sp-2); font-size: var(--text-caption); color: var(--color-text-muted); }
+.opt-warn-key .opt-warn-dot { margin: 0 var(--sp-1) 0 0; vertical-align: 1px; }
 .opt-pin {
   width: 44px;
   height: 44px;
@@ -156,7 +157,7 @@
   transition: background var(--motion-fast), border-color var(--motion-fast);
 }
 .opt-presets button b { font-size: var(--text-body); }
-.opt-presets button span { font-size: var(--size-12); color: var(--color-text-muted); white-space: nowrap; }
+.opt-presets button span { font-size: var(--size-12); line-height: 1.25; color: var(--color-text-muted); text-align: center; }
 .opt-presets button.active { background: var(--seg-active-bg); border-color: var(--seg-active-bg); color: var(--seg-active-fg); }
 .opt-presets button.active span { color: var(--seg-active-fg); }
 

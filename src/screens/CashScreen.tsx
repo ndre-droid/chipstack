@@ -10,6 +10,7 @@ import Timeline from '../components/Timeline';
 import NightAwards from '../components/NightAwards';
 import Support from '../components/Support';
 import { useConfirm } from '../components/Confirm';
+import { resetLocalClock } from '../lib/localClock';
 
 /**
  * Settle-up tab: what the night added up to and who owes whom. Players themselves
@@ -120,6 +121,7 @@ export default function CashScreen() {
           })),
         });
         dispatch({ type: 'LEDGER_CLEAR' });
+        resetLocalClock(state.settings.minutesPerLevel);
         setShareMsg(t('debts.carried'));
         setTimeout(() => setShareMsg(null), 2600);
       },
@@ -147,7 +149,7 @@ export default function CashScreen() {
           <Support name="cash">
             <div className="section-label">
               {t('cash.moneyInPlay')}
-              <span className="hint">{ledger.length} {t('cash.players').toLowerCase()}</span>
+              <span className="hint">{t('cash.nPlayers', { n: ledger.length })}</span>
             </div>
             <div className="card">
               <div className="stat-row">
@@ -212,7 +214,10 @@ export default function CashScreen() {
                       currency: cur,
                       quick: [5, 10, 20, 50],
                     },
-                    onYes: (buyIn) => dispatch({ type: 'LEDGER_CLEAR', buyIn }),
+                    onYes: (buyIn) => {
+                      dispatch({ type: 'LEDGER_CLEAR', buyIn });
+                      resetLocalClock(state.settings.minutesPerLevel);
+                    },
                   });
                 }}
               >
@@ -273,7 +278,12 @@ export default function CashScreen() {
                 Say so rather than printing a payment list that cannot settle everyone. */}
             {imbalance !== 0 && anyMoney && (
               <p className="tt-note" style={{ color: 'var(--color-danger)' }}>
-                {t('cash.offBy', { out: fmtMoney(totalOut, cur), in: fmtMoney(totalIn, cur), diff: fmtMoney(Math.abs(imbalance), cur) })}
+                {/* Two different reasons, two different sentences. While stacks are still
+                    on the table it is the COUNT that is off; it used to say "cash-outs
+                    total 0 €, 50 € was bought in, off by 3,20 €", which is not a sum. */}
+                {provisional && drift !== 0
+                  ? t('cash.driftWarn', { diff: fmtMoney(Math.abs(drift), cur) })
+                  : t('cash.carryOff', { diff: fmtMoney(Math.abs(imbalance), cur) })}
               </p>
             )}
 

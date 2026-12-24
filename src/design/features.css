@@ -1931,6 +1931,8 @@ input[type='color'] { cursor: pointer; }
 /* clock strip: the level and blinds never break mid-figure */
 .table-sticky .ts-main { flex: none; }
 .ts-level, .ts-blinds, .ts-time { white-space: nowrap; }
+/* 360 dp: the full-screen button stuck out over the page margin by a few pixels */
+@media (max-width: 400px) { .table-sticky { gap: 6px; } .table-sticky .spacer { flex: 1 1 0; } }
 
 /* ---- TV side panel: chip values / poker hands (TvBroadcast) ---- */
 .tv-side-pick-k { font-weight: 600; font-size: var(--text-label); margin-bottom: var(--sp-2); }
@@ -2017,18 +2019,64 @@ input[type='color'] { cursor: pointer; }
 .denom-row.is-compact { padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
 .denom-row.is-compact .denom-value { font-size: var(--text-body); }
 
-/* ---- Roster on a wide screen (the unfolded Fold): one line per player ----
-   Name, buy-in, rebuy, net and stack side by side instead of two stacked lines;
-   the "…" goes to the end of the line. Everything that opens under a row
-   (emoji picker, menu, stack entry, age) keeps the full width below it. */
-@media (min-width: 720px) {
-  .pr-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
-  .pr-top { display: contents; }
-  .pr-top > .pr-emoji { order: 1; }
-  .pr-top > .pr-name-btn, .pr-top > input { order: 2; flex: 0 1 220px; min-width: 120px; }
-  .pr-top > .pr-ko { order: 3; }
-  .pr-row > .pr-stats { order: 4; flex: 1 1 auto; margin-top: 0; justify-content: flex-start; }
-  .pr-top > .pr-more { order: 5; }
-  .pr-row > :not(.pr-top):not(.pr-stats) { order: 6; flex-basis: 100%; }
+/* ---- Roster: one row per player, on every screen ----
+   Avatar · name over buy-in · trend · stack over net · rebuy · "…". The width that
+   matters is the CARD's, not the window's: on the open Fold the window is 933px and
+   this card 465px. Everything that opens under a row keeps the full width. */
+.pr-list { container-type: inline-size; }
+.pr-row {
+  display: grid; align-items: center; column-gap: 8px; padding: 7px 0;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto auto 44px;
 }
+.pr-row:first-child { padding-top: 0; }
+.pr-top, .pr-stats { display: contents; }
+.pr-row .pr-emoji { grid-column: 1; grid-row: 1 / span 2; }
+.pr-row .pr-name-btn, .pr-row .pr-top > input { grid-column: 2; grid-row: 1; align-self: end; min-height: 0; padding: 0; justify-self: start; max-width: 100%; font-size: var(--text-body); line-height: 1.25; }
+.pr-row .pr-name-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.pr-row .pr-in { grid-column: 2; grid-row: 2; align-self: start; font-size: var(--text-caption); line-height: 1.35; color: var(--color-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr-row .pr-ko { grid-column: 3; grid-row: 1; font-size: var(--text-caption); }
+.pr-row .pr-spark { grid-column: 3; grid-row: 1 / span 2; }
+.pr-row .pr-stack {
+  grid-column: 4; grid-row: 1 / span 2; display: grid; justify-items: end; align-content: center; gap: 0; row-gap: 1px;
+  min-width: 78px; min-height: 46px; padding: 3px 9px; line-height: 1.2;
+}
+.pr-row .pr-stack b { font-size: var(--text-body); }
+.pr-row .pr-stack .pr-net, .pr-row .pr-stack .pr-k { font-size: var(--text-caption); }
+.pr-row .pr-stack .pos { color: var(--color-success); }
+.pr-row .pr-stack .neg { color: var(--color-danger); }
+.pr-row .pr-stack.is-result { background: none; border-color: transparent; grid-column: 4 / span 2; }
+.pr-row .pr-rebuy { grid-column: 5; grid-row: 1 / span 2; min-height: 46px; padding: 0 9px; font-size: var(--text-label); }
+.pr-row .pr-more { grid-column: 6; grid-row: 1 / span 2; background: none; border-color: transparent; }
+.pr-row > :not(.pr-top):not(.pr-stats) { grid-column: 1 / -1; }
+@container (max-width: 379px) { .pr-row .pr-spark { display: none; } }
+/* a narrow phone: the quick rebuy waits in the "…" menu, the name keeps its letters */
+@container (max-width: 345px) { .pr-row .pr-rebuy { display: none; } .pr-row .pr-stack.is-result { grid-column: 4; } }
+.pr-actions .btn { padding-inline: 8px; white-space: nowrap; }
+@media (max-width: 400px) { .pr-actions { flex-wrap: wrap; } .pr-actions .btn:first-child { flex: 1 0 100%; } }
+
+/* the TV link while all is well: one line, the code always in sight */
+.tvline {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 10px 0 2px; padding: 0 12px 0 14px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-control);
+  color: var(--color-text); font: inherit; font-size: var(--text-label); text-align: left; cursor: pointer;
+}
+.tvline-t { font-weight: 600; white-space: nowrap; }
+.tvline-code { color: var(--color-accent); font-weight: 700; letter-spacing: 0.1em; }
+.tvline-age { margin-left: auto; color: var(--color-text-subtle); font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.connect-toggle { justify-content: flex-start; gap: 12px; text-align: left; }
+.connect-toggle .chevron { margin-left: auto; }
+.connect-t { display: grid; line-height: 1.3; }
+.connect-t .hint { margin: 0; font-weight: 400; font-size: var(--text-caption); color: var(--color-text-subtle); }
+.pr-sort { gap: 6px; }
+/* the rows above the players: one shape, one left edge, no air between them */
+.table-screen .connect-toggle, .table-screen .fold-section:not(.is-open) > .fold-head {
+  width: 100%; min-height: 48px; margin: 8px 0 0; padding: 5px 12px 5px 14px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-control);
+}
+.table-screen .fold-section:not(.is-open) > .fold-head .fold-title { font-family: var(--font-body); font-size: var(--text-label); font-weight: 600; letter-spacing: 0; }
+.table-screen > .section-label { margin: 18px 0 8px; }
+.table-screen > .section-label:not(.fold-head) { padding-inline: 2px; }
+.support-stack .fold-section:not(.is-open) .section-label { flex-wrap: wrap; margin: 0; padding: 0; }
+.support-stack .fold-section:not(.is-open) .section-label .hint { display: block; order: 3; flex-basis: 100%; text-align: left; margin: 0; }
+.support-stack .fold-section:not(.is-open) .section-label .chevron { margin-left: auto; }
 .denom-row.is-compact .denom-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

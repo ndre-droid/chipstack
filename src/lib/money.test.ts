@@ -1,4 +1,4 @@
-import { parseMoney } from './money.ts';
+import { inputMoney, parseMoney } from './money.ts';
 
 /**
  * Every amount in the app goes through `parseMoney`, and the case that matters is
@@ -42,6 +42,15 @@ eq('empty', '', 0);
 eq('letters', 'abc', 0);
 eq('symbol only', ',', 0);
 check('never NaN', !Number.isNaN(parseMoney('€€')), `got ${parseMoney('€€')}`);
+
+console.log('\nwhat a field shows, it can read back');
+check('German cents in pairs', inputMoney(6.2, 'de') === '6,20', inputMoney(6.2, 'de'));
+check('English cents in pairs', inputMoney(6.2, 'en') === '6.20', inputMoney(6.2, 'en'));
+check('whole amounts stay whole', inputMoney(10, 'de') === '10', inputMoney(10, 'de'));
+check('no grouping to trip over', inputMoney(1234.5, 'de') === '1234,50', inputMoney(1234.5, 'de'));
+check('a chip worth a tenth of a cent', inputMoney(0.001, 'de') === '0,001', inputMoney(0.001, 'de'));
+check('zero is an empty field', inputMoney(0, 'de') === '');
+for (const v of [6.2, 10, 0.05, 1234.5, 99.99]) check(`round trip ${v}`, parseMoney(inputMoney(v, 'de')) === v && parseMoney(inputMoney(v, 'en')) === v);
 
 if (failures) {
   console.log(`\n${failures} check(s) failed`);

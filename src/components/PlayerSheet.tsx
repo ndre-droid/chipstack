@@ -103,7 +103,7 @@ export default function PlayerSheet({ playerId, onClose }: { playerId: string; o
           <div className="quick-row">
             {quick.map((n) => (
               <button key={n} type="button" className="quick-chip" onClick={() => addChips(n)}>
-                +{currency}{n}
+                +{money(n, currency)}
               </button>
             ))}
             <button type="button" className="quick-chip" onClick={() => patch({ chips: undefined })}>C</button>

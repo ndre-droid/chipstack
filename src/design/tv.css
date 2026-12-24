@@ -1352,8 +1352,10 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
   .tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-hands-center][data-hands][data-left-empty][data-right-empty] { grid-template-columns: 1fr; }
 
 /* with a clock running, both share the right column by how many rows each has */
-.tv-grid[data-mode='auto']:not([data-hands-center]) .tv-side > .tv-cell-legend:has(+ .tv-cell-hands) { flex-grow: 8; }
-.tv-grid[data-mode='auto']:not([data-hands-center]) .tv-side > .tv-cell-hands { flex-grow: 11; }
+/* (it was 8 : 1 — the second rule lost to the `flex: 1 1 0` above, so the ranking
+   was a 96 px stripe. An attribute instead of :has(), which webOS 22/23 do not know.) */
+.tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-share] .tv-side > .tv-cell-legend { flex-grow: 7; }
+.tv[data-tv-shape='wide'] .tv-grid[data-mode='auto'][data-share] .tv-side > .tv-cell-hands { flex-grow: 11; }
 
 /* ---- on the wall the control row floats (data-wall: a paired TV or a device set
    as the TV). It used to take two or three rows of height all night for a few
@@ -1593,3 +1595,134 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tvh-suit { width: calc(var(--row) * 0.36); height: calc(var(--row) * 0.36); shape-rendering: geometricPrecision; }
 .tv-hands, .tv-legend { animation: tv-fade-in 600ms var(--ease-out) backwards; }
 @keyframes tv-fade-in { from { opacity: 0; } }
+
+/* ==========================================================================
+   Roster, third pass — name over buy-in, stack over profit: every row is two
+   lines on both sides, so every player is the same height. The font is fitted to
+   the panel's height AND to the longest row (TvMode), so a name is never cut.
+   ========================================================================== */
+.tv-roster .tv-players-list { justify-content: flex-start; }
+.tv-roster .tv-players-row { align-items: center; }
+.tv-players-row + .tv-players-row { border-top: 1px solid var(--tv-line); }
+.tv-roster .tv-players-row { padding-block: calc(var(--tv-row-fs) * 0.14); }
+.tv-players-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.12; }
+.tv-roster .tv-players-name { font-size: var(--tv-row-fs); line-height: 1.16; }
+.tv-roster .tv-players-amt { font-size: calc(var(--tv-row-fs) * 0.94); line-height: 1.16; }
+.tv-roster .tv-players-emoji { font-size: calc(var(--tv-row-fs) * 1.28); line-height: 1; }
+.tv-players-sub { font-family: var(--tv-body); font-size: calc(var(--tv-row-fs) * 0.46); color: var(--tv-dim); font-weight: 500; white-space: nowrap; }
+.tv-players-sub.pos { color: var(--color-success); }
+.tv-players-sub.neg { color: var(--color-danger); }
+.tv-players-row .tv-stackcell { line-height: 1.16; }
+.tv-players-row .tv-stack-net { font-size: calc(var(--tv-row-fs) * 0.56); line-height: 1.1; }
+.tv-roster .tv-spark { margin-left: 0; }
+/* out: the name is struck through, not the player's face */
+.tv-roster .tv-players-row.out { text-decoration: none; }
+.tv-roster .tv-players-row.out .tv-players-name,
+.tv-roster .tv-players-row.out .tv-players-amt { text-decoration: line-through; text-decoration-thickness: 0.07em; }
+.tv-roster .tv-players-row.out .tv-players-emoji { filter: grayscale(1); opacity: 0.5; }
+
+/* The poker hands' names lost the feet of their g's: a line box of 1.02 with
+   overflow hidden cuts every descender off. */
+.tvh-name { line-height: 1.2; }
+.tvh-text { gap: 0; line-height: 1.05; }
+.tvh-rule { line-height: 1.15; margin-top: -0.12em; }
+
+/* --- the figures in one strip ------------------------------------------------ */
+.tv-stats[data-strip] {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0;
+  background: var(--tv-panel); border: 1px solid var(--tv-line); border-radius: 16px;
+  padding: calc(1.3 * var(--tv-vmin)) 0;
+}
+.tv-stats[data-strip] .tv-stat {
+  background: none; border: 0; border-radius: 0; padding: 0 calc(0.8 * var(--tv-vmin));
+  flex-direction: column-reverse; align-items: center; gap: calc(0.2 * var(--tv-vmin)); text-align: center;
+}
+.tv-stats[data-strip] .tv-stat + .tv-stat { border-left: 1px solid var(--tv-line); }
+.tv-stats[data-strip] .tv-stat-v { font-size: calc(4.3 * var(--tv-vmin) * var(--tv-fs-stats, 1)); line-height: 1.05; }
+.tv-stats[data-strip] .tv-stat-v small { font-size: 0.56em; letter-spacing: 0; }
+.tv-stats[data-strip] .tv-stat-k { font-size: calc(1.8 * var(--tv-vmin) * var(--tv-fs-stats, 1)); letter-spacing: 0.05em; max-width: 100%; }
+.tv[data-tv-skin='scifi'] .tv-stats[data-strip] .tv-stat-v { font-size: calc(3.4 * var(--tv-vmin) * var(--tv-fs-stats, 1)); }
+.tv[data-tv-skin='scifi'] .tv-stats[data-strip] .tv-stat-k { font-size: calc(1.35 * var(--tv-vmin) * var(--tv-fs-stats, 1)); letter-spacing: 0; }
+
+/* --- fewer chips, bigger chips ------------------------------------------------ */
+.tv-legend { --row: min(var(--legend-cap, calc(13.5 * var(--tv-vmin))), var(--row-fit, 9999px)); }
+.tv-legend-row { gap: calc(var(--row) * 0.2); }
+.tv-legend-v { font-size: calc(var(--row) * 0.38); min-width: 0; }
+.tv-legend-m { font-size: calc(var(--row) * 0.3); }
+/* next to the hand ranking the chips stand in two columns, read top to bottom */
+.tv-legend[data-cols] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto repeat(var(--lines, 4), var(--row));
+  grid-auto-flow: column;
+  column-gap: calc(3.2 * var(--tv-vmin));
+  align-content: start;
+}
+.tv-legend[data-cols] .tv-legend-h { grid-column: 1 / -1; }
+.tv-legend[data-cols] .tv-legend-row { border-top: 1px solid var(--tv-line); }
+.tv-legend[data-cols] .tv-legend-v { font-size: calc(var(--row) * 0.46); }
+.tv-legend[data-cols] .tv-legend-m { font-size: calc(var(--row) * 0.38); }
+
+/* --- the clock face, one size up ----------------------------------------------- */
+.tv-dial .tv-time { font-size: calc(min(clamp(68px, calc(20.5 * var(--tv-vmin)), 460px), 27cqw) * var(--tv-fs-clock, 1)); }
+.tv-dial .tv-blinds { font-size: calc(min(clamp(28px, calc(7 * var(--tv-vmin)), 156px), 16cqw) * var(--tv-fs-blinds, 1)); }
+.tv-dial .tv-level { font-size: calc(clamp(15px, calc(2.6 * var(--tv-vmin)), 52px) * var(--tv-fs-level, 1)); }
+.tv-next { font-size: calc(clamp(15px, calc(2.7 * var(--tv-vmin)), 52px) * var(--tv-fs-level, 1)); color: var(--tv-dim); }
+.tv-timeline { font-size: calc(clamp(12px, calc(2 * var(--tv-vmin)), 38px) * var(--tv-fs-level, 1)); color: var(--tv-dim); }
+.tv-legend-h, .tv-players-h { font-size: calc(clamp(12px, calc(1.9 * var(--tv-vmin)), 36px) * var(--tv-fs-legend, 1)); }
+.tv-players-h { font-size: calc(clamp(12px, calc(1.9 * var(--tv-vmin)), 36px) * var(--tv-fs-players, 1)); }
+.tv-quip { font-size: calc(clamp(14px, calc(2.3 * var(--tv-vmin)), 44px) * var(--tv-fs-quips, 1)); color: var(--tv-dim); }
+.tv-colorup { font-size: clamp(12px, calc(2.4 * var(--tv-vmin)), 46px); }
+.tv-break-cue, .tv-latereg { font-size: clamp(13px, calc(2.2 * var(--tv-vmin)), 42px); }
+/* payouts and knocked-out: the two panels nobody could read from a chair */
+.tv-players:not(.tv-roster) .tv-players-name { font-size: calc(clamp(14px, calc(2.4 * var(--tv-vmin)), 46px) * var(--tv-fs-players, 1)); }
+.tv-players:not(.tv-roster) .tv-players-amt { font-size: calc(clamp(14px, calc(2.4 * var(--tv-vmin)), 46px) * var(--tv-fs-players, 1)); }
+.tv-players:not(.tv-roster) .tv-players-row { padding-block: calc(0.35 * var(--tv-vmin)); }
+
+/* --- side columns: the names get a little more room than the chips -------------- */
+.tv-grid[data-mode='auto']:not([data-hands]):not([data-left-empty]):not([data-right-empty]) { grid-template-columns: 1.12fr 1.66fr 0.9fr; }
+
+/* light look: the app's mint and salmon are made for dark ground (1.6:1 on cream) */
+.tv[data-tv-skin='playful'] { --color-success: #1d7a46; --color-danger: #b3261e; }
+
+/* --- waiting for a phone: the code is the picture ---------------------------- */
+.tv[data-waiting] .tv-grid, .tv[data-waiting] .tv-quip, .tv[data-waiting] .tv-connect-pill:not(.lost) { visibility: hidden; }
+.tv-pair[data-full] {
+  inset: 0; left: 0; top: 0; transform: none; max-width: none; background: none; border: 0;
+  flex-direction: column; flex-wrap: nowrap; gap: calc(4.4 * var(--tv-vmin));
+}
+.tv-pair[data-full] .tv-pair-idle { display: none; }
+.tv-pair-ready { font-family: var(--tv-display, var(--tv-num)); font-weight: 700; font-size: calc(7.4 * var(--tv-vmin)); line-height: 1; color: var(--tv-fg); }
+.tv-pair[data-full] .tv-pair-lead { align-items: center; order: 1; }
+.tv-pair[data-full] .tv-pair-ready { order: 0; }
+.tv-pair[data-full] .tv-pair-title { display: none; }
+.tv-pair[data-full] .tv-pair-sub { font-size: calc(3 * var(--tv-vmin)); color: var(--tv-dim); }
+.tv-pair[data-full] .tv-pair-code { order: 2; gap: calc(3 * var(--tv-vmin)); }
+/* four chips with the code on them */
+.tv-pair[data-full] .tv-pair-digit {
+  --c: #c0392b;
+  position: relative; display: grid; place-items: center; min-width: 0; padding: 0;
+  width: calc(23 * var(--tv-vmin)); height: calc(23 * var(--tv-vmin)); border-radius: 50%;
+  color: #fdf6e6; font-size: calc(13 * var(--tv-vmin)); line-height: 1;
+  background:
+    radial-gradient(circle, transparent 0 54%, rgba(253, 246, 230, 0.75) 54.6% 55.8%, transparent 56.4%),
+    radial-gradient(circle at 38% 28%, rgba(255, 255, 255, 0.24), transparent 46%),
+    radial-gradient(circle, var(--c) 0 62%, transparent 62.5%),
+    repeating-conic-gradient(from 7.5deg, #fdf6e6 0 15deg, var(--c) 15deg 45deg);
+  box-shadow: 0 calc(1.2 * var(--tv-vmin)) calc(3 * var(--tv-vmin)) rgba(0, 0, 0, 0.5), inset 0 0 0 calc(0.25 * var(--tv-vmin)) rgba(0, 0, 0, 0.25);
+}
+.tv-pair[data-full] .tv-pair-digit:nth-child(2) { --c: #1f7a43; }
+.tv-pair[data-full] .tv-pair-digit:nth-child(3) { --c: #23232b; }
+.tv-pair[data-full] .tv-pair-digit:nth-child(4) { --c: #7a3d9c; }
+.tv-pair[data-full] .tv-pair-qr { order: 3; flex-direction: row; gap: calc(2.4 * var(--tv-vmin)); padding: 0; margin: 0; border: 0; }
+.tv-pair[data-full] .tv-pair-qr img { width: calc(17 * var(--tv-vmin)); }
+.tv-pair[data-full] .tv-pair-qr span { font-size: calc(2.6 * var(--tv-vmin)); }
+
+/* --- blinds over the hand ranking: the upper box is short ---------------------- */
+.tv-grid[data-hands-center] > .tv-cell-clock { gap: calc(0.8 * var(--tv-vmin)); }
+.tv .tv-grid[data-hands-center] .tv-clock-static .tv-blinds { font-size: calc(11 * var(--tv-vmin) * var(--tv-fs-blinds, 1)); line-height: 1; margin: 0; }
+.tv .tv-grid[data-hands-center] .tv-cell-clock .tv-timeline, .tv .tv-grid[data-hands-center] .tv-cell-clock .tv-next { margin: 0; }
+/* a reload in the middle of a game hears from the phone within a second: do not
+   flash the code at the room for that second */
+.tv-pair[data-full] { animation: tv-pair-in 0.5s ease-out 1.4s both; }
+@keyframes tv-pair-in { from { opacity: 0; } to { opacity: 1; } }

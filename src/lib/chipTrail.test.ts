@@ -1,4 +1,4 @@
-import { pushTrail, TRAIL_MAX, type TrailPoint } from './chipTrail.ts';
+import { breakEven, netTrail, pushTrail, TRAIL_MAX, type TrailPoint } from './chipTrail.ts';
 
 /**
  * The stack trail behind the sparkline. The one property that matters: however long
@@ -70,6 +70,22 @@ console.log('\nan undefined trail starts one');
   const trail = pushTrail(undefined, { at: 1, chips: 7 });
   eq('one point', trail.length, 1);
   eq('the point given', trail[0].chips, 7);
+}
+
+console.log('\na rebuy does not turn a winner red');
+{
+  // sat down with 10 €, counted at 13 € and 18,50 € (1 unit = 0,01 €)
+  const trail: TrailPoint[] = [
+    { at: 1, chips: 1000, base: 1000 },
+    { at: 2, chips: 1300, base: 1000 },
+    { at: 3, chips: 1850, base: 1000 },
+  ];
+  eq('before', netTrail(trail, 1850, 1000).join(), '0,300,850');
+  eq('after buying another 10 €', netTrail(trail, 2850, 2000).join(), '0,300,850');
+  eq('a stack that moved since the count adds its own point', netTrail(trail, 1500, 1000).join(), '0,300,850,500');
+  eq('points from before the buy-in was kept', netTrail([{ at: 1, chips: 900 }, { at: 2, chips: 1100 }], 1100, 1000).join(), '-100,100');
+  eq('no trail, no line', netTrail(undefined, 1000, 1000).length, 0);
+  eq('break-even counts cash-outs', breakEven({ buyIn: 30, cashOut: 5 }, 0.01), 2500);
 }
 
 console.log(`\n${failures === 0 ? 'chipTrail: all checks passed' : `chipTrail: ${failures} FAILED`}`);

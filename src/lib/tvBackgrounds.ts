@@ -872,3 +872,17 @@ export function groupOfBackground(url: string | null): TvBackgroundGroup | null 
 }
 
 export const isBuiltInBackground = (url: string | null) => !!url && TV_BACKGROUNDS.some((b) => b.url === url);
+
+/** The presets' names in German. Names that are the same in both are left out. */
+const NAME_DE: Record<string, string> = {
+  felt: 'Filz', rail: 'Tischrand', suits: 'Kartenfarben', cards: 'Kartenrücken', royal: 'Kartenfächer',
+  scatter: 'Verstreute Chips', spotlight: 'Scheinwerfer', baize: 'Smaragd', midnight: 'Nachtfilz', burgundy: 'Burgund',
+  feltgold: 'Filz & Gold', golddust: 'Goldstaub', cardroom: 'Kartenzimmer', winegold: 'Wein & Gold', deco: 'Art déco',
+  velvet: 'Samt', marble: 'Marmor & Gold', mahogany: 'Mahagoni', herringbone: 'Fischgrät', amber: 'Bernstein',
+  vegas: 'Der Strip', marquee: 'Leuchtreklame', dice: 'Würfel', horizon: 'Horizont', nebula: 'Nebel', circuit: 'Platine',
+  datastream: 'Datenstrom', aurora: 'Polarlicht', confetti: 'Konfetti', candy: 'Bonbon', bubbles: 'Seifenblasen',
+  slate: 'Schiefer', paper: 'Papier', sunset: 'Sonnenuntergang', xmas: '🎄 Weihnachten', summer: '🌴 Sommer',
+};
+export function bgName(p: { id: string; name: string }, lang: string | undefined): string {
+  return lang === 'de' ? (NAME_DE[p.id] ?? p.name) : p.name;
+}

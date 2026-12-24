@@ -2,18 +2,20 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { morph, morphBack } from '../lib/morph';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
-import { IconEdit, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
+import { IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
 import { EmojiPicker } from './EmojiPicker';
 import CountStack from './CountStack';
 import CountRound from './CountRound';
 import PlayerSheet from './PlayerSheet';
 import Sparkline from './Sparkline';
 import { handoutStack } from '../lib/startingStack';
+import { breakEven, netTrail } from '../lib/chipTrail';
 import { moneyToUnits } from '../lib/distribution';
 import { parseMoney } from '../lib/money';
 import { useConfirm } from './Confirm';
 import { netOf } from '../lib/settle';
 import { useBackHandler } from '../lib/backHandler';
+import { resetLocalClock } from '../lib/localClock';
 import { haptic } from '../lib/platform';
 import PeoplePicker from './PeoplePicker';
 import { ageLabel, oldestCountedAt, rowAgeOf, STALE_MS } from '../lib/countAge';
@@ -398,52 +400,45 @@ function PlayerRoster({
                     )}
 
                     <div className="pr-stats">
-                      <span className="pr-k">{t('roster.boughtIn')}</span>
-                      <span className="pr-v">{money(p.buyIn || 0, currency)}</span>
-                      {cashedOut && (
-                        <>
-                          <span className="pr-k">{t('roster.out')}</span>
-                          <span className="pr-v">{money(p.cashOut, currency)}</span>
-                        </>
-                      )}
+                      <span className="pr-in">
+                        <span className="pr-k">{t('roster.boughtIn')}</span> {money(p.buyIn || 0, currency)}
+                        {cashedOut && <> · <span className="pr-k">{t('roster.out')}</span> {money(p.cashOut, currency)}</>}
+                      </span>
                       {gone ? (
-                        <>
-                          <div className="spacer" />
+                        <span className="pr-stack is-result">
+                          <b className={net >= 0 ? 'pos' : 'neg'}>{net >= 0 ? '+' : ''}{money(net, currency)}</b>
                           {!cashedOut && <span className="pr-k">{t('roster.busted')}</span>}
-                          <span className={net >= 0 ? 'pos' : 'neg'}>
-                            {net >= 0 ? '+' : ''}{money(net, currency)}
-                          </span>
-                        </>
+                        </span>
                       ) : (
                         <>
-                          <button
-                            className="btn btn-ghost btn-sm pr-rebuy"
-                            onClick={() => buyIn(p.id, session.buyIn)}
-                            title={t('roster.rebuy')}
-                          >
-                            <IconPlus size={13} /> {money(session.buyIn, currency)}
-                          </button>
-                          <div className="spacer" />
                           {settings.showTrend !== false && (p.chipHistory?.length ?? 0) > 1 && (
                             <Sparkline
                               className="pr-spark"
-                              points={p.chipHistory!.map((h) => h.chips)}
-                              baseline={moneyToUnits(Math.max(0, (p.buyIn || 0) - (p.cashOut || 0)), unitValue)}
+                              points={netTrail(p.chipHistory, p.chips, breakEven(p, unitValue))}
+                              baseline={0}
                             />
                           )}
-                          {(p.chips || 0) > 0 && (
-                            <span className={`pr-net ${netNow(p) >= 0 ? 'pos' : 'neg'}`}>
-                              {netNow(p) >= 0 ? '+' : ''}{money(netNow(p), currency)}
-                            </span>
-                          )}
+                          {/* the stack and what it means, one target: tap to correct it */}
                           <button
                             className={`pr-stack ${stackId === p.id ? 'active' : ''}`}
                             onClick={() => { setStackId(stackId === p.id ? null : p.id); setPrompt(null); setMenuId(null); }}
                             title={t('roster.stackEditHint')}
                           >
-                            <span className="pr-k">{t('roster.stack')}</span>
                             <b>{p.chips ? money(p.chips * unitValue, currency) : '—'}</b>
-                            <span className="pr-count-ic"><IconEdit size={14} /></span>
+                            {(p.chips || 0) > 0 ? (
+                              <span className={`pr-net ${netNow(p) >= 0 ? 'pos' : 'neg'}`}>
+                                {netNow(p) >= 0 ? '+' : ''}{money(netNow(p), currency)}
+                              </span>
+                            ) : (
+                              <span className="pr-k">{t('roster.stack')}</span>
+                            )}
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm pr-rebuy"
+                            onClick={() => buyIn(p.id, session.buyIn)}
+                            title={t('roster.rebuy')}
+                          >
+                            +{money(session.buyIn, currency)}
                           </button>
                         </>
                       )}
@@ -708,7 +703,10 @@ function PlayerRoster({
                         currency: currency,
                         quick: [5, 10, 20, 50],
                       },
-                      onYes: (buyIn) => dispatch({ type: 'LEDGER_CLEAR', buyIn }),
+                      onYes: (buyIn) => {
+                        dispatch({ type: 'LEDGER_CLEAR', buyIn });
+                        resetLocalClock(settings.minutesPerLevel);
+                      },
                     });
                     setTableMenu(false);
                   }}
@@ -808,10 +806,11 @@ function AmountPrompt({
   onConfirm: (amount: number) => void;
   onCancel: () => void;
 }) {
-  const [value, setValue] = useState(defaultValue ? String(defaultValue) : '');
+  const { money, field } = useFmt();
+  const [value, setValue] = useState(field(defaultValue || 0));
   const submit = () => onConfirm(Math.max(0, parseMoney(value)));
   /** taps ADD up, so 5 + 5 + 10 is three taps and no typing */
-  const add = (n: number) => setValue(String(Math.round((parseMoney(value) + n) * 100) / 100));
+  const add = (n: number) => setValue(field(parseMoney(value) + n));
 
   return (
     <div className="pr-cashout">
@@ -819,7 +818,7 @@ function AmountPrompt({
       <div className="quick-row">
         {quick.map((n) => (
           <button key={n} type="button" className="quick-chip" onClick={() => add(n)}>
-            +{currency}{n}
+            +{money(n, currency)}
           </button>
         ))}
         <button type="button" className="quick-chip" onClick={() => setValue('')}>C</button>
@@ -884,22 +883,23 @@ function StackPrompt({
   onConfirm: (amount: number) => void;
   onCancel: () => void;
 }) {
-  const [text, setText] = useState(value ? String(value) : '');
+  const { money, field } = useFmt();
+  const [text, setText] = useState(field(value || 0));
   const submit = () => onConfirm(Math.max(0, parseMoney(text)));
-  const add = (n: number) => setText(String(Math.round((parseMoney(text) + n) * 100) / 100));
+  const add = (n: number) => setText(field(parseMoney(text) + n));
 
   return (
     <div className="pr-stackedit">
       <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{label}</div>
       <div className="quick-row">
         {buyIn > 0 && (
-          <button type="button" className="quick-chip is-set" onClick={() => setText(String(buyIn))}>
+          <button type="button" className="quick-chip is-set" onClick={() => setText(field(buyIn))}>
             {buyInLabel}
           </button>
         )}
         {quick.map((n) => (
           <button key={n} type="button" className="quick-chip" onClick={() => add(n)}>
-            +{currency}{n}
+            +{money(n, currency)}
           </button>
         ))}
         <button type="button" className="quick-chip" onClick={() => setText('')}>C</button>

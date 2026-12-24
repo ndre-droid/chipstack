@@ -1,4 +1,5 @@
 import type { LedgerPlayer, TimelineEvent } from '../types.ts';
+import { breakEven, netTrail } from './chipTrail.ts';
 import { netOf } from './settle.ts';
 
 /**
@@ -61,9 +62,10 @@ export function nightAwards({ ledger, timeline, unitValue, bounty }: Input): Awa
     if (trail.length < 3) continue;
     let low = Infinity;
     let climb = 0;
-    for (const point of trail) {
-      low = Math.min(low, point.chips);
-      climb = Math.max(climb, point.chips - low);
+    // read against break-even, or a rebuy would count as climbing
+    for (const v of netTrail(trail, undefined, breakEven(p, unitValue))) {
+      low = Math.min(low, v);
+      climb = Math.max(climb, v - low);
     }
     const money = climb * unitValue;
     if (money > 0 && (!comeback || money > comeback.climb)) comeback = { player: p, climb: money };
@@ -106,7 +108,7 @@ export function nightAwards({ ledger, timeline, unitValue, bounty }: Input): Awa
   for (const p of ledger) {
     const trail = p.chipHistory ?? [];
     if (trail.length < 3) continue;
-    const values = trail.map((x) => x.chips);
+    const values = netTrail(trail, undefined, breakEven(p, unitValue));
     const range = (Math.max(...values) - Math.min(...values)) * unitValue;
     if (!rock || range < rock.range) rock = { player: p, range };
   }

@@ -18,11 +18,8 @@ import { forgetCalibration, readScreenShape, rulerSlots, type RulerSlot } from '
 import { readScreen, reportLines } from '../lib/screenReport';
 
 const CURRENCIES = ['€', '$', '£', 'zł', 'Fr'];
-const UNIT_PRESETS = [
-  { label: '1 point = 1¢', value: 0.01 },
-  { label: '1 point = 10¢', value: 0.1 },
-  { label: '1 point = €1', value: 1 },
-];
+/** what one point is worth */
+const UNIT_PRESETS = [0.01, 0.1, 1];
 
 
 const APPEARANCES: { id: Appearance; name: string }[] = [
@@ -33,10 +30,10 @@ const APPEARANCES: { id: Appearance; name: string }[] = [
 
 
 const CHIP_ARTS: { id: ChipArt; name: string }[] = [
-  { id: 'deco', name: 'Art Deco' },
-  { id: 'diamond', name: 'Diamonds' },
-  { id: 'classic', name: 'Classic' },
-  { id: 'sunburst', name: 'Sunburst' },
+  { id: 'deco', name: 'settings.art.deco' },
+  { id: 'diamond', name: 'settings.art.diamond' },
+  { id: 'classic', name: 'settings.art.classic' },
+  { id: 'sunburst', name: 'settings.art.sunburst' },
 ];
 
 export default function SettingsScreen() {
@@ -128,14 +125,14 @@ export default function SettingsScreen() {
                   <div className="card">
                     <div className="chip-toggle-row">
                       <button
-                        className={`chip-toggle ${settings.chipStyle === 'render3d' ? '' : 'off'}`}
+                        className={`chip-toggle pick ${settings.chipStyle === 'render3d' ? 'is-on' : ''}`}
                         onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { chipStyle: 'render3d' } })}
                         disabled={!webgl}
                       >
                         {t('settings.chipStyleRender')}
                       </button>
                       <button
-                        className={`chip-toggle ${settings.chipStyle === 'vector' ? '' : 'off'}`}
+                        className={`chip-toggle pick ${settings.chipStyle === 'vector' ? 'is-on' : ''}`}
                         onClick={() => {
                           clearChipCache();
                           dispatch({ type: 'UPDATE_SETTINGS', patch: { chipStyle: 'vector' } });
@@ -155,7 +152,7 @@ export default function SettingsScreen() {
                       {(['off', 'plan', 'all'] as const).map((mode) => (
                         <button
                           key={mode}
-                          className={`chip-toggle ${settings.chipAnim === mode ? '' : 'off'}`}
+                          className={`chip-toggle pick ${settings.chipAnim === mode ? 'is-on' : ''}`}
                           onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { chipAnim: mode } })}
                         >
                           {t(`settings.chipAnim.${mode}` as 'settings.chipAnim.off')}
@@ -176,7 +173,7 @@ export default function SettingsScreen() {
                       {([true, false] as const).map((on) => (
                         <button
                           key={String(on)}
-                          className={`chip-toggle ${(settings.countHaptics ?? true) === on ? '' : 'off'}`}
+                          className={`chip-toggle pick ${(settings.countHaptics ?? true) === on ? 'is-on' : ''}`}
                           onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { countHaptics: on } })}
                         >
                           {t(on ? 'settings.hapticsOn' : 'settings.hapticsOff')}
@@ -207,7 +204,7 @@ export default function SettingsScreen() {
                           onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { chipArt: c.id } })}
                         >
                           <Chip value={100} color="#191922" accent="#cba85a" size={52} art={c.id} />
-                          <span>{c.name}</span>
+                          <span>{t(c.name as 'settings.art.deco')}</span>
                         </button>
                       ))}
                     </div>
@@ -227,19 +224,21 @@ export default function SettingsScreen() {
                       </div>
                     </div>
                     <div className="chip-toggle-row mt12">
-                      {UNIT_PRESETS.map((p) => (
+                      {UNIT_PRESETS.map((value) => (
                         <button
-                          key={p.value}
-                          className={`chip-toggle ${settings.unitValue === p.value ? '' : 'off'}`}
-                          onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { unitValue: p.value } })}
+                          key={value}
+                          className={`chip-toggle pick ${settings.unitValue === value ? 'is-on' : ''}`}
+                          onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { unitValue: value } })}
                         >
-                          {p.label}
+                          {t('settings.unitPreset', { m: fmtMoney(value, settings.currency) })}
                         </button>
                       ))}
                     </div>
                     <p className="faint" style={{ fontSize: 'var(--text-caption)', marginTop: 12, marginBottom: 0 }}>
-                      A <b>25</b> chip is worth {fmtMoney(25 * settings.unitValue, settings.currency)} · a{' '}
-                      <b>1000</b> chip is worth {fmtMoney(1000 * settings.unitValue, settings.currency)}.
+                      {t('settings.unitExample', {
+                        a: fmtMoney(25 * settings.unitValue, settings.currency),
+                        b: fmtMoney(1000 * settings.unitValue, settings.currency),
+                      })}
                     </p>
                   </div>
 
@@ -277,7 +276,7 @@ export default function SettingsScreen() {
                       </div>
                     </div>
                     <p className="faint" style={{ fontSize: 'var(--text-caption)', marginTop: 10, marginBottom: 0 }}>
-                      Default blinds start new sessions & the suggested ladder. The timer on the Table tab uses the minutes above.
+                      {t('settings.defaultBlindsHint')}
                     </p>
                   </div>
 

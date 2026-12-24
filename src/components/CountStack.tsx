@@ -45,7 +45,7 @@ export default function CountStack({
 }) {
   const { state, dispatch } = useStore();
   const t = useT();
-  const { money, num } = useFmt();
+  const { money, num, field } = useFmt();
   const { denominations, ledger, session, settings } = state;
   const { unitValue, currency } = settings;
 
@@ -157,7 +157,7 @@ export default function CountStack({
     for (const d of small.denoms) smallSeed[d.id] = startStack.counts[d.id] ?? 0;
     // the money field always opens on what they are believed to hold — usually right,
     // and always a shorter edit than typing the whole number from scratch
-    setMoneyText(held > 0 ? String(Math.round(held * 100) / 100) : '');
+    setMoneyText(held > 0 ? field(held) : '');
     if (!counted && held > 0) {
       const pattern = handoutStack(denominations, session, unitValue, held).counts;
       setCounts({ ...pattern, ...smallSeed });
@@ -260,7 +260,7 @@ export default function CountStack({
                 <button
                   type="button"
                   className="quick-chip is-set"
-                  onClick={() => setMoneyText(String(Math.round(heldMoney * 100) / 100))}
+                  onClick={() => setMoneyText(field(heldMoney))}
                 >
                   {t('count.buyInQuick')}
                 </button>
@@ -270,9 +270,9 @@ export default function CountStack({
                   key={n}
                   type="button"
                   className="quick-chip"
-                  onClick={() => setMoneyText(String(Math.round((parseMoney(moneyText) + n) * 100) / 100))}
+                  onClick={() => setMoneyText(field(parseMoney(moneyText) + n))}
                 >
-                  +{currency}{n}
+                  +{money(n, currency)}
                 </button>
               ))}
               <button type="button" className="quick-chip" onClick={() => setMoneyText('')}>C</button>
@@ -391,7 +391,7 @@ export default function CountStack({
         )}
 
         <div className="cr-total">
-          <span>{num(currentUnits)} {t('plan.chips').toLowerCase()}</span>
+          <span>{t('chips.face', { n: num(currentUnits) })}</span>
           <b>{money(currentUnits * unitValue, currency)}</b>
         </div>
 

@@ -103,7 +103,7 @@ export default function RemoteControl({ clock, send }: { clock: ClockState; send
             { label: t('table.standard'), m: 20 },
             { label: t('table.deep'), m: 30 },
           ].map((p) => (
-            <button key={p.m} className={`chip-toggle ${minutesPerLevel === p.m ? '' : 'off'}`} onClick={() => setMinutes(p.m)}>
+            <button key={p.m} className={`chip-toggle pick ${minutesPerLevel === p.m ? 'is-on' : ''}`} onClick={() => setMinutes(p.m)}>
               {p.label} · {p.m}
             </button>
           ))}

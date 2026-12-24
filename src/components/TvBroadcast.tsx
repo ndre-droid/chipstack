@@ -1,7 +1,8 @@
 import { memo, useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { IconCheck, IconChevron } from './Icons';
-import { TV_BACKGROUNDS, backgroundFolders, groupOfBackground, type TvBackgroundGroup } from '../lib/tvBackgrounds';
+import { TV_BACKGROUNDS, backgroundFolders, bgName, groupOfBackground, type TvBackgroundGroup } from '../lib/tvBackgrounds';
+import { ACCENT_SWATCHES, SKIN_STYLES, accentColor } from '../lib/skins';
 import { addPhoto, addVideo, deletePhoto, deleteVideo, listPhotos, rejectVideo, VIDEO_MAX_BYTES, type SavedPhoto } from '../lib/photoStore';
 import { useT } from '../lib/i18n';
 import { useQrDataUrl } from '../lib/qr';
@@ -26,20 +27,8 @@ const WEB_URL = 'https://ndre-droid.github.io/chipstack/';
    "use this device as the TV" pill (see `initialBigScreen` in App.tsx). */
 const TV_URL = `${WEB_URL}?screen=tv`;
 
-const STYLES: { id: Skin; name: string; bg: string }[] = [
-  { id: 'minimal', name: 'Minimal', bg: '#16161a' },
-  { id: 'casino', name: 'Casino', bg: 'radial-gradient(120% 90% at 50% 0%, #275a3d, #0a1c12)' },
-  { id: 'playful', name: 'Playful', bg: '#fbe9c8' },
-  { id: 'scifi', name: 'Sci-Fi', bg: 'radial-gradient(120% 90% at 50% 0%, #0c1a4c, #05060f)' },
-  { id: 'pokernacht', name: 'Pokernacht', bg: 'radial-gradient(120% 90% at 50% 0%, #4a1220, #140609)' },
-];
-const ACCENTS: { id: AccentId; color: string }[] = [
-  { id: 'amber', color: '#f0b429' }, { id: 'gold', color: '#e6c878' },
-  { id: 'emerald', color: '#34d399' }, { id: 'cyan', color: '#3fe6ff' },
-  { id: 'cobalt', color: '#5aa0ff' }, { id: 'violet', color: '#b18cff' },
-  { id: 'crimson', color: '#ff6b6b' }, { id: 'coral', color: '#ff7a4d' },
-];
-const accentColor = (id: AccentId) => ACCENTS.find((a) => a.id === id)?.color ?? '#f0b429';
+/* The looks and accents come from lib/skins. This file kept a copy of its own, and
+   the copy still called the house look "Minimal" with a grey swatch. */
 
 /** The background folder a style belongs to — where the picker opens with nothing picked. */
 const GROUP_OF_SKIN: Record<Skin, TvBackgroundGroup> = {
@@ -160,7 +149,7 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
     dispatch({ type: 'UPDATE_SETTINGS', patch: { tvTextScale: { ...textScale, [role]: clampTvText(v) } } });
 
   const activeSkin = settings.skin ?? 'minimal';
-  const activeStyleBg = STYLES.find((s) => s.id === activeSkin)?.bg ?? STYLES[0].bg;
+  const activeStyleBg = SKIN_STYLES.find((s) => s.id === activeSkin)?.bg ?? SKIN_STYLES[0].bg;
   // the accent shown/edited is the effective TV skin's accent (match → phone skin)
   const effTvSkin: Skin = (settings.tvSkin ?? 'match') === 'match' ? activeSkin : (settings.tvSkin as Skin);
   const currentAccent = settings.accents?.[effTvSkin] ?? 'amber';
@@ -386,6 +375,27 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
         <div className="faint tv-side-desc">{t('tv.sideDesc')}</div>
       </div>
 
+      {/* Cash without a clock has the middle of the wall to itself: the players sit
+          round a table there, or stand in the list they always had. */}
+      {settings.gameMode === 'cash' && !settings.cashUseTimer && settings.tvShowPlayers !== false && (
+        <div className="card tv-side-pick">
+          <div className="tv-side-pick-k">{t('tv.seats')}</div>
+          <div className="segmented" role="radiogroup" aria-label={t('tv.seats')}>
+            {(['table', 'list'] as const).map((id) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={(settings.tvSeats ?? 'table') === id}
+                className={(settings.tvSeats ?? 'table') === id ? 'active' : ''}
+                onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { tvSeats: id } })}
+              >
+                {t(id === 'table' ? 'tv.seatsTable' : 'tv.seatsList')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* What the big screen shows, one switch per module. Out here with the side
           panel switch, not in the drawer: hiding the names is something decided at
           the table ("not everybody wants their losses on the wall"). A module
@@ -510,7 +520,7 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
           {/* TV style */}
           <div className="card">
             <div className="style-grid">
-              {[{ id: 'match' as const, name: t('settings.matchPhone'), bg: activeStyleBg }, ...STYLES].map((s) => (
+              {[{ id: 'match' as const, name: t('settings.matchPhone'), bg: activeStyleBg }, ...SKIN_STYLES].map((s) => (
                 <button
                   key={s.id}
                   className={`style-opt ${(settings.tvSkin ?? 'match') === s.id ? 'active' : ''}`}
@@ -528,10 +538,10 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
             </div>
             <div className="section-label" style={{ margin: '14px 2px 8px', padding: 0 }}>{t('settings.accent')}</div>
             <div className="accent-grid">
-              {ACCENTS.map((a) => (
+              {ACCENT_SWATCHES.map((a) => (
                 <button key={a.id} className={`accent-opt ${currentAccent === a.id ? 'active' : ''}`} onClick={() => setAccent(a.id)}>
                   <span className="dot" style={{ background: a.color }} />
-                  {a.id}
+                  {t(`accent.${a.id}` as 'accent.amber')}
                 </button>
               ))}
             </div>
@@ -662,9 +672,9 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
                             className={`bg-preset ${settings.tvBackground === p.url ? 'active' : ''} ${p.skin === effTvSkin ? 'matches' : ''}`}
                             style={{ backgroundImage: `url("${p.url}")` }}
                             onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { tvBackground: p.url, tvBackgroundFocus: { x: 50, y: 50 }, tvBackgroundTone: p.tone } })}
-                            title={p.skin === effTvSkin ? `${p.name} — ${t('settings.bgMatches')}` : p.name}
+                            title={p.skin === effTvSkin ? `${bgName(p, settings.language)} — ${t('settings.bgMatches')}` : bgName(p, settings.language)}
                           >
-                            <span>{p.name}</span>
+                            <span>{bgName(p, settings.language)}</span>
                           </button>
                         ))}
                       </div>

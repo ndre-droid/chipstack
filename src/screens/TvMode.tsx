@@ -7,6 +7,8 @@ import TvShuffle from '../components/TvShuffle';
 import TvSaver, { useBurnInShift } from '../components/TvSaver';
 import Chip from '../components/Chip';
 import TvHands from '../components/TvHands';
+import TvTable from '../components/TvTable';
+import { breakEven, netTrail } from '../lib/chipTrail';
 import NowPlayingIsland from '../components/NowPlayingIsland';
 import { spotifyDisconnect, spotifyLoginPossible, startSpotifyLogin } from '../lib/spotify';
 import { useSpotifyConnected, useSpotifyNowPlaying } from '../lib/useSpotifyNowPlaying';
@@ -178,7 +180,6 @@ export interface TvRosterRow {
   emoji: string;
   chips: number;
   trail: number[];
-  trailBase: number;
   knockouts: number;
 }
 
@@ -285,14 +286,27 @@ const TvRoster = memo(function TvRoster({
         {rows.map((p) => (
           <div className={`tv-players-row ${p.out ? 'out' : ''}`} key={p.id} data-id={p.id}>
             {p.emoji && <span className="tv-players-emoji">{p.emoji}</span>}
-            <span className={`tv-players-name${p.id === chipLeaderId ? ' leader' : ''}`}>{p.name}</span>
+            {/* Name over a small second line, stack over the profit: both sides of a
+                row are two lines tall, so every player takes the same height and the
+                list has one rhythm. "Since the rebuy" used to be a THIRD line under
+                the money of whoever had rebought, and that row stuck out. */}
+            <span className="tv-players-who">
+              <span className={`tv-players-name${p.id === chipLeaderId ? ' leader' : ''}`}>{p.name}</span>
+              {!p.out && p.since !== null ? (
+                <small className={`tv-players-sub ${p.since >= 0 ? 'pos' : 'neg'}`}>
+                  {t('tv.sinceBuyIn')} {p.since >= 0 ? '+' : '−'}{money(Math.abs(p.since), currency)}
+                </small>
+              ) : p.stackMoney !== null || p.out ? (
+                <small className="tv-players-sub">{t('tv.buyIn')} {money(p.amount, currency)}</small>
+              ) : null}
+            </span>
             {showTrend && !p.out && p.trail.length > 1 && (
               // sized off the fitted row so the trail can never be the thing
               // that makes a row too tall to fit
               <Sparkline
                 className="tv-spark"
                 points={p.trail}
-                baseline={p.trailBase}
+                baseline={0}
                 span={trendSpan}
                 stretch
                 width={Math.round((rowFs || 19) * 3.3)}
@@ -310,11 +324,6 @@ const TvRoster = memo(function TvRoster({
                 {p.net !== null && p.net !== 0 && (
                   <small className={`tv-stack-net ${p.net >= 0 ? 'pos' : 'neg'}`}>
                     {p.net >= 0 ? '+' : '−'}{money(Math.abs(p.net), currency)}
-                  </small>
-                )}
-                {p.since !== null && (
-                  <small className={`tv-stack-since ${p.since >= 0 ? 'pos' : 'neg'}`}>
-                    {t('tv.sinceBuyIn')} {p.since >= 0 ? '+' : '−'}{money(Math.abs(p.since), currency)}
                   </small>
                 )}
               </span>
@@ -348,11 +357,14 @@ const TvLegend = memo(function TvLegend({
   retiredBelow,
   motion = true,
   swap = null,
+  cols = 1,
 }: {
   rows: Denomination[];
   unitValue: number;
   currency: string;
   chipSize: number;
+  /** two columns when the hand ranking shares the panel's column — see `legendCols` */
+  cols?: 1 | 2;
   /** face value of the smallest chip still in play — smaller ones are shown as out */
   retiredBelow: number;
   /** the turning wave and the sheen (Effects → chips) */
@@ -364,7 +376,8 @@ const TvLegend = memo(function TvLegend({
   const { money } = useFmt();
   const ref = useRef<HTMLDivElement>(null);
   const shown = rows.filter((d) => !(retiredBelow > 0 && d.value < retiredBelow));
-  useFitRows(ref, shown.length, '.tv-legend-h');
+  const lines = Math.ceil(shown.length / cols);
+  useFitRows(ref, lines, '.tv-legend-h');
   /* every 24 s the chips turn over one after another, for a few seconds only */
   const [wave, setWave] = useState(false);
   useEffect(() => {
@@ -397,7 +410,16 @@ const TvLegend = memo(function TvLegend({
     };
   }, [shown.length, motion]);
   return (
-    <div className="tv-legend" ref={ref} data-wave={wave || undefined} data-swap={swap ?? undefined}>
+    <div
+      className="tv-legend"
+      ref={ref}
+      data-wave={wave || undefined}
+      data-swap={swap ?? undefined}
+      data-cols={cols > 1 ? cols : undefined}
+      // the row the chip was sized for: without it a row could outgrow its chip and
+      // push whatever shares the column off the wall
+      style={{ '--legend-cap': `${Math.round(chipSize / 0.74)}px`, '--lines': lines } as CSSProperties}
+    >
       <div className="tv-legend-h">{t('tv.chipValues')}</div>
       {/* A retired chip used to stay on the list, greyed out and labelled "out". The
           intent was to explain where it went; the effect was a 5 still drawn on the
@@ -541,7 +563,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const t = useT();
   const { money, num } = useFmt();
   const { blindLevels } = state.session;
-  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvShowBustOrder, tvShowNames, tvShowStats, tvStatTiles, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
+  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvSeats, tvShowBustOrder, tvShowNames, tvShowStats, tvStatTiles, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
 
   /* Display size. Per-device and deliberately NOT part of LiveData: the laptop
      acting as the big screen needs its own zoom, and a phone must not shrink it.
@@ -636,15 +658,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      falls through is roughly two and a half chips tall. Measured against the SCALED
      viewport: the whole TV is laid out at 100%/--tv-scale and scaled back up. */
   const tvChipSize = Math.round(Math.max(72, Math.min(240, (viewportH / tvScale) * 0.2)));
-  /* The chip beside each value in the legend. It used to be a flat 34px, which is a
-     thumbnail on a 4K panel across a room — and unlike the text around it, it did not
-     grow with the display size. Sized off the same scaled viewport as the pile above,
-     and it follows the legend's own text setting so "make the legend bigger" moves
-     the chip with the number. */
-  const legendChipSize = Math.round(
-    // the chips are the one picture on the wall that is about the game itself: big
-    Math.max(26, Math.min(112, (viewportH / tvScale) * 0.064 * (state.settings.tvTextScale?.legend ?? 1))),
-  );
   /* The legend's place can hold the poker hand ranking instead — for a table with
      newcomers — or both, taking turns every 20 s. */
   const isCash = gameMode === 'cash';
@@ -721,6 +734,11 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      (the TV's own clock, the phone, a remote key) — see TvLevelUp. */
   const [luSeq, setLuSeq] = useState(0);
   const [luOn, setLuOn] = useState(false);
+  /** the level the last level-up check saw, the level to arrive at without a scene, and
+   *  whether the session's clock has been heard */
+  const prevLevelRef = useRef(0);
+  const quietLevel = useRef<number | null>(null);
+  const clockHeard = useRef(false);
   const [onBreak, setOnBreak] = useState(false);
   const [quipIdx, setQuipIdx] = useState(0);
   const [spin, setSpin] = useState<{ name: string; done: boolean; penalty?: string } | null>(null);
@@ -882,6 +900,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvRosterSort: data.tvRosterSort,
                 tvShowPayouts: data.tvShowPayouts,
                 tvHands: data.tvHands ?? 'off',
+                tvSeats: data.tvSeats ?? 'table',
                 tvShowBustOrder: data.tvShowBustOrder,
                 tvShowNames: data.tvShowNames ?? true,
                 tvShowStats: data.tvShowStats ?? true,
@@ -925,6 +944,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           }
           // guard: a doc can exist with data but no clock (stale/dead code)
           if (doc.clock) {
+            /* The first clock says where the night stands. A TV opened (or reloaded)
+               at level 5 is catching up, not watching the blinds go up — it used to
+               play the whole level-up scene at the room. */
+            if (!clockHeard.current) {
+              clockHeard.current = true;
+              if (doc.clock.levelIdx !== prevLevelRef.current) quietLevel.current = doc.clock.levelIdx;
+            }
             setLevelIdx(doc.clock.levelIdx);
             setOnBreak(doc.clock.onBreak);
             setRunning(doc.clock.running);
@@ -1532,6 +1558,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   useEffect(() => {
     if (synced) return;
     const c = getLocalClock();
+    // picking the clock up where it stands is not a level going up
+    if (c.levelIdx !== prevLevelRef.current) quietLevel.current = c.levelIdx;
     setLevelIdx(c.levelIdx);
     setOnBreak(c.onBreak);
     setRunning(c.running);
@@ -1703,9 +1731,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   /* Every step up the blind ladder gets the level-up moment, whoever moved it. A step
      down (a correction) does not, nor does the level the screen opened on. */
   useEffect(() => () => setChipRenderBoost(1), []);
-  const prevLevelRef = useRef(levelIdx);
   useEffect(() => {
-    if (levelIdx > prevLevelRef.current) setLuSeq((n) => n + 1);
+    if (levelIdx > prevLevelRef.current && levelIdx !== quietLevel.current) setLuSeq((n) => n + 1);
+    if (levelIdx === quietLevel.current) quietLevel.current = null;
     prevLevelRef.current = levelIdx;
   }, [levelIdx]);
   /* The chip that spins across: the first one that can pay the new big blind. */
@@ -1760,13 +1788,12 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               stackMoney,
               emoji: p.emoji || '',
               chips,
-              trail: (p.chipHistory ?? []).map((h) => h.chips),
-              // break-even in chip units — the dotted line the trend is read against
-              trailBase: unitValue > 0 ? Math.round(Math.max(0, (p.buyIn || 0) - (p.cashOut || 0)) / unitValue) : 0,
+              // distance from break-even per count; the dotted line is zero
+              trail: netTrail(p.chipHistory, p.chips, breakEven(p, unitValue)),
               knockouts: p.knockouts || 0,
             };
           })
-        : Array.from({ length: playerCount }, (_, i) => ({ id: String(i), name: t('tv.seatN', { n: i + 1 }), amount: buyIn, out: false, net: null as number | null, since: null as number | null, stackMoney: null as number | null, emoji: '', chips: 0, trail: [] as number[], trailBase: 0, knockouts: 0 })),
+        : Array.from({ length: playerCount }, (_, i) => ({ id: String(i), name: t('tv.seatN', { n: i + 1 }), amount: buyIn, out: false, net: null as number | null, since: null as number | null, stackMoney: null as number | null, emoji: '', chips: 0, trail: [] as number[], knockouts: 0 })),
     [ledger, playerCount, buyIn, unitValue, t],
   );
 
@@ -1787,7 +1814,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     let max = 0;
     for (const p of roster) {
       if (p.out) continue;
-      for (const v of p.trail) max = Math.max(max, Math.abs(v - p.trailBase));
+      for (const v of p.trail) max = Math.max(max, Math.abs(v));
     }
     return max || 1;
   }, [roster]);
@@ -1824,89 +1851,100 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      waiting for a re-render to hand it back. */
   const hiddenRef = useRef(0);
   hiddenRef.current = rosterHidden;
-  /* How many more times this fit may change something.
-
-     The fitter is a feedback loop: it measures a row, resizes it, and a
-     ResizeObserver measures the result. That converges in two or three passes when
-     row height scales with font size — and a roster row does NOT always, because the
-     trail is sized off the fitted font, the emoji has its own clamp, and the money
-     cell can win or lose a second line. One pixel of non-linearity there is enough
-     for the loop to settle into A → B → A forever, which React reports as "Maximum
-     update depth exceeded" and a TV shows as a screen that never stops repainting.
-     So the loop is given a budget instead of being trusted to terminate: six
-     changes per real input change is more than convergence ever needs, and it is a
-     hard stop for the case that would not converge. */
-  const fitBudget = useRef(6);
+  const fontsSeen = useRef(false);
+  /* what is written in the rows — a longer name or a bigger stack is a new fit */
+  const rosterKey = sortedRoster.map((p) => `${p.name}|${p.stackMoney ?? p.amount}|${p.net ?? ''}|${p.since ?? ''}`).join('/');
+  /* The fitter is a feedback loop: it measures the rows, resizes them, and an
+     observer measures the result. It used to be stopped by a budget — which the
+     font hook at the bottom topped up again on EVERY pass, so a table whose row
+     height lands between two pixels hunted A -> B -> A for ever (measured: 370
+     rewrites a second, Casino, six players). Every one of those is an urgent render,
+     and the phone's pushes arrive as transitions: they never got a turn, and the
+     wall stood still under a green "Live" pill.
+     So the loop is made to converge instead of being trusted to: a size that did not
+     fit is remembered, and nothing at or above it is tried again until something
+     real changes (players, looks, the size of the panel). */
+  const tooBig = useRef(Infinity);
+  const [dropTrail, setDropTrail] = useState(false);
   useEffect(() => {
-    fitBudget.current = 6;
-    // deliberately NOT keyed on rowFs: that is the loop's own output, and refilling
-    // the budget from it would defeat the whole point
-  }, [rosterRows, rosterCols, sortedRoster.length, viewportH, tvScale, statsTwoUp, playersScale]);
+    tooBig.current = Infinity;
+    // deliberately NOT keyed on rowFs: that is the loop's own output
+  }, [rosterRows, rosterCols, rosterKey, viewportH, canvasW, tvScale, statsTwoUp, playersScale, effTvSkin]);
   useEffect(() => {
     const el = rosterListRef.current;
     if (!el) {
       setRosterHidden(0);
       return;
     }
-    /* Fit by measuring, not by predicting: a row's height depends on the emoji, the
-       stack trail and whether the money needs a second line, so any formula for it
-       would drift. Measure one row, scale the font by how far off it is, and let the
-       effect run again on the new size — it settles in two or three passes. */
     const fit = () => {
       const avail = el.clientHeight;
-      const first = el.querySelector('.tv-players-row') as HTMLElement | null;
-      if (!avail || !first) return;
+      const rows = Array.from(el.querySelectorAll<HTMLElement>('.tv-players-row'));
+      if (!avail || !rows.length) return;
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
-      /* Both sides of the ratio below must be in the SAME pixels. The whole big
-         screen is laid out small and scaled back up (`--tv-scale`), so a measured
-         rectangle is in screen pixels while `clientHeight`, the gap and the font size
-         are in the layout's own. Comparing the two directly is what kept every roster
-         a third smaller than it was allowed to be on a zoomed display — the names
-         sat near the legibility floor with room to spare above them. The zoom is read
-         off the element itself rather than from the setting, so a transform anywhere
-         up the tree is accounted for. */
-      const zoom = el.clientHeight > 0 ? el.getBoundingClientRect().height / el.clientHeight : 1;
-      const rowH = first.getBoundingClientRect().height / (zoom || 1) + gap;
-      if (rowH <= 0) return;
-      const nameEl = first.querySelector('.tv-players-name') as HTMLElement | null;
+      const nameEl = rows[0].querySelector('.tv-players-name') as HTMLElement | null;
       const currentFs = rowFs || (nameEl ? parseFloat(getComputedStyle(nameEl).fontSize) : 0);
       if (!currentFs) return;
-      /* Never bigger than the design size, never too small to read from the sofa —
-         both shifted by the roster's own text-size setting, which is how "the names
-         are too small" gets an answer that the fitter does not immediately undo.
-         Asking for MORE than fits still cannot win: the rows that overflow are
-         counted into the header rather than dropped silently. */
-      /* A short roster may grow past the usual ceiling: four names at the size meant
-         for ten left half the panel empty, which read as a missing list rather than
-         as calm. Up to +70 % for four players or fewer, easing back by ten. */
+      /* Height: ALL rows against ALL the room (offsetHeight and clientHeight are both
+         layout px, so the TV's zoom cancels out). One row used to stand in for the
+         list, and the last player hung over the edge whenever another row was taller. */
+      const used = rows.reduce((h, r) => h + r.offsetHeight, 0);
+      const room = avail - gap * (rows.length - 1);
+      let next = (currentFs * room) / used;
+      /* Width: a name is never cut. Everything in a row grows with the font except its
+         gaps and the trend line's minimum, so one division says how big a row may be —
+         once without the line and once with it, whether or not it is drawn just now
+         (deciding by trying would blink it on and off). */
+      const trailMin = Math.max(26, Math.min(110, 0.05 * Math.min(canvasW, canvasH)));
+      let bare = Infinity;
+      let withTrail = Infinity;
+      for (const r of rows) {
+        const name = r.querySelector('.tv-players-name') as HTMLElement | null;
+        if (!name) continue;
+        const cg = parseFloat(getComputedStyle(r).columnGap) || 0;
+        const parts = (Array.from(r.children) as Element[]).filter((c) => !c.classList.contains('tv-spark')) as HTMLElement[];
+        let scales = 0;
+        for (const c of parts) {
+          if (c.classList.contains('tv-players-who')) {
+            const sub = c.querySelector('.tv-players-sub') as HTMLElement | null;
+            scales += Math.max(name.scrollWidth, sub ? sub.scrollWidth : 0);
+          } else scales += c.offsetWidth;
+        }
+        if (scales <= 0) continue;
+        const free = r.clientWidth - cg * Math.max(0, parts.length - 1) - 4;
+        bare = Math.min(bare, (currentFs * free) / scales);
+        if (!r.classList.contains('out')) withTrail = Math.min(withTrail, (currentFs * (free - trailMin - cg)) / scales);
+      }
       const fewBoost = 1 + Math.max(0, Math.min(0.7, (10 - rosterRows) * 0.117));
       const cap =
         Math.min(ROW_MAX_FS * fewBoost, ROW_MAX_VMIN * fewBoost * Math.min(canvasW, canvasH)) * playersScale;
+      /* The trend line is decoration: when it would cost the names more than a tenth
+         of their size it goes, and they keep it. */
+      const wish = Math.min(next, bare, cap);
+      const drop = withTrail < wish * (dropTrail ? 0.86 : 0.82);
+      if (drop !== dropTrail) setDropTrail(drop);
+      next = Math.min(next, drop || !trendOn ? bare : withTrail);
       const floor = ROW_MIN_FS * Math.min(1, playersScale);
-      const target = avail / rosterRows;
-      const next = Math.max(floor, Math.min(cap, (currentFs * target) / rowH));
-      if (fitBudget.current <= 0) return; // hunting, not converging — leave it where it is
+      const cut = rows.some((r) => {
+        const n = r.querySelector('.tv-players-name') as HTMLElement | null;
+        return !!n && n.scrollWidth > n.clientWidth + 1;
+      });
+      if (used > room + 1 || cut) tooBig.current = Math.min(tooBig.current, currentFs);
+      next = Math.max(floor, Math.min(cap, next, tooBig.current - 0.35));
       let changed = false;
       if (Math.abs(next - currentFs) > 0.3) {
         setRowFs(next);
         changed = true;
       }
       // Only a roster pinned at the smallest readable size can still lose rows.
-      // Count the ones that really don't fit — this runs again after the size
-      // change lands, so the number it reports is the number on screen.
-      const box = el.getBoundingClientRect();
       let shown = 0;
-      el.querySelectorAll('.tv-players-row').forEach((row) => {
-        const b = row.getBoundingClientRect();
-        if (b.top >= box.top - 1 && b.bottom <= box.bottom + 1) shown++;
+      rows.forEach((row) => {
+        if (row.offsetTop >= el.offsetTop - 1 && row.offsetTop + row.offsetHeight <= el.offsetTop + avail + 2) shown++;
       });
-      const missing = Math.max(0, sortedRoster.length - shown);
+      const missing = changed ? hiddenRef.current : Math.max(0, sortedRoster.length - shown);
       if (missing !== hiddenRef.current) {
         hiddenRef.current = missing;
         setRosterHidden(missing);
-        changed = true;
       }
-      if (changed) fitBudget.current -= 1;
     };
     fit();
     /* The panel keeps moving after this first pass: the display webfont swaps in
@@ -1915,16 +1953,18 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
        the belt for browsers that deliver observer callbacks lazily. */
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    /* The webfont landing and the 400ms settle are OUTSIDE news — the panel really did
-       change under the fitter — so they are allowed to top the budget up. A
-       ResizeObserver callback is not: it may well be the fitter's own last move
-       coming back round, which is the loop the budget exists to stop. */
-    const refit = () => {
-      fitBudget.current = Math.max(fitBudget.current, 4);
-      fit();
-    };
-    const settle = window.setTimeout(refit, 400);
-    document.fonts?.ready?.then(refit).catch(() => {});
+    /* The webfont landing is OUTSIDE news — every width changed under the fitter — so
+       it may start over. Once: this effect runs again after each of its own changes. */
+    const settle = window.setTimeout(fit, 400);
+    if (!fontsSeen.current) {
+      document.fonts?.ready
+        ?.then(() => {
+          fontsSeen.current = true;
+          tooBig.current = Infinity;
+          fit();
+        })
+        .catch(() => {});
+    }
     return () => {
       window.clearTimeout(settle);
       ro.disconnect();
@@ -1932,7 +1972,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     // rowFs is a dependency on purpose: re-measuring after the size changed is how
     // this converges. The list's height comes from `flex: 1 1 0`, so it cannot be
     // pushed around by the font size it is being measured for.
-  }, [rosterRows, rosterCols, rowFs, sortedRoster.length, viewportH, canvasW, canvasH, tvScale, statsTwoUp, playersScale]);
+  }, [rosterRows, rosterCols, rowFs, rosterKey, dropTrail, trendOn, sortedRoster.length, viewportH, canvasW, canvasH, tvScale, statsTwoUp, playersScale, effTvSkin]);
 
   // header hint for the right-hand column — it only says "buy-in" while nobody has
   // a counted stack to value.
@@ -1990,16 +2030,45 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     }
   }, [isCash, showTimer, levelIdx, denominations, blindLevels, playerCount, startStack]);
 
+  /* The chips that can actually be on the table: what the starting stack is made of,
+     what a rebuy is handed out in at these blinds, and what the small ones are being
+     coloured up into. The board used to list the whole box — a 5000 worth 50 € on a
+     night with 50 € in play — and eight rows had to share the height five could have. */
+  const chipsInPlay = useMemo(() => {
+    const ids = new Set<number>();
+    startStack.denomsUsed.forEach((d) => ids.add(d.value));
+    castStack.denomsUsed.forEach((d) => ids.add(d.value));
+    try {
+      for (const amount of [state.session.buyIn, state.session.lateRebuyAmount]) {
+        if (amount > 0) handoutStack(denominations, state.session, unitValue, amount, levelIdx).denomsUsed.forEach((d) => ids.add(d.value));
+      }
+    } catch { /* an unbuildable amount adds nothing */ }
+    if (colorUpNow) ids.add(colorUpNow.to);
+    const rows = legend.filter((d) => ids.has(d.value) && !(legendBase > 0 && d.value < legendBase));
+    return rows.length ? rows : legend;
+  }, [startStack, castStack, colorUpNow, legend, legendBase, denominations, state.session, unitValue, levelIdx]);
+  /* …and each as big as the panel allows: fewer chips, bigger chips. When the hand
+     ranking or the payouts stand in the same column the chips get their share of it. */
+  const legendShare = handsMode === 'both' && showTimer ? 0.42 : !isCash && tvShowPayouts ? 0.62 : 1;
+  /* seven rows in 42 % of a column were 14 px type on a 65" wall — two columns of four
+     are twice as big and still read top to bottom */
+  const legendCols: 1 | 2 = handsMode === 'both' && showTimer && chipsInPlay.length > 4 ? 2 : 1;
+  const legendRowPx = Math.min(
+    0.135 * Math.min(canvasW, canvasH) / tvScale,
+    (0.76 * legendShare * viewportH) / tvScale / Math.max(1, Math.ceil(chipsInPlay.length / legendCols)),
+  );
+  const inPlayChipSize = Math.round(Math.max(26, Math.min(170, legendRowPx * 0.74 * (state.settings.tvTextScale?.legend ?? 1))));
+
   // prize-pool payout split (auto structure by entrant count)
   // Shared with the phone's payout card (lib/payouts.ts) so the two can never
   // disagree about who gets what — the split is editable now.
   const payouts = useMemo(
     () =>
       payoutsFor(poolMoney, ledger.length || playerCount, state.settings.payoutSplit).map((p) => ({
-        place: ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'][p.place - 1] ?? `${p.place}.`,
+        place: language === 'en' ? (['1st', '2nd', '3rd'][p.place - 1] ?? `${p.place}th`) : `${p.place}. Platz`,
         amount: p.amount,
       })),
-    [ledger.length, playerCount, poolMoney, state.settings.payoutSplit],
+    [ledger.length, playerCount, poolMoney, state.settings.payoutSplit, language],
   );
 
   // knocked-out / finish order — later busts finish higher
@@ -2322,10 +2391,17 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       </div>
     </div>
   );
+  /* Paired with nobody and no table of its own: there is no game to show yet. The
+     board used to stand behind the code all the same — four invented seats, 40 € of
+     prize money and a full clock — with the code laid across two of its panels. */
+  const waiting = firebaseConfigured && isTv && !paired && !!liveSessionCode && !hasOwnTable;
   const handsCenter = handsMode === 'both' && !showTimer && !placed;
+  /** a cash game without a clock: the players sit round a table instead of in a list */
+  const tableView = isCash && !showTimer && !placed && !handsCenter && tvShowPlayers && tvSeats !== 'list' && roster.length >= 2 && roster.length <= 10;
   /* the stats panel is only "up" while it has at least one tile to show */
   const bountyTile = tiles.bounty && bountyMode && !isCash && bountyPool > 0;
   const statsShown = tvShowStats !== false && (tiles.pot || tiles.players || tiles.avg || bountyTile);
+  const statsStrip = !placed && tvShowPlayers && !bountyTile;
   /** everything the arrange tray can bring back: [key, label] */
   const offWall: [string, string][] = [
     ...(tvShowStats === false ? [['panel:stats', `📊 ${t('tv.modStats')}`] as [string, string]] : []),
@@ -2387,6 +2463,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       /* a real TV on the wall (not the Fold's table preview): the control row
          floats over the picture instead of taking a quarter of its height */
       data-wall={isTv || deviceIsTv || mirror ? '' : undefined}
+      data-waiting={waiting ? '' : undefined}
       data-mirror={mirror ? '' : undefined}
       data-tv-shape={tvShape({ w: canvasW, h: canvasH })}
       style={{
@@ -2544,7 +2621,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
 
       {/* This device is the TV, waiting for a phone — show the code to type on the phone */}
       {firebaseConfigured && isTv && !paired && liveSessionCode && (
-        <div className="tv-pair">
+        <div className="tv-pair" data-full={waiting ? '' : undefined}>
+          {waiting && <div className="tv-pair-ready">{t('tv.ready')}</div>}
           {/* The chip spinning next to the pairing code is the smallest one still in
               play, not the smallest one owned — no retired value gets to be the face
               of the screen. */}
@@ -2597,6 +2675,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         data-left-empty={!statsShown && !(tvShowPlayers && roster.length > 0) && !bustPanel ? '' : undefined}
         data-right-empty={tvShowLegend === false && !(handsMode === 'both' && !handsCenter) && !payoutsPanel ? '' : undefined}
         data-hands-center={handsCenter ? '' : undefined}
+        data-table={tableView ? '' : undefined}
+        data-share={handsMode === 'both' && !handsCenter ? '' : undefined}
         data-arranging={arranging ? '' : undefined}
       >
         {/* Automatic layout: the panels still flow in three columns. Arranged: every
@@ -2606,7 +2686,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         <TvCell id="stats" label={t('tv.panel.stats')} slot={shownLayout.stats} onHide={hidePanel} {...cellProps}>
           {/* Wrapped so a short screen (a laptop standing in for the TV) can lay the
               tiles two-up instead of eating the roster's vertical space. */}
-          <div className="tv-stats" data-2up={statsTwoUp ? '' : undefined}>
+          {/* Up to three figures ride in one strip: figure first, label under it. Three
+              separate cards spent 210 px of the column on 27 px numbers. */}
+          <div className="tv-stats" data-strip={statsStrip ? '' : undefined} data-2up={!statsStrip && statsTwoUp ? '' : undefined}>
             {tiles.pot && (
               <div className="tv-stat">
                 <span className="tv-stat-k">{isCash ? t('tv.onTable') : t('tv.prizePool')}</span>
@@ -2617,14 +2699,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             {tiles.players && (
               <div className="tv-stat">
                 <span className="tv-stat-k">{t('tv.playersLeft')}</span>
-                <span className="tv-stat-v">{playersLeft}</span>
+                <span className="tv-stat-v">{playersLeft}{!isCash && ledger.length > playersLeft && <small>/{ledger.length}</small>}</span>
                 {arranging && <button className="tv-stat-hide" onClick={() => setTile('players', false)} aria-label="✕">✕</button>}
               </div>
             )}
             {tiles.avg && (
               <div className="tv-stat">
-                <span className="tv-stat-k">{t('tv.avgStack')}</span>
-                <span className="tv-stat-v">{num(avgStack)}<small> · {avgBB} BB</small></span>
+                <span className="tv-stat-k">{statsStrip ? `Ø ${num(avgStack)}` : t('tv.avgStack')}</span>
+                <span className="tv-stat-v">{statsStrip ? <>{avgBB}<small> BB</small></> : <>{num(avgStack)}<small> · {avgBB} BB</small></>}</span>
                 {arranging && <button className="tv-stat-hide" onClick={() => setTile('avg', false)} aria-label="✕">✕</button>}
               </div>
             )}
@@ -2649,7 +2731,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               hidden={rosterHidden}
               amountLabel={rosterAmountLabel}
               chipLeaderId={chipLeaderId}
-              showTrend={trendOn}
+              showTrend={trendOn && !dropTrail}
               trendSpan={trendSpan}
               bounties={bountyMode && !isCash}
               currency={currency}
@@ -2683,11 +2765,28 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               </div>
             );
             const blindsEl = (
-              <div className="tv-blinds">
+              <div className="tv-blinds" data-long={level && `${level.smallBlind}${level.bigBlind}`.length > 5 ? '' : undefined}>
                 {onBreak && showTimer ? t('tv.backSoon') : level ? `${level.smallBlind} / ${level.bigBlind}` : '—'}
                 {(!onBreak || !showTimer) && level?.ante ? <span className="tv-ante"> · ante {level.ante}</span> : null}
               </div>
             );
+            if (tableView) {
+              const pot = roster.reduce((a, r) => a + (r.out ? 0 : r.amount), 0);
+              return (
+                <TvTable seats={roster} leaderId={chipLeaderId} chips={chipsInPlay} currency={currency}>
+                  {levelEl}
+                  {blindsEl}
+                  <div className="tv-next">
+                    {!manualBlinds ? t('tv.blindsFixed') : next ? t('tv.next', { blinds: `${next.smallBlind} / ${next.bigBlind}` }) : t('tv.topLevel')}
+                  </div>
+                  <div className="tvt-pot">{money(pot, currency)}<small>{t('tv.onTable')}</small></div>
+                  <div className="tv-timeline">
+                    <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
+                    {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
+                  </div>
+                </TvTable>
+              );
+            }
             if (!showTimer) return <>{levelEl}{blindsEl}</>;
             /* With a clock: level, blinds, countdown and "next" sit inside the ring,
                which empties as the period runs down (TvDial). */
@@ -2745,7 +2844,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               )}
               {!onBreak && breakEvery > 0 && (
                 <div className="tv-break-cue">
-                  {levelsToBreak === 0 ? t('tv.breakAfter') : t('tv.breakIn', { n: levelsToBreak })}
+                  {levelsToBreak === 0 ? t('tv.breakAfter') : levelsToBreak === 1 ? t('tv.breakInOne') : t('tv.breakIn', { n: levelsToBreak })}
                 </div>
               )}
               {/* A break is when everyone is up anyway — the ideal moment to recount. */}
@@ -2762,13 +2861,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               )}
             </>
           )}
-          {!showTimer && (
+          {!showTimer && !tableView && (
             <div className="tv-timeline">
               <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
               {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
             </div>
           )}
-          {!showTimer && (
+          {!showTimer && !tableView && (
             <div className="tv-next">
               {!manualBlinds
                 ? t('tv.blindsFixed')
@@ -2800,7 +2899,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
           {swapShown ? (
             <TvHands key="hands" swap={swapStage} />
           ) : (
-            <TvLegend key="chips" rows={legend} unitValue={unitValue} currency={currency} chipSize={legendChipSize} retiredBelow={legendBase} motion={fxOn('chips')} swap={swapStage} />
+            <TvLegend key="chips" rows={chipsInPlay} unitValue={unitValue} currency={currency} chipSize={inPlayChipSize} cols={legendCols} retiredBelow={legendBase} motion={fxOn('chips')} swap={swapStage} />
           )}
         </TvCell>
         )}
@@ -3046,7 +3145,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             />
           </div>
           <div className="tv-startstack-total">
-            {num(castStack.totalValue)} {t('plan.chips').toLowerCase()} · {money(castAmount, currency)} · {castStack.chipCount} {t('plan.chips').toLowerCase()}
+            {t('chips.pieces', { n: castStack.chipCount })} · {t('chips.face', { n: num(castStack.totalValue) })} · {money(castAmount, currency)}
           </div>
           <div className="tv-overlay-hint">{t('tv.tapToDismiss')}</div>
         </div>
@@ -3083,7 +3182,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                   {/* the same amount in the OTHER unit — repeating the one just typed
                       says nothing */}
                   {handout.mode === 'money'
-                    ? `${num(handoutResult?.targetValue ?? 0)} ${t('plan.chips').toLowerCase()}`
+                    ? t('chips.face', { n: num(handoutResult?.targetValue ?? 0) })
                     : t('tv.handoutWorth', { amount: money(handoutMoney, currency) })}
                 </small>
               </div>
@@ -3117,9 +3216,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                     maxChipSize={tvChipSize}
                   />
                   <div className="tv-startstack-total">
-                    {num(handoutResult.totalValue)} {t('plan.chips').toLowerCase()} ·{' '}
-                    {money(handoutResult.totalValue * unitValue, currency)} · {handoutResult.chipCount}{' '}
-                    {t('plan.chips').toLowerCase()}
+                    {t('chips.pieces', { n: handoutResult.chipCount })} · {t('chips.face', { n: num(handoutResult.totalValue) })} ·{' '}
+                    {money(handoutResult.totalValue * unitValue, currency)}
                   </div>
                   {/* Which blinds these chips are for. It reads as a detail and it is
                       the answer to the only question this panel can get wrong — the

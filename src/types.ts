@@ -115,6 +115,9 @@ export interface Settings {
    *  first, or biggest profit first. Busted / cashed-out players always sink to
    *  the bottom of a sorted list. */
   tvRosterSort: 'seat' | 'chips' | 'profit';
+  /** Cash without a clock: the players round a poker table, or as the plain list.
+   *  Only this one case has room for a table — with a clock the ring is the middle. */
+  tvSeats: 'table' | 'list';
   /** How the PHONE roster is ordered. Deliberately separate from `tvRosterSort`:
    *  sorting your own list to find somebody should not reshuffle the big screen
    *  in front of the whole table. Per-device, never synced. */
@@ -393,7 +396,7 @@ export interface LedgerPlayer {
   chips?: number;  // current live chip count (in chip-units) — optional, drives the TV chip-leader crown
   /** One entry per counting round, oldest first — drives the stack sparkline. Always
    *  spans the WHOLE session: past the cap it is thinned, not truncated (see pushTrail). */
-  chipHistory?: { at: number; chips: number }[];
+  chipHistory?: { at: number; chips: number; base?: number }[];
   /** epoch ms when this stack was last *known* — somebody counted it, or it was dealt
    *  out as a starting stack. Deliberately NOT the last `chipHistory` point: a count
    *  stamps a trail point onto every playing player so the sparklines stay the same

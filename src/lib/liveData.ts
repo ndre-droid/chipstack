@@ -30,6 +30,8 @@ export interface LiveData {
   tvRosterSort: 'seat' | 'chips' | 'profit';
   tvShowPayouts: boolean;
   tvHands?: 'off' | 'on' | 'cycle' | 'both';
+  /** cash without a clock: players round a table, or the list */
+  tvSeats?: 'table' | 'list';
   tvShowBustOrder: boolean;
   tvShowNames?: boolean;
   tvShowStats?: boolean;
@@ -94,6 +96,7 @@ export function dataOf(state: AppState): LiveData {
     tvRosterSort: state.settings.tvRosterSort ?? 'seat',
     tvShowPayouts: state.settings.tvShowPayouts ?? false,
     tvHands: state.settings.tvHands ?? 'off',
+    tvSeats: state.settings.tvSeats ?? 'table',
     tvShowBustOrder: state.settings.tvShowBustOrder ?? false,
     tvShowNames: state.settings.tvShowNames ?? true,
     tvShowStats: state.settings.tvShowStats ?? true,

@@ -95,3 +95,42 @@ export function cancelBreak(c: ClockState): ClockState {
   return { ...c, onBreak: false, remaining: dur, periodEndsAt: c.running ? Date.now() + dur * 1000 : null };
 }
 
+
+/** A saved clock older than this belongs to another night. */
+export const CLOCK_MAX_AGE_MS = 12 * 3600_000;
+
+/** Nothing has happened to it yet: level 1, paused, a full period. Not worth keeping. */
+export function isUntouched(c: ClockState): boolean {
+  return c.levelIdx === 0 && !c.onBreak && !c.running && c.remaining === c.minutesPerLevel * 60;
+}
+
+/** The clock as text for the device, stamped so a stale one can be told apart. */
+export function packClock(c: ClockState, now: number): string {
+  return JSON.stringify({ at: now, clock: c });
+}
+
+/**
+ * A saved clock back, or null when there is none, it is broken, or it is last
+ * night's. A running clock comes back running: its deadline is a wall-clock time, so
+ * whatever passed while the app was closed is caught up by the caller.
+ */
+export function unpackClock(raw: string | null, now: number): ClockState | null {
+  if (!raw) return null;
+  try {
+    const { at, clock: c } = JSON.parse(raw) as { at?: number; clock?: Partial<ClockState> };
+    if (typeof at !== 'number' || now - at > CLOCK_MAX_AGE_MS || at - now > 60_000 || !c) return null;
+    const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    if (!num(c.levelIdx) || c.levelIdx < 0 || !num(c.remaining) || !num(c.minutesPerLevel) || c.minutesPerLevel < 1) return null;
+    if (c.periodEndsAt != null && !num(c.periodEndsAt)) return null;
+    return {
+      levelIdx: Math.floor(c.levelIdx),
+      onBreak: !!c.onBreak,
+      running: !!c.running && c.periodEndsAt != null,
+      periodEndsAt: c.running ? (c.periodEndsAt ?? null) : null,
+      remaining: Math.max(0, c.remaining),
+      minutesPerLevel: c.minutesPerLevel,
+    };
+  } catch {
+    return null;
+  }
+}
