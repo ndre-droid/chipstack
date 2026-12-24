@@ -37,7 +37,8 @@ picture. The model read them in a long working session, not through the API at a
 setting. Real photos come next; a private test page for that exists ("Chip-Scanner").
 
 ## Built the same evening: one photo per player
-Branch `feature/stacks-per-foto`. Not stage 2 below but the simpler thing the user asked for
+(Superseded in part a few hours later, see the next section: three questions per photo became one.)
+Not stage 2 below but the simpler thing the user asked for
 ("dass ich schnell ein Foto von den Stacks mache"): walk round the table, one photo each.
 
 - **The whole chain once, blind, in the app itself** (`e2e` uses a stand-in, this did not): five
@@ -56,6 +57,71 @@ Branch `feature/stacks-per-foto`. Not stage 2 below but the simpler thing the us
   (2.6 cents) and 5,000–10,000 out, mostly thinking (10–20 cents) with Opus 5.6. Half of that
   with Sonnet, under one cent with Haiku, neither tried. The app adds up the real figures from
   every answer. On the plan (page inside Claude) it costs usage, not money.
+
+## The same night, once more: the phone counts, Claude only points
+Asked for: faster, more practical, and easy on the usage limit of a Pro plan. Three questions
+per photo, each with a lot of thinking, was the slow and expensive part, and counting is not
+what a language model is needed for.
+
+1. **One question per photo:** where do the stacks stand, which colours do they have, from top
+   to bottom (`findPrompt`). Effort medium.
+2. **The phone counts** (`lib/seamEye.ts`, about 0.1 s per stack): cut the stack out upright,
+   bend the picture until the seams are level (that gives the angle of view), work out from
+   angle and width how high a chip has to look at every row, try every number of chips by
+   dynamic programming, and weigh 33 pieces of evidence for the best six numbers. All stacks of
+   a photo share one angle and one chip height; that is what makes a stack of two countable.
+3. **The money on the table** checks all stacks at once (`lib/chipOdds.ts`): every number a
+   stack could be has a probability, and what is likely *given the right sum* is worked out
+   exactly. If the sum can only be reached by believing something unlikely, nothing is bent.
+4. **Only what is still open goes back to Claude**, four strips to a question, the least certain
+   stacks first, until the table is settled. The phone has to earn its trust: the first looks
+   that contradict it lower the trust in everything it said that evening, and proved rounds
+   raise it (`trustAfter`, fed by the score on the device).
+
+### Measured
+| What | Stacks | Exact | |
+|---|---|---|---|
+| The phone, from the positions Claude Opus 5.6 gave blind, through the real page in Chrome (19 photos nobody had learned from, half of them blurred, darkened and noisy, 2–37°) | 72 | **72** (95–100 %) | median 0.6 s per photo on this machine |
+| Claude's own first guess at the number, in the same 19 answers | 72 | 56 = 78 % (67–86 %) | why it is not asked to count here |
+| The phone, positions with simulated mistakes, photos not seen (387 photos, each used four times) | 6,366 | 96.5 % | 99.8 % within one chip |
+| ... of these, seen from below 32° | 5,127 | 98.7 % | |
+
+- "Not seen" means: the weights were fitted without these photos (five-fold, split by photo).
+- The mistakes in the positions are Claude's own: over the same 72 stacks the upper point
+  was 0.24 of a chip too low on average (SD 0.29), the lower one 0.15 too high (SD 0.10), the width
+  right to 1.3 % (SD), the colours right 72 times out of 72. The training uses these.
+- **Hold the phone low.** Below 32° 98.7 % exact, 32–40° 91 %, above 40° 79 %. From high up the
+  printed ring on the top chip looks like one more seam.
+- Calibration: where it says "at least 90 %" (79 % of the stacks) it is right in 99.6 %; the app
+  still never believes it more than its record with the real chips allows.
+
+Whole rounds, played through 400 times with five random photos each (looks at the strips assumed
+to be right in 95 %): with photos from below 30° half of the rounds (52 %) were settled with one question per photo, the
+others needed 0.7 more on average, so **5–6 questions instead of 15**, and all 400 tables came out right
+(99–100 %). If the phone were wrong in one stack out of ten more than it knows, it would ask 3.6
+times more and 90 % of the tables would be right; 6.5 % would be called right with one chip too many
+here and the same chip missing there, which no sum can see. That is what the score is for.
+
+**What these numbers still do not say:** renders again, and now a counter that was fitted on
+renders by the same script. Real edges, glare and fingerprints can cost it accuracy that no
+test here shows. That is why it never has the last word: the sum or Claude has to agree. The
+page can keep the photos (a tick box, off by default); with thirty real ones
+`docs/live-stacks/train.py` can be run again.
+
+### Fewer taps
+- A viewfinder of our own (`components/Viewfinder.tsx`, `lib/camera.ts`): one tap per player,
+  the name stands above the picture, five frames and the sharpest one is kept, and only the
+  frame is sent, so the stacks are larger on the picture Claude sees. Only in a browser: the
+  installed app has no camera permission on purpose, and the viewer inside the Claude app hands
+  no camera to a page. Both fall back to the phone's own camera.
+- Several photos from the gallery at once, in seating order.
+- The app opens the page in the **browser** as a Custom Tab (`OutsidePlugin.java`), because the
+  Claude app would catch an ordinary link. The way is remembered: next time the camera button
+  goes there at once.
+- A result that covers everybody and is right to the cent goes straight into the table, with
+  the usual "Undo". Anything else opens for a look first.
+- Android can hand our links straight to the app if the user allows it ("Open by default");
+  the app offers the way to that switch.
 
 ## Build it in this order
 1. **Real chips first.** 20–30 stacks through the page or the app. Go on only at 90 % exact or

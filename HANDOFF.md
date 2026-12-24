@@ -17,12 +17,11 @@ tournament. German/English. Installable PWA plus a sideloaded Android APK (Galax
 | APK | release tag `android-latest`, workflow "Build Android APK", **manual only** |
 | Live sync | Firebase project `chipstack-live`, one Firestore document per 4-digit code |
 
-## State (2026-12-24, evening)
-- `main` = `1bf0f83`, live on Pages and in the APK `android-latest`: the table view on the TV, the
-  converging roster, the pairing screen, the clock that survives a restart, rebuy-aware trend
-  lines, "6,20" in money fields. **Not yet seen on the real LG or the real Fold.**
-- Branch **`feature/stacks-per-foto`** — built, tested, **not merged**: counting the table by
-  photo. See the next section.
+## State (2026-12-24, night)
+- `main` is live on Pages and in the APK `android-latest`: the table view on the TV, the converging
+  roster, the pairing screen, the clock that survives a restart, rebuy-aware trend lines, and
+  since tonight **counting stacks by photo**. **Not yet seen on the real LG or the real Fold, and
+  not yet tried with the real chips.** He is going to try it and report back.
 
 ## Counting stacks by photo
 Built and thrown away twice (OpenCV 31.07., Gemini 01.–02.08., deleted 15.08.2026), asked for
@@ -30,38 +29,48 @@ again on 24.12.2026. Measurements, reasons and the next stages are in
 [`docs/superpowers/specs/2026-12-24-live-stacks.md`](docs/superpowers/specs/2026-12-24-live-stacks.md) —
 read that first, and do not bring the old geometry/voting code back.
 
-One photo per player → Claude says where the stacks stand → the phone cuts each into an enlarged
-strip with a ruler → Claude counts it twice, a third time if the two disagree → the money on the
-table settles what is still open (`settleBySum`) → one tap writes the stacks. Photos are counted
-in the background; the sheet can be closed.
+One photo per player → **one question to Claude**: where do the stacks stand, which colours →
+**the phone counts them itself** → all stacks at once against the money on the table → only what
+is still open goes back to Claude as enlarged strips, four to a question → a result that is right
+to the cent is written with an "Undo", anything else is shown first. Photos are counted in the
+background; the sheet can be closed.
 
 | What | Where |
 |---|---|
-| Prompts, voting, sum check, prices, links (pure, tested) | `lib/chipScan.ts` |
-| Cutting strips | `lib/chipStrip.ts` |
-| One photo from shutter to number | `lib/scanRun.ts` |
-| The queue and the round | `lib/scanSession.ts` |
+| Prompts, reading answers, prices, links (pure, tested) | `lib/chipScan.ts` |
+| The phone's own count (pure, tested) | `lib/seamEye.ts`; its weights come from `docs/live-stacks/train.py` |
+| What to believe: phone, Claude, money (pure, tested) | `lib/chipOdds.ts` |
+| Pixels: photo, strips, ticks | `lib/chipStrip.ts` |
+| The two questions | `lib/scanRun.ts` |
+| The round: queue, when to look again, score | `lib/scanSession.ts` |
 | The screen (store-free, used twice) | `components/PhotoCount.tsx`, `design/photo.css` |
-| In the app, key setup | `components/PhotoRound.tsx`, `lib/claudeApi.ts` |
-| A result arriving by link | `components/ScanArrival.tsx`, `lib/deepLink.ts` |
+| Camera inside a page | `components/Viewfinder.tsx`, `lib/camera.ts` |
+| In the app, key setup, "it is open in the browser" | `components/PhotoRound.tsx`, `lib/claudeApi.ts`, `lib/scanPage.ts` |
+| Out to the browser, Android's link switch | `lib/outside.ts`, `OutsidePlugin.java` |
+| A result arriving by link | `components/ScanArrival.tsx`, `lib/deepLink.ts`, `useScanCall` in `PlayerRoster` |
 | The page inside Claude | `scan.html`, `src/scan/`, `npm run build:scanner` |
 
 **Two ways to pay, one screen.** An app may not spend somebody's Claude plan, Anthropic allows
 that to its own apps only. So:
-1. *Over the plan, no extra cost:* the private page "Chip-Scanner" inside Claude
-   (`SCANNER_PAGE` in `PhotoRound.tsx`). The app opens it with `#scan-…` (players, chips, points on
-   the table), the page answers with `…/chipstack/?scan=…`, and on an Android phone the web app
-   hands that on as `chipstack://scan/…`. After a change to the shared code: build it and publish
-   `dist-scanner/scan.html` as the page's `index.html`.
+1. *Over the plan, no extra cost* (he has Pro, so this is HIS way; it uses the plan's normal
+   five-hour and weekly limit): the private page "Chip-Scanner" inside Claude (`SCANNER_PAGE` in
+   `lib/scanPage.ts`). The app opens it **in the browser** with `#scan-…` (players, chips, points on
+   the table, last stacks), the page answers with `…/chipstack/?scan=…`, and on an Android phone
+   the web app hands that on as `chipstack://scan/…`, unless Android has been allowed to open our
+   links in the app. After a change to the shared code: build it and publish
+   `dist-scanner/scan.html` as the page's `index.html`. It declares `sample` (images), `camera`,
+   `ui`, `db` and `assets`; the last two hold the scores and, only if ticked, the photos.
 2. *In the app:* the user's own API key, straight from the phone to api.anthropic.com. The key
    lives in its own localStorage slot, never in the app state, so it is in no backup, share code,
    preset or live session (an e2e test holds that). In a browser it is session-only, because
    github.io storage is shared by all his pages. Android's own encrypted device backup does
    include app storage; the advice is a spend limit on the key.
 
-Traps: Android hides the camera app from an app that does not name it in `<queries>` (the phone
-would open the file picker); no CAMERA permission, or the system camera demands it too; Capacitor
-never deletes the pictures it takes, `MainActivity.sweepPhotos` does.
+Traps: Android hides the camera app and the browser from an app that does not name them in
+`<queries>`; no CAMERA permission, or the system camera demands it too; Capacitor never deletes the
+pictures it takes, `MainActivity.sweepPhotos` does. The viewer inside the Claude app gives a page no
+camera, only a browser does. `lib/seamEye.ts` and `docs/live-stacks/eye.py` are twins: change one,
+change the other, fit again.
 
 ## Decisions that stand — ask before touching any of these
 - **Never push to `main`, deploy or build the APK without an explicit yes.** Work on a branch,
@@ -125,8 +134,9 @@ npm run build:scanner  # dist-scanner/scan.html, the page inside Claude
 
 ## Open
 1. Look at `main` on the LG and on the Fold.
-2. Photo count: 20–30 real stacks first (the page keeps score by itself, collection `scans`).
-   Then merge, build the APK, and try the way there and back on the phone.
+2. Photo count: his feedback from the first evenings. Look at the page's collection `scans` (what
+   the phone counted, what Claude counted, what it was) and at the photos if he has ticked them;
+   with about thirty real ones run `docs/live-stacks/train.py` again.
 3. Signing: move the key into a GitHub secret. Costs one uninstall + reinstall (export a backup
    first), so the user decides when.
 4. `targetSdk` 34 → 35 needs an edge-to-edge pass first (see the archive).
