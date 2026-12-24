@@ -1,22 +1,34 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { sameChips, settleBySum, type Part, type ScanChip, type ScanColor, type ScanStack } from './chipScan.ts';
-import { countPhoto, ScanError, type AskFn, type ScanErrorCode, type ScanStep } from './scanRun.ts';
+import { isDone, isSure, trustAfter, weighTable, type Seen, type Verdict } from './chipOdds.ts';
+import { sameChips, type FoundStack, type Part, type ScanChip, type ScanColor } from './chipScan.ts';
+import { findStacks, lookClosely, MAX_LOOKS, PER_LOOK, ScanError, type AskFn, type Photo, type ScanErrorCode } from './scanRun.ts';
 
 /**
- * The photos of one counting round, and the queue that counts them.
+ * The photos of one counting round, and everything that happens to them.
  *
  * It lives outside React on purpose. Taking five photos is a minute's walk round the
- * table; counting them takes a few minutes. If the queue belonged to the sheet, closing
- * the sheet would throw the count away — and a count that keeps somebody looking at a
- * phone instead of their cards is one that does not get done. So the photos are taken,
- * the phone goes back on the table, and the numbers arrive on their own.
+ * table, and nobody should have to look at a phone while they are being counted. If the
+ * queue belonged to the sheet, closing the sheet would throw the count away. So the photos
+ * are taken, the phone goes back on the table, and the numbers arrive on their own.
+ *
+ * What happens, in this order:
+ *  1. Every photo is one question to Claude (where are the stacks?), a few at a time,
+ *     while the next one is being taken. The phone counts and shows its numbers at once.
+ *  2. When the last photo is in, all stacks are held against the money on the table
+ *     (lib/chipOdds). Most evenings that is the end of it.
+ *  3. If not, and only then, Claude takes a closer look: four stacks to a question, the
+ *     least certain ones first, and only until the table is settled.
  */
 export interface ShotRow extends Part {
   /** which stack of the photo it belongs to, from the left; -1 for one added by hand */
   stack: number;
   sure: boolean;
-  votes: number[];
-  why?: ScanStack['why'];
+  /** what the phone counted (all chips of the stack) */
+  phone: number | null;
+  /** what Claude counted each time it looked closely */
+  looks: number[];
+  /** what the doubt is about */
+  why?: 'number' | 'colors' | 'view';
   /** changed by a person */
   edited?: boolean;
   /** settled by the money on the table, not by looking */
@@ -24,14 +36,14 @@ export interface ShotRow extends Part {
 }
 
 export interface Shot {
-  state: 'waiting' | ScanStep | 'done' | 'failed';
-  /** how many stacks are being looked at right now */
+  /** `counting`: the phone is at it; `checking`: there are numbers, but Claude looks again */
+  state: 'waiting' | 'finding' | 'counting' | 'checking' | 'done' | 'failed';
   stacks: number;
   rows: ShotRow[];
-  /** per stack: what Claude said first — kept to know how often it is right */
-  said?: Part[][];
-  /** per stack: what the looks that disagreed said */
-  other?: Part[][][];
+  /** per stack: where it stands and what has been seen of it; missing if the numbers came
+      from somewhere else */
+  found?: FoundStack[];
+  seen?: Seen[];
   picture?: string;
   strips?: string[];
   error?: ScanErrorCode;
@@ -44,29 +56,73 @@ export type Shots = Readonly<Record<string, Shot>>;
 
 export interface HowToCount {
   ask: AskFn;
-  chips: ScanChip[];
-  /** photos counted at the same time */
+  /** questions asked at the same time */
   parallel: number;
+}
+
+/** Who is being counted, with what, and what it should come to. */
+export interface Round {
+  ids: string[];
+  chips: ScanChip[];
+  /** chip points everybody holds together, if known */
+  total: number | null;
+  /** the last known stack of everybody, in chip points; 0 if there is none */
+  before: number[];
+  how: HowToCount | null;
+}
+
+/** what the round as a whole looks like */
+export interface Standing {
+  /** photos are still coming or being counted; Claude is looking at what is open; nothing
+      more will happen by itself */
+  phase: 'photos' | 'looking' | 'over';
+  /** the counts add up to the money on the table */
+  fits: boolean;
+  /** stacks Claude is having a closer look at right now */
+  looking: number;
+  /** a closer look was not possible: the open stacks have to be checked by hand */
+  trouble: ScanErrorCode | null;
 }
 
 const STORE = 'chipstack.scan.round';
 /** a round older than this is another night's */
 const KEEP_MS = 2 * 3600_000;
+/** nobody has taken a photo for so long: the missing players are not coming */
+const IDLE_MS = 20_000;
 
 let shots: Shots = read();
+let standing: Standing = { phase: 'photos', fits: false, looking: 0, trouble: null };
+let round: Round | null = null;
+let verdict: Verdict | null = null;
+/** the stacks the verdict is about, in its order */
+let judged: { id: string; stack: number }[] = [];
+/** no more photos are coming, although somebody is missing */
+let closed = false;
+let idle: ReturnType<typeof setTimeout> | undefined;
+/** somebody is walking round the table with the camera open: that is not idle */
+let held = false;
 /** a result arrived from outside and wants to be looked at */
 let calling = false;
 let calls = 0;
-const files = new Map<string, Blob>();
+const photos = new Map<string, Photo>();
 const jobs = new Map<string, AbortController>();
 const queue: { id: string; how: HowToCount }[] = [];
 let running = 0;
+/** closer looks under way, and the stacks in them */
+const looks = new Set<{ ctl: AbortController; at: { id: string; stack: number; photo: Photo }[] }>();
+/** how often a stack has been asked about, answered or not */
+const tries = new Map<string, number>();
+/** closer looks that failed in a row, and the break before the next one */
+let failures = 0;
+/** closer looks for the table as a whole, when no single stack was in doubt */
+let extra = 0;
+let pause: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function read(): Shots {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null') as { at: number; shots: Record<string, Shot> } | null;
-    if (saved && Date.now() - saved.at < KEEP_MS && saved.shots && typeof saved.shots === 'object') return saved.shots;
+    const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null') as { at: number; v?: number; shots: Record<string, Shot> } | null;
+    if (saved?.v === 2 && Date.now() - saved.at < KEEP_MS && saved.shots && typeof saved.shots === 'object') return saved.shots;
   } catch {
     /* nothing worth keeping */
   }
@@ -79,16 +135,23 @@ function set(next: Shots) {
      keeping, the pictures are not: they would fill the storage and nobody asked for
      photos of their table to be kept. */
   try {
-    const done = Object.entries(shots).filter(([, s]) => s.state === 'done');
+    const done = Object.entries(shots).filter(([, s]) => hasNumbers(s));
     if (done.length) {
       localStorage.setItem(STORE, JSON.stringify({
+        v: 2,
         at: Date.now(),
-        shots: Object.fromEntries(done.map(([id, s]) => [id, { ...s, picture: undefined, strips: undefined }])),
+        shots: Object.fromEntries(done.map(([id, s]) => [id, { ...s, state: 'done', picture: undefined, strips: undefined }])),
       }));
     } else localStorage.removeItem(STORE);
   } catch {
     /* full or forbidden: the round simply does not survive a restart */
   }
+  for (const l of listeners) l();
+}
+function stand(next: Partial<Standing>) {
+  const now = { ...standing, ...next };
+  if ((Object.keys(now) as (keyof Standing)[]).every((k) => now[k] === standing[k])) return;
+  standing = now;
   for (const l of listeners) l();
 }
 
@@ -101,6 +164,7 @@ const subscribe = (l: () => void) => {
   return () => { listeners.delete(l); };
 };
 export const useShots = () => useSyncExternalStore(subscribe, () => shots);
+export const useStanding = () => useSyncExternalStore(subscribe, () => standing);
 /** is there a photo of any of these players? */
 export const hasShots = (ids: string[]) => ids.some((id) => shots[id]);
 /** Runs `open` once for every result that came in from outside, even if it came first. */
@@ -115,34 +179,228 @@ export function useScanCall(open: () => void) {
   }, [n]);
 }
 
-export const isBusy = (s?: Shot) => !!s && s.state !== 'done' && s.state !== 'failed';
+/** there are numbers to show, even if one of them is still being looked at */
+export const hasNumbers = (s?: Shot): s is Shot & { state: 'done' | 'checking' } => s?.state === 'done' || s?.state === 'checking';
+/** nothing to show yet */
+export const isBusy = (s?: Shot) => s?.state === 'waiting' || s?.state === 'finding' || s?.state === 'counting';
 /** stacks a person should still look at */
 export const openStacks = (s?: Shot) =>
-  s?.state === 'done' && !s.checked ? new Set(s.rows.filter((r) => !r.sure && !r.edited).map((r) => r.stack)).size : 0;
+  hasNumbers(s) && !s.checked ? new Set(s.rows.filter((r) => !r.sure && !r.edited).map((r) => r.stack)).size : 0;
+
+/* --------------------------------------------------------------- the round -- */
+
+/** The screen says who is at the table; from then on the round looks after itself. */
+export function openRound(next: Round) {
+  round = next;
+  settle();
+  plan();
+}
+
+/** The camera is open: however long the walk takes, more photos are coming. */
+export function holdRound(on: boolean) {
+  held = on;
+  if (!on && Object.keys(shots).length) wait();
+}
+function wait() {
+  clearTimeout(idle);
+  idle = setTimeout(() => {
+    if (held || document.hidden) wait(); // hidden: the phone's own camera is on the screen
+    else closeRound();
+  }, IDLE_MS);
+}
+
+/** "That was everybody": whoever has no photo is not getting one. */
+function closeRound() {
+  if (closed) return;
+  closed = true;
+  settle();
+  plan();
+}
+
+const PHONE = 'phone';
+const partsOf = (rows: Part[]): Part[] => rows.map((r) => ({ color: r.color, n: r.n }));
+const settledBy = (rows: ShotRow[]): Seen => ({
+  colors: [], guess: null, clear: true, steep: false, hidden: false, counts: [], looks: [], fixed: partsOf(rows),
+});
+
+/** Weigh everything that is known by now and write down what it comes to. */
+function settle() {
+  if (!round) return;
+  const { ids, chips, before } = round;
+  const known = ids.filter((id) => hasNumbers(shots[id]));
+  const seen: Seen[] = [];
+  judged = [];
+  for (const id of known) {
+    const s = shots[id];
+    const own = s.checked ? null : s.seen;
+    own?.forEach((o, stack) => {
+      const rows = s.rows.filter((r) => r.stack === stack);
+      seen.push(rows.some((r) => r.edited) ? settledBy(rows) : o);
+      judged.push({ id, stack });
+    });
+    const rest = own ? s.rows.filter((r) => r.stack < 0) : s.rows;
+    if (rest.length) {
+      seen.push(settledBy(rest));
+      judged.push({ id, stack: -1 });
+    }
+  }
+  if (!seen.length) {
+    verdict = null;
+    stand({ fits: false });
+    return;
+  }
+
+  /* What should these stacks come to? All of the money if everybody is in the photos. If
+     somebody was left out on purpose, what they had last time is taken off, which is worth
+     a try after a big pot between two players but proves nothing if it does not fit. */
+  const missing = ids.map((id, i) => ({ id, i })).filter(({ id }) => !known.includes(id));
+  let total: { units: number; trust: number } | null = null;
+  if (round.total !== null && !missing.length) total = { units: round.total, trust: 0.9 };
+  else if (round.total !== null && closed && missing.every(({ id, i }) => !shots[id] && before[i] > 0)) {
+    total = { units: round.total - missing.reduce((sum, { i }) => sum + before[i], 0), trust: 0.6 };
+  }
+  const score = loadScores().find((s) => s.by === PHONE);
+  verdict = weighTable(seen, chips, total, trustAfter(score?.hit ?? 0, (score?.n ?? 0) - (score?.hit ?? 0)));
+
+  const next: Record<string, Shot> = { ...shots };
+  let changed = false;
+  judged.forEach(({ id, stack }, k) => {
+    if (seen[k].fixed) return;
+    const v = verdict!.stacks[k];
+    const o = seen[k];
+    const sure = isSure(v, verdict!);
+    const colors = v.other[0] && v.other[0].parts.reduce((n, p) => n + p.n, 0) === v.parts.reduce((n, p) => n + p.n, 0);
+    const rows: ShotRow[] = v.parts.map((p) => ({
+      ...p,
+      stack,
+      sure,
+      phone: o.counts[0]?.n ?? null,
+      looks: o.looks.map((l) => l.n),
+      ...(sure ? {} : { why: o.hidden || colors ? ('colors' as const) : !o.clear || !o.counts.length ? ('view' as const) : ('number' as const) }),
+      ...(sure && verdict!.fits && v.own < 0.6 ? { bySum: true } : {}),
+    }));
+    const old = next[id].rows.filter((r) => r.stack === stack);
+    if (JSON.stringify(old) === JSON.stringify(rows)) return;
+    changed = true;
+    next[id] = { ...next[id], rows: [...next[id].rows.filter((r) => r.stack !== stack && r.stack >= 0), ...rows, ...next[id].rows.filter((r) => r.stack < 0)].sort((a, b) => (a.stack < 0 ? 1 : b.stack < 0 ? -1 : a.stack - b.stack)) };
+  });
+  if (changed) set(next);
+  stand({ fits: verdict.fits });
+}
+
+const name = (id: string, stack: number) => `${id}/${stack}`;
+
+/** Is there anything left that only a closer look can settle? Then have it, if it is time. */
+function plan() {
+  const how = round?.how;
+  const photosFirst = queue.length > 0 || running > 0 || (!!round && !!how && !closed && !round.ids.every((id) => shots[id]));
+  if (round && how && verdict && !photosFirst && !standing.trouble && !pause && !isDone(verdict)) {
+    const v = verdict;
+    const under = new Set([...looks].flatMap((l) => l.at.map((a) => name(a.id, a.stack))));
+    const open = judged
+      .map((j, k) => ({ ...j, v: v.stacks[k] }))
+      .filter(({ id, stack }) =>
+        stack >= 0 && !shots[id].checked && photos.has(id) && shots[id].found?.[stack] && !under.has(name(id, stack))
+        && (tries.get(name(id, stack)) ?? 0) < MAX_LOOKS && !shots[id].rows.some((r) => r.stack === stack && r.edited))
+      .sort((a, b) => a.v.p - b.v.p);
+    let todo = open.filter((o) => !isSure(o.v, v));
+    // everything is sure on its own, only not quite all of it together: the weakest four, twice at most
+    if (!todo.length && !looks.size && extra < 2) {
+      todo = open.filter((o) => o.v.p < 0.99).slice(0, PER_LOOK);
+      extra++;
+    }
+    // with the money on their side, what one look says may settle all the others
+    for (let free = (v.fits ? 1 : how.parallel) - looks.size; todo.length && free > 0; free--) look(todo.splice(0, PER_LOOK), how);
+  }
+  stand({ phase: photosFirst ? 'photos' : looks.size || pause ? 'looking' : 'over' });
+}
+
+function look(stacks: { id: string; stack: number }[], how: HowToCount) {
+  const at = stacks.map(({ id, stack }) => ({ id, stack, photo: photos.get(id)! }));
+  const job = { ctl: new AbortController(), at };
+  looks.add(job);
+  mark();
+  lookClosely(
+    at.map((a) => ({ photo: a.photo, found: shots[a.id].found![a.stack], turn: tries.get(name(a.id, a.stack)) ?? 0 })),
+    round!.chips.map((c) => c.color), how.ask, job.ctl.signal,
+  )
+    .then((answers) => {
+      failures = 0;
+      const next: Record<string, Shot> = { ...shots };
+      at.forEach((a, i) => {
+        // a photo taken again in the meantime: this answer is about the old one
+        if (photos.get(a.id) !== a.photo || !next[a.id]?.seen) return;
+        tries.set(name(a.id, a.stack), (tries.get(name(a.id, a.stack)) ?? 0) + 1);
+        const answer = answers[i];
+        if (!answer) return;
+        next[a.id] = { ...next[a.id], seen: next[a.id].seen!.map((s, k) => (k === a.stack ? { ...s, looks: [...s.looks, answer] } : s)) };
+      });
+      shots = next;
+    })
+    .catch((e: unknown) => {
+      const code = e instanceof ScanError ? e.code : 'answer';
+      if (code === 'stopped' || job.ctl.signal.aborted) return;
+      failures++;
+      // once more by itself; after that the person has to decide
+      if (failures < 2 && (code === 'busy' || code === 'answer' || code === 'offline')) {
+        pause = setTimeout(() => { pause = undefined; plan(); }, 3000);
+      } else stand({ trouble: code });
+    })
+    .finally(() => {
+      looks.delete(job);
+      mark();
+      settle();
+      plan();
+    });
+}
+
+/** Which photos have a stack that is being looked at? */
+function mark() {
+  const under = new Set([...looks].flatMap((l) => l.at.map((a) => a.id)));
+  const next: Record<string, Shot> = { ...shots };
+  for (const [id, s] of Object.entries(next)) {
+    const state = under.has(id) ? 'checking' : 'done';
+    if (hasNumbers(s) && s.state !== state) next[id] = { ...s, state };
+  }
+  set(next);
+  stand({ looking: [...looks].reduce((n, l) => n + l.at.length, 0) });
+}
+
+/** The connection is back, or the limit has been reset. */
+export function lookAgain() {
+  failures = 0;
+  stand({ trouble: null });
+  plan();
+}
+
+/* -------------------------------------------------------------- the photos -- */
 
 function pump() {
   while (queue.length && running < queue[0].how.parallel) {
     const { id, how } = queue.shift()!;
-    const file = files.get(id);
-    if (!file || !shots[id]) continue;
+    const photo = photos.get(id);
+    if (!photo || !shots[id] || !round) continue;
     const ctl = new AbortController();
     jobs.set(id, ctl);
     running++;
     /** a photo taken again while this one was being counted: this one is over */
     const mine = () => jobs.get(id) === ctl;
-    countPhoto(file, how.chips, how.ask, {
+    patch(id, { state: 'finding' });
+    findStacks(photo, round.chips.map((c) => c.color), how.ask, {
       signal: ctl.signal,
-      onStep: (state, stacks) => { if (mine()) patch(id, { state, stacks: stacks || shots[id]?.stacks || 0 }); },
+      onFound: (stacks) => { if (mine()) patch(id, { state: 'counting', stacks }); },
     })
       .then((r) => {
         if (!mine()) return;
-        files.delete(id);
+        const found = r.stacks.map((s) => s.found);
+        const seen = r.stacks.map((s) => s.seen);
         patch(id, {
           state: 'done',
-          stacks: r.stacks.length,
-          rows: r.stacks.flatMap(({ parts, sure, votes, why }, stack) => parts.map((p) => ({ ...p, stack, sure, votes, why }))),
-          said: r.stacks.map((s) => s.parts),
-          other: r.stacks.map((s) => s.other),
+          stacks: seen.length,
+          found,
+          seen,
+          // a first line for every stack; settle() puts the right numbers in
+          rows: seen.map((s, stack) => ({ color: s.colors[0], n: s.counts[0]?.n ?? s.guess ?? 0, stack, sure: false, phone: s.counts[0]?.n ?? null, looks: [] })),
           picture: r.picture,
           strips: r.strips,
         });
@@ -154,17 +412,29 @@ function pump() {
         if (mine()) jobs.delete(id);
         running--;
         pump();
+        settle();
+        plan();
       });
   }
 }
 
-/** A photo was taken: put it in the queue, in place of an older one of the same player. */
-export function takeShot(id: string, file: Blob, how: HowToCount) {
+const forget = (id: string) => {
   jobs.get(id)?.abort();
   jobs.delete(id);
-  files.set(id, file);
+  photos.delete(id);
   const waiting = queue.findIndex((q) => q.id === id);
   if (waiting >= 0) queue.splice(waiting, 1);
+  for (const k of tries.keys()) if (k.startsWith(`${id}/`)) tries.delete(k);
+};
+
+/** A photo was taken: put it in the queue, in place of an older one of the same player. */
+export function takeShot(id: string, photo: Photo, how: HowToCount) {
+  forget(id);
+  photos.set(id, photo);
+  closed = false;
+  wait();
+  failures = 0;
+  stand({ trouble: null, phase: 'photos' });
   set({ ...shots, [id]: { state: 'waiting', stacks: 0, rows: [], at: Date.now() } });
   queue.push({ id, how });
   pump();
@@ -172,66 +442,47 @@ export function takeShot(id: string, file: Blob, how: HowToCount) {
 
 /** the same photo once more — for a lost connection, not for a bad picture */
 export const canRetry = (id: string) =>
-  files.has(id) && shots[id]?.state === 'failed' && !['picture', 'nostack'].includes(shots[id].error ?? '');
+  photos.has(id) && shots[id]?.state === 'failed' && !['picture', 'nostack'].includes(shots[id].error ?? '');
 export function retryShot(id: string, how: HowToCount) {
-  const file = files.get(id);
-  if (file) takeShot(id, file, how);
+  const photo = photos.get(id);
+  if (photo) takeShot(id, photo, how);
 }
 
 export function editRow(id: string, i: number, to: { n?: number; color?: ScanColor }) {
   const s = shots[id];
-  if (!s?.rows[i]) return;
+  const row = s?.rows[i];
+  if (!row) return;
   patch(id, {
-    rows: s.rows.map((r, k) => (k === i ? { ...r, ...to, n: Math.min(999, Math.max(0, to.n ?? r.n)), edited: true, bySum: false } : r)),
+    rows: s.rows.map((r, k) => {
+      if (k === i) return { ...r, ...to, n: Math.min(999, Math.max(0, to.n ?? r.n)), edited: true, bySum: false };
+      // the other colour of the same stack: it was on the screen, and it was left as it is
+      return r.stack >= 0 && r.stack === row.stack ? { ...r, edited: true } : r;
+    }),
   });
+  settle();
+  plan();
 }
 export function addRow(id: string, color: ScanColor) {
   const s = shots[id];
-  if (s) patch(id, { rows: [...s.rows, { color, n: 1, sure: true, votes: [], stack: -1, edited: true }] });
+  if (!s) return;
+  patch(id, { rows: [...s.rows, { color, n: 1, sure: true, phone: null, looks: [], stack: -1, edited: true }] });
+  settle();
 }
-export const checkShot = (id: string) => patch(id, { checked: true });
-
-/**
- * Everybody has been photographed: let the money on the table decide what is still open.
- *
- * If the counts add up as they are, or with exactly one choice among what the looks
- * said, every doubt is gone. Numbers a person has typed are not up for discussion.
- */
-export function settleTable(ids: string[], chips: ScanChip[], total: number) {
-  const stacks: { id: string; stack: number; rows: ShotRow[]; answers: Part[][] }[] = [];
-  for (const id of ids) {
-    const s = shots[id];
-    if (s?.state !== 'done') return;
-    for (const stack of new Set(s.rows.map((r) => r.stack))) {
-      const rows = s.rows.filter((r) => r.stack === stack);
-      const open = stack >= 0 && rows.every((r) => !r.sure && !r.edited);
-      stacks.push({ id, stack, rows, answers: [rows, ...(open ? (s.other?.[stack] ?? []) : [])] });
-    }
-  }
-  const pick = settleBySum(stacks.map((s) => s.answers), chips, total);
-  if (!pick) return;
-  const next: Record<string, Shot> = { ...shots };
-  let changed = false;
-  stacks.forEach(({ id, stack, rows, answers }, k) => {
-    if (rows.every((r) => r.sure || r.edited)) return;
-    changed = true;
-    const settled = answers[pick[k]].map((p) => ({ color: p.color, n: p.n, stack, votes: rows[0].votes, sure: true, bySum: true }));
-    const at = next[id].rows.findIndex((r) => r.stack === stack);
-    const rest = next[id].rows.filter((r) => r.stack !== stack);
-    next[id] = { ...next[id], rows: [...rest.slice(0, at), ...settled, ...rest.slice(at)] };
-  });
-  if (changed) set(next);
+export function checkShot(id: string) {
+  patch(id, { checked: true });
+  settle();
+  plan();
 }
 
 /** Numbers that were counted somewhere else (the page in Claude) and came back as a link. */
-export function receiveShots(back: { id: string; stacks: { color: ScanColor; n: number }[] }[]) {
+export function receiveShots(back: { id: string; stacks: Part[] }[]) {
   clearShots();
   calls++;
   calling = true;
   set(Object.fromEntries(back.map(({ id, stacks }) => [id, {
     state: 'done' as const,
     stacks: stacks.length,
-    rows: stacks.map((s, i) => ({ ...s, sure: true, votes: [], stack: i })),
+    rows: stacks.map((s, i) => ({ ...s, sure: true, phone: null, looks: [], stack: i })),
     at: Date.now(),
     checked: true,
   }])));
@@ -247,21 +498,32 @@ export function dropOldShots(ms: number) {
 export function dropShots(ids: string[]) {
   const next: Record<string, Shot> = { ...shots };
   for (const id of ids) {
-    jobs.get(id)?.abort();
-    jobs.delete(id);
-    files.delete(id);
+    forget(id);
     delete next[id];
   }
   set(next);
+  if (!Object.keys(next).length) clearShots();
 }
 
 export function clearShots() {
   queue.length = 0;
   for (const c of jobs.values()) c.abort();
+  for (const l of looks) l.ctl.abort();
   jobs.clear();
-  files.clear();
+  photos.clear();
+  tries.clear();
+  clearTimeout(idle);
+  clearTimeout(pause);
+  pause = undefined;
+  closed = false;
+  extra = 0;
+  verdict = null;
+  stand({ phase: 'photos', fits: false, trouble: null });
   set({});
 }
+
+/** The photo itself, as long as it is still here. */
+export const photoOf = (id: string): Photo | undefined => photos.get(id);
 
 /* ------------------------------------------------------ how often it is right -- */
 
@@ -269,7 +531,9 @@ export function clearShots() {
  * The only honest answer to "how good is it with OUR chips?" is to keep score.
  *
  * Only counts that were proved go in: the whole table added up to the cent, or somebody
- * opened the photo and confirmed it. A number nobody checked would always look right.
+ * opened the photo and confirmed it. A number nobody checked would always look right. The
+ * phone's own score is more than a statistic: it decides how much Claude has to look at
+ * next time (chipOdds, `trustAfter`).
  */
 export interface Score {
   by: string;
@@ -288,29 +552,39 @@ export function loadScores(): Score[] {
     return [];
   }
 }
+export const phoneScore = () => loadScores().find((s) => s.by === PHONE);
 
-/** What was said and what it turned out to be, stack by stack. */
-export function compare(shot: Shot): { said: Part[]; real: Part[]; votes: number[]; sure: boolean }[] {
-  return (shot.said ?? []).map((said, i) => {
-    const rows = shot.rows.filter((r) => r.stack === i);
-    return { said, real: rows.map((r) => ({ color: r.color, n: r.n })), votes: rows[0]?.votes ?? [], sure: rows.every((r) => r.sure && !r.bySum) };
+/** What everybody said about a stack and what it turned out to be, stack by stack. */
+export function compare(shot: Shot): { phone: Part[] | null; p: number; guess: number | null; looks: Part[][]; real: Part[] }[] {
+  return (shot.seen ?? []).map((s, i) => {
+    const first = s.counts[0];
+    return {
+      phone: first ? s.colors.map((color, k) => ({ color, n: first.runs[k] ?? 0 })) : null,
+      p: first?.p ?? 0,
+      guess: s.guess,
+      looks: s.looks.map((l) => (l.parts.length ? l.parts : [{ color: s.colors[0], n: l.n }])),
+      real: partsOf(shot.rows.filter((r) => r.stack === i)),
+    };
   });
 }
 
+/** `by`: who had the closer looks. */
 export function keepScore(by: string, shot: Shot) {
-  const seen = compare(shot);
-  if (!seen.length) return;
   const chips = (parts: Part[]) => parts.reduce((n, p) => n + p.n, 0);
   const all = loadScores();
-  const old = all.find((s) => s.by === by) ?? { by, n: 0, hit: 0, near: 0 };
-  const now = {
-    by,
-    n: old.n + seen.length,
-    hit: old.hit + seen.filter((s) => sameChips(s.said, s.real)).length,
-    near: old.near + seen.filter((s) => Math.abs(chips(s.said) - chips(s.real)) <= 1).length,
+  const add = (who: string, said: Part[], real: Part[]) => {
+    let s = all.find((x) => x.by === who);
+    if (!s) all.push(s = { by: who, n: 0, hit: 0, near: 0 });
+    s.n++;
+    if (sameChips(said, real)) s.hit++;
+    if (Math.abs(chips(said) - chips(real)) <= 1) s.near++;
   };
+  for (const { phone, looks: said, real } of compare(shot)) {
+    if (phone) add(PHONE, phone, real);
+    for (const l of said) add(by, l, real);
+  }
   try {
-    localStorage.setItem(SCORE, JSON.stringify([...all.filter((s) => s.by !== by), now]));
+    localStorage.setItem(SCORE, JSON.stringify(all));
   } catch {
     /* a statistic, not a ledger */
   }

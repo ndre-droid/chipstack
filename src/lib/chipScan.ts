@@ -6,14 +6,17 @@ import type { Denomination } from '../types.ts';
  * The photo count was built twice in August 2026 and thrown away, because a vision
  * model asked "how many chips?" about a whole photo is confidently wrong by two or
  * three. What is different here (measured in docs/superpowers/specs/2026-12-24-live-stacks.md):
- * the model never counts in the photo. It says where the stacks stand; the phone cuts
- * each one into a narrow enlarged strip with a ruler beside it; the model walks down
- * that strip from seam to seam, twice, on two different strips of the same stack. Two
- * equal answers are a count. Anything else is a question for the person holding the
- * phone, and never a quiet guess.
+ * everybody only does what they are good at.
  *
- * Pure on purpose: the prompts, the voting and the hand-over can be tested without a
- * camera, a canvas or a network.
+ *  - Claude sees the whole photo ONCE and says where the stacks stand and which colours
+ *    they have. That is understanding a picture, and it hardly ever gets it wrong.
+ *  - The phone measures how many chips each of them has (lib/seamEye).
+ *  - The money on the table, known to the cent, checks the whole round (lib/chipOdds).
+ *  - Only what is still open after that goes back to Claude: narrow enlarged strips with a
+ *    ruler beside them, which it walks down from seam to seam.
+ *
+ * Pure on purpose: the prompts, the reading of answers and the hand-over can be tested
+ * without a camera, a canvas or a network.
  */
 
 /** Colour names a model and a person agree on. The hex is only for matching a set to them. */
@@ -45,19 +48,6 @@ export interface ScanChip {
 export interface Part {
   color: ScanColor;
   n: number;
-}
-
-/** one stack as a person sees it: what is in it, and whether to believe it */
-export interface ScanStack {
-  /** one entry per colour, from top to bottom */
-  parts: Part[];
-  sure: boolean;
-  /** how many chips each look counted, for the "please check" line */
-  votes: number[];
-  /** what the doubt is about: the number, the colours, or the view of the stack */
-  why?: 'votes' | 'colors' | 'view';
-  /** what the other looks said instead, if they said something else */
-  other: Part[][];
 }
 
 /* ------------------------------------------------------------------ colours -- */
@@ -123,9 +113,10 @@ For every stack give
 - top: [x,y] of the point on the FRONT RIM of the uppermost chip, where the flat top face ends and the side facing the camera begins, in the middle of the stack
 - bottom: [x,y] of the point where the front of the LOWEST chip touches the table, in the middle of the stack
 - width: width of the stack in the same x units
-- color: the main colour, one of the set's colours
+- colors: the colours of its chips from top to bottom, usually just one; a new entry wherever the colour changes
+- n: how many chips you take it for. An estimate is enough, the stacks are measured afterwards; the points matter more
 - clear: false if another stack or an object hides part of the front between top and bottom
-Reply with only JSON like {"stacks":[{"top":[212,430],"bottom":[214,655],"width":88,"color":"red","clear":true}]}`;
+Reply with only JSON like {"stacks":[{"top":[212,430],"bottom":[214,655],"width":88,"colors":["red"],"n":12,"clear":true}]}`;
 
 /** `chipHeights`: how high one chip should be on each strip's ruler, from the stack's width. */
 export const countPrompt = (chipHeights: number[], colors: ScanColor[]) => {
@@ -149,7 +140,10 @@ export interface FoundStack {
   top: [number, number];
   bottom: [number, number];
   width: number;
-  color: ScanColor;
+  /** from top to bottom, a new entry wherever the colour changes */
+  colors: ScanColor[];
+  /** what it was taken for at first sight */
+  guess: number | null;
   clear: boolean;
 }
 
@@ -168,7 +162,14 @@ export function readFound(answer: unknown, colors: ScanColor[]): FoundStack[] {
     const bottom = point(s?.bottom);
     const width = Number(s?.width);
     if (!top || !bottom || !(width > 4) || width > 700 || bottom[1] < top[1]) continue;
-    out.push({ top, bottom, width, color: isColor(s.color) && colors.includes(s.color) ? s.color : colors[0], clear: s.clear !== false });
+    const named = (Array.isArray(s.colors) ? s.colors : [s.color]).filter((c): c is ScanColor => isColor(c) && colors.includes(c));
+    const n = Math.round(Number(s.n));
+    out.push({
+      top, bottom, width,
+      colors: named.length ? named.filter((c, i) => c !== named[i - 1]).slice(0, 6) : colors.slice(0, 1),
+      guess: n >= 1 && n <= 60 ? n : null,
+      clear: s.clear !== false,
+    });
   }
   return out;
 }
@@ -178,6 +179,7 @@ export interface Look {
   n: number;
   /** the seams it lists are evenly spaced and there are as many as it says */
   even: boolean;
+  /** how many of each colour, from top to bottom; empty if it did not say anything usable */
   parts: Part[];
 }
 
@@ -186,9 +188,8 @@ export interface Look {
  *
  * A model that miscounts almost always gives itself away: the seams it wrote down have
  * one gap twice as high as the rest, or there are not as many of them as its total says.
- * `seen` is the colour the stack had in the whole photo, for an answer without one.
  */
-export function judge(answer: unknown, seen: ScanColor): Look | null {
+export function judge(answer: unknown): Look | null {
   const a = answer as Record<string, unknown> | null;
   if (!a || typeof a !== 'object') return null;
   const seams = (Array.isArray(a.seams) ? a.seams : []).map(Number).filter(Number.isFinite).sort((x, y) => x - y);
@@ -211,8 +212,8 @@ export function judge(answer: unknown, seen: ScanColor): Look | null {
   return {
     n,
     even: even && n === seams.length + 1 && a.sure !== false,
-    // colours that do not add up to the stack are worth nothing but the first name
-    parts: parts.reduce((sum, p) => sum + p.n, 0) === n ? parts : [{ color: parts[0]?.color ?? seen, n }],
+    // colours that do not add up to the stack say nothing about it
+    parts: parts.reduce((sum, p) => sum + p.n, 0) === n ? parts : [],
   };
 }
 
@@ -225,81 +226,6 @@ export const sameChips = (a: Part[], b: Part[]) => {
   };
   return key(a) === key(b);
 };
-
-/** do two looks at the same stack agree? if not, somebody has to look a third time */
-export const agree = (a: Look | null | undefined, b: Look | null | undefined) => !!a && !!b && sameChips(a.parts, b.parts);
-
-/**
- * What all the looks at one stack come to.
- *
- * Sure means: the stack was in plain sight, exactly two looks were needed, both said
- * the same — number AND colours — and both were consistent in themselves. A third look
- * settles the number but never the doubt: that stack asks to be checked, and what the
- * others said is kept, because the money on the table may still decide (settleBySum).
- *
- * The colour has a third witness, the look at the whole photo that found the stack. It
- * is worth hearing: under a warm lamp an orange 50 and a black 100 can swap places on a
- * strip that shows nothing but the stack, and a wrong colour costs far more than a chip.
- */
-export function settle(found: FoundStack, looks: (Look | null | undefined)[]): ScanStack {
-  const seen = looks.filter((l): l is Look => !!l);
-  if (!seen.length) return { parts: [{ color: found.color, n: 0 }], sure: false, votes: [], why: 'view', other: [] };
-  const last = seen[seen.length - 1];
-  const backed = (l: Look) => seen.filter((o) => agree(l, o)).length;
-  const best = [...seen].sort((p, q) => backed(q) - backed(p) || Math.abs(p.n - last.n) - Math.abs(q.n - last.n))[0];
-  const votes = seen.map((l) => l.n);
-  const other = seen.reduce<Part[][]>(
-    (list, l) => (sameChips(l.parts, best.parts) || list.some((o) => sameChips(o, l.parts)) ? list : [...list, l.parts]),
-    [],
-  );
-  if (!best.parts.some((p) => p.color === found.color)) {
-    const asSeen = [{ color: found.color, n: best.n }];
-    if (best.parts.length === 1 && !other.some((o) => sameChips(o, asSeen))) other.push(asSeen);
-    else if (!other.length) other.push(best.parts);
-  }
-  const sure = found.clear && seen.length === 2 && !other.length && seen.every((l) => l.even);
-  const why = votes.some((v) => v !== best.n) ? 'votes' : other.length ? 'colors' : 'view';
-  return { parts: best.parts, sure, votes, other, ...(sure ? {} : { why }) };
-}
-
-/* ------------------------------------------------------------- the check-sum -- */
-
-/**
- * Let the money on the table settle what the camera could not.
- *
- * What everybody holds together is known to the cent: it is what was bought in. So when
- * every stack has been photographed, a stack the looks disagreed about can only be one
- * of the things they said, and usually just one of them makes the table add up. That is
- * a much stronger answer than a fourth look.
- *
- * Every stack comes with what is believed about it first and the alternatives after it;
- * one nobody doubted has no alternatives and is never touched. Returns which answer to
- * take for each stack (0: the first) if there is exactly one way to the right sum, and
- * null if there is none, or more than one.
- */
-export function settleBySum(stacks: Part[][][], chips: ScanChip[], total: number): number[] | null {
-  const worth = stacks.map((answers) => answers.map((parts) => unitsOf(parts, chips)));
-  const gap = total - worth.reduce((sum, w) => sum + (w[0] ?? 0), 0);
-  if (Math.abs(gap) < 1e-6) return stacks.map(() => 0);
-  const open = worth.flatMap((w, i) => (w.length > 1 ? [i] : []));
-  if (!open.length || open.length > 8) return null;
-  const found: number[][] = [];
-  const walk = (k: number, left: number, picked: number[]) => {
-    if (found.length > 1) return;
-    if (k === open.length) {
-      if (Math.abs(left) < 1e-6) found.push(picked);
-      return;
-    }
-    const i = open[k];
-    worth[i].forEach((w, answer) => {
-      const next = picked.slice();
-      next[i] = answer;
-      walk(k + 1, left - (w - worth[i][0]), next);
-    });
-  };
-  walk(0, gap, stacks.map(() => 0));
-  return found.length === 1 ? found[0] : null;
-}
 
 /** A gap that is exactly one, two or three chips of one colour says where to look. */
 export function chipsForGap(gap: number, chips: ScanChip[]): { chip: ScanChip; n: number } | null {
@@ -336,10 +262,12 @@ export function costOf(model: ScanModel, usage: unknown): number {
  * The way without an API key: the counting happens on a page inside Claude, on the
  * person's own plan, and the result comes back as a link.
  *
- * Out: the page can only be handed a plain `#name` (letters, digits, hyphens), so an
- * order looks like `#scan-100-w1r5c10-6000-…`: what a chip point is worth (in 1/10000),
- * the chips in play as a letter and a value, the points on the table, and the players'
- * names in base32.
+ * Out: the page can only be handed a plain `#name` (letters, digits, hyphens), and a short
+ * one is the safer one, so an order looks like
+ * `#scan-100-nash-24000-4000x6000-P-Nahuel-Flo`: what a chip point is worth (in 1/10000), the
+ * chips in play (the usual set by name, any other as a letter and a value each), the points
+ * on the table, what each player had the last time, and the players' names, in base32 if
+ * one of them needs more than letters.
  * Back: `?scan=` on the web app, or `chipstack://scan/…` into the installed one.
  */
 export interface ScanOrder {
@@ -350,6 +278,8 @@ export interface ScanOrder {
   unit: number;
   /** what has to be on the table, in chip points, if it is known */
   total: number | null;
+  /** the last known stack of every player, in chip points; 0 if there is none */
+  before?: number[];
 }
 export interface ScanResult {
   name: string;
@@ -413,28 +343,49 @@ export function fromBase32(text: string): string | null {
   }
 }
 
+/** the set on this table, SLOWPLAY Nash: what a page opened without an order starts with */
+export const NASH: ScanOrder['chips'] = [
+  { color: 'white', value: 1 }, { color: 'red', value: 5 }, { color: 'cyan', value: 10 }, { color: 'green', value: 25 }, { color: 'orange', value: 50 },
+  { color: 'black', value: 100 }, { color: 'purple', value: 500 }, { color: 'yellow', value: 1000 }, { color: 'brown', value: 5000 },
+];
+/** longer than this and the last stacks stay at home: they are only a convenience */
+const ORDER_MAX = 120;
+
 export function packOrder(order: ScanOrder): string {
   const plain = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', 'd');
-  const chips = order.chips.map((c) => LETTER[c.color] + plain(c.value)).join('');
+  const all = (list: ScanOrder['chips']) => list.map((c) => LETTER[c.color] + plain(c.value)).join('');
+  const chips = all(order.chips) === all(NASH) ? 'nash' : all(order.chips);
   const total = order.total !== null && order.total > 0 ? plain(order.total) : 0;
-  return `#scan-${Math.round(order.unit * 10000)}-${chips}-${total}-${toBase32(order.names.map(scanName).join('\n'))}`;
+  const names = order.names.map(scanName);
+  const who = names.every((n) => /^[A-Za-z0-9]+$/.test(n)) ? `P-${names.join('-')}` : `B-${toBase32(names.join('\n'))}`;
+  const link = (before: string) => `#scan-${Math.round(order.unit * 10000)}-${chips}-${total}-${before}-${who}`;
+  const full = link(order.before?.some((n) => n > 0) ? order.before.map((n) => plain(Math.max(0, n))).join('x') : '0');
+  return full.length > ORDER_MAX ? link('0') : full;
 }
 
 export function readOrder(hash: string): ScanOrder | null {
-  const m = /^#?scan-(\d{1,9})-((?:[a-z]\d+(?:d\d+)?)+)-(\d+(?:d\d+)?)-([a-z2-7]*)$/.exec(hash);
+  const m = /^#?scan-(\d{1,9})-(nash|(?:[a-z]\d+(?:d\d+)?)+)-(\d+(?:d\d+)?)-([\ddx]+)-(?:P-([A-Za-z0-9-]*)|B-([a-z2-7]*))$/.exec(hash);
   if (!m) return null;
-  const chips: ScanOrder['chips'] = [];
-  for (const [, letter, value] of m[2].matchAll(/([a-z])(\d+(?:d\d+)?)/g)) {
-    const color = BY_LETTER.get(letter);
-    const worth = Number(value.replace('d', '.'));
-    if (!color || !(worth > 0) || chips.some((c) => c.color === color)) return null;
-    chips.push({ color, value: worth });
+  const chips: ScanOrder['chips'] = m[2] === 'nash' ? [...NASH] : [];
+  if (!chips.length) {
+    for (const [, letter, value] of m[2].matchAll(/([a-z])(\d+(?:d\d+)?)/g)) {
+      const color = BY_LETTER.get(letter);
+      const worth = Number(value.replace('d', '.'));
+      if (!color || !(worth > 0) || chips.some((c) => c.color === color)) return null;
+      chips.push({ color, value: worth });
+    }
   }
   const total = Number(m[3].replace('d', '.'));
-  const names = fromBase32(m[4]);
   const unit = Number(m[1]) / 10000;
+  const names = m[5] !== undefined ? m[5].split('-').join('\n') : fromBase32(m[6]);
   if (names === null || !(unit > 0)) return null;
-  return { chips, unit, total: total > 0 ? total : null, names: names ? names.split('\n').slice(0, 24) : [] };
+  const people = names ? names.split('\n').slice(0, 24) : [];
+  const before = m[4].split('x').map((n) => Number(n.replace('d', '.')) || 0);
+  return {
+    chips, unit, total: total > 0 ? total : null, names: people,
+    // one number per name, or they are not about these people
+    ...(before.length === people.length && before.some((n) => n > 0) ? { before } : {}),
+  };
 }
 
 /** the page's answer, as it travels in a link: a line per player, "Flo|r12k3" */

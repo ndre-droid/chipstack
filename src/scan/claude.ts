@@ -12,6 +12,9 @@ interface Sample {
 interface Db {
   doc(path: string): { set(data: object): Promise<unknown> };
 }
+interface Assets {
+  upload(file: Blob): Promise<{ id: string }>;
+}
 declare global {
   interface Window {
     claude?: { use(name: string): Promise<unknown> };
@@ -22,6 +25,7 @@ const capability = <T>(name: string): Promise<T | null> =>
 
 const sample = capability<Sample>('sample');
 const db = capability<Db>('db');
+const assets = capability<Assets>('assets');
 
 export const MODEL = 'claude-opus-5-6';
 
@@ -54,8 +58,15 @@ export const askPlan: AskFn = async (prompt, picture, { effort, signal }) => {
   }
 };
 
-/** Keep the numbers (never the photo), so that the hit rate with real chips can be looked up. */
+/** Keep the numbers, so that the hit rate with real chips can be looked up. */
 export async function note(id: string, data: object) {
   const d = await db;
   await d?.doc(`scans/${id}`).set(data).catch(() => {});
+}
+
+/** Keep a photo with its answer, only if the person has asked for it: the phone's own
+    count can then be fitted to real chips instead of rendered ones. */
+export async function keep(photo: Blob): Promise<string | null> {
+  const a = await assets;
+  return (await a?.upload(photo).catch(() => null))?.id ?? null;
 }

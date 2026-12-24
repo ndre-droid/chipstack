@@ -28,6 +28,7 @@ import './design/base.css';
 import './design/shell.css';
 import './design/controls.css';
 import './design/plan.css';
+import './design/sheet.css'; // the counting sheet, shared with the scanner page
 import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
 import './design/photo.css'; // counting stacks from a photo
 import './design/tv.css'; // phase 2: the big screen

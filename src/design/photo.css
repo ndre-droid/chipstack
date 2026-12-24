@@ -37,6 +37,8 @@
 .ph-amount { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: var(--num-md); font-weight: 700; line-height: 1;
   font-variant-numeric: tabular-nums; }
 .ph-amount i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-success); color: var(--color-bg); }
+/* the phone's first count: there, but nobody has confirmed it yet */
+.ph-amount.is-first { color: var(--color-text-muted); }
 .ph-cam { color: var(--color-text-muted); }
 .ph-player.is-next .ph-cam { color: var(--color-accent); }
 .ph-good, .ph-up { color: var(--color-success); }
@@ -59,12 +61,57 @@
 .ph-sum.off p b { color: var(--color-danger); }
 
 .ph-gallery { margin-top: var(--sp-2); }
+.ph-detour { margin-top: var(--sp-5); padding: var(--sp-4); border-radius: var(--radius-card); background: var(--color-surface-raised); font-size: var(--text-label); line-height: 1.45; }
 .ph-bar:empty { display: none; }
 .ph-bar a.btn { text-decoration: none; }
 .ph-bar .btn { flex: 1 1 0; min-width: 0; min-height: 56px; }
 .ph-bar .ph-snap { flex: 1.5 1 0; font-size: var(--text-lead); }
 .ph-bar .ph-snap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-bar .btn-ghost { flex: 1 1 0; padding: 0 var(--sp-3); }
+
+/* the viewfinder: the picture fills the screen, the thumb stays where it is.
+   Always dark and always white on it, whatever the theme: it lies on a photo. */
+.vf { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #000; color: #fff; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.vf-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vf-frame { position: absolute; left: 50%; top: 45%; width: min(94vw, 78vh); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); border-radius: 18px; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .42); }
+.vf-frame i { position: absolute; width: 34px; height: 34px; border: 4px solid var(--color-accent); }
+.vf-frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 18px; }
+.vf-frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 18px; }
+.vf-frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 18px; }
+.vf-frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 18px; }
+.vf-top { position: absolute; inset: 0 0 auto 0; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3);
+  padding: calc(var(--sp-4) + env(safe-area-inset-top)) var(--sp-4) var(--sp-3); }
+.vf-who { display: grid; min-width: 0; animation: vf-in var(--motion-base, .22s) var(--motion-ease, ease); }
+.vf-who small { font-size: var(--text-body); opacity: .85; font-variant-numeric: tabular-nums; }
+.vf-who b { font-family: var(--font-display); font-size: var(--num-lg); font-weight: 700; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-emoji { margin-right: var(--sp-2); font-family: var(--font-emoji); font-size: .8em; }
+.vf-x { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; }
+.vf-bottom { position: absolute; inset: auto 0 0 0; padding: var(--sp-3) var(--sp-4) calc(var(--sp-5) + env(safe-area-inset-bottom)); text-align: center; }
+.vf-bottom p { margin: 0 0 var(--sp-4); font-size: var(--text-body); font-weight: 600; text-shadow: 0 1px 3px #000; }
+.vf-keys { display: grid; grid-template-columns: 1fr 84px 1fr; align-items: center; gap: var(--sp-3); }
+.vf-key { justify-self: center; min-width: 96px; min-height: 48px; padding: 0 var(--sp-3); border: 0; border-radius: 24px; background: rgba(0, 0, 0, .5); color: #fff; font-size: var(--text-body); font-weight: 600; }
+span.vf-key { visibility: hidden; }
+.vf-key.is-on { background: #fff; color: #111; }
+.vf-shoot { width: 84px; height: 84px; padding: 0; border-radius: 50%; border: 5px solid #fff; background: var(--color-accent); box-shadow: inset 0 0 0 4px #000; transition: transform .12s ease; }
+.vf-shoot:active, .vf-shoot.is-busy { transform: scale(.9); }
+.vf-shoot:disabled { opacity: .55; }
+.vf-shoot.is-busy { opacity: 1; }
+.vf button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.vf-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: vf-flash .28s ease-out; }
+@keyframes vf-flash { from { opacity: .85; } to { opacity: 0; } }
+@keyframes vf-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+/* held sideways: the keys move to where the thumb is */
+@media (orientation: landscape) and (max-height: 620px) {
+  .vf-frame { left: 44%; top: 57%; width: min(76vw, 150vh); aspect-ratio: 2 / 1; }
+  .vf-top { right: auto; max-width: 70vw; padding-top: calc(var(--sp-2) + env(safe-area-inset-top)); }
+  .vf-who { grid-auto-flow: column; align-items: baseline; justify-content: start; gap: var(--sp-3); }
+  .vf-who b { order: -1; font-size: var(--num-md); }
+  .vf-x { position: fixed; right: calc(var(--sp-4) + env(safe-area-inset-right)); }
+  .vf-bottom { inset: 0 calc(var(--sp-4) + env(safe-area-inset-right)) 0 auto; display: grid; align-content: center; width: 116px; padding: 0; }
+  .vf-bottom p { display: none; }
+  .vf-keys { grid-template-columns: 1fr; justify-items: center; }
+  .vf-shoot { order: -1; }
+}
 
 /* one player's stacks */
 .ph-check { z-index: 61; }
@@ -81,6 +128,7 @@
 .ph-strip.is-empty { width: 28px; height: 28px; margin: 0 8px; border-radius: 50%; border: 1px solid var(--color-border-strong); }
 .ph-what { display: grid; justify-items: start; }
 .ph-what small { font-size: var(--text-label); line-height: 1.35; }
+.ph-what small svg { vertical-align: -2px; }
 .ph-color { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0; border-radius: var(--rad-8); font-weight: 600; font-size: var(--text-body); color: var(--color-text); }
 .ph-color i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--color-border-strong); }
 .ph-step { display: inline-flex; align-items: center; }
@@ -134,6 +182,6 @@
 .ph-arrive li span { color: var(--color-text-muted); font-weight: 400; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ph-player.is-busy .ph-face::after { animation: none; }
+  .ph-player.is-busy .ph-face::after, .vf-flash, .vf-who { animation: none; }
   .ph-track i { transition: none; }
 }

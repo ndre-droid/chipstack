@@ -1,8 +1,10 @@
 import type { FoundStack } from './chipScan.ts';
+import type { Pixels } from './seamEye.ts';
 
 /**
- * The picture half of the photo count: cutting stacks out of the photo so that a chip
- * edge which was eight pixels high in it is fifty pixels high when Claude looks at it.
+ * The picture half of the photo count: getting pixels out of a photo, for the phone to
+ * measure (lib/seamEye) and for Claude to look at closely, where a chip edge that was eight
+ * pixels high in the photo is fifty pixels high on the strip.
  *
  * Everything is cut from the full photo, never from the small copy the stacks were
  * found on — that is the whole trick. See lib/chipScan.ts for the reasoning.
@@ -26,6 +28,9 @@ export interface Strip {
   used: number;
   /** how high one chip should be on the ruler, 0–100, from the width of the stack */
   chip: number;
+  /** where on the strip (in its own pixels) the two points of the stack are */
+  from: number;
+  to: number;
 }
 
 const canvasOf = (w: number, h: number) => {
@@ -35,17 +40,24 @@ const canvasOf = (w: number, h: number) => {
   return c;
 };
 
-/** Decode a photo the right way up, no larger than it needs to be. */
-export async function loadPhoto(file: Blob): Promise<HTMLCanvasElement> {
+/** Decode a photo the right way up, no larger than it needs to be (`scale` says by how much). */
+export async function loadPhoto(file: Blob): Promise<HTMLCanvasElement & { scale: number }> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const k = Math.min(1, PHOTO_MAX / Math.max(bitmap.width, bitmap.height));
-  const c = canvasOf(bitmap.width * k, bitmap.height * k);
-  const g = c.getContext('2d')!;
+  const c = Object.assign(canvasOf(bitmap.width * k, bitmap.height * k), { scale: k });
+  // read from more often than drawn: stay out of the graphics card
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
   g.drawImage(bitmap, 0, 0, c.width, c.height);
   bitmap.close?.();
   return c;
 }
+
+/** The photo as lib/seamEye wants it: any rectangle of it, on demand. */
+export const pixelsOf = (photo: HTMLCanvasElement): Pixels => {
+  const g = photo.getContext('2d')!;
+  return { width: photo.width, height: photo.height, get: (x, y, w, h) => g.getImageData(x, y, w, h) };
+};
 
 /** A copy with at most this many pixels. */
 export function shrink(photo: HTMLCanvasElement, pixels: number): HTMLCanvasElement {
@@ -110,7 +122,7 @@ export function cutStrip(photo: HTMLCanvasElement, s: FoundStack, offset: number
     g.fillStyle = '#fff';
     g.fillRect(0, used, STRIP_W, STRIP_H - used);
   }
-  return { canvas, used, chip: +(((0.95 * chip * k) / STRIP_H) * 100).toFixed(1) };
+  return { canvas, used, chip: +(((0.95 * chip * k) / STRIP_H) * 100).toFixed(1), from: pad * k, to: (pad + length) * k };
 }
 
 /**
@@ -212,9 +224,31 @@ export function outlined(photo: HTMLCanvasElement, stacks: FoundStack[], accent 
   return c.toDataURL('image/jpeg', 0.8);
 }
 
-/** The strip as the person sees it when a count has to be checked. */
-export function stripPicture(s: Strip): string {
-  const c = canvasOf(STRIP_W, s.used);
-  c.getContext('2d')!.drawImage(s.canvas, 0, 0, STRIP_W, s.used, 0, 0, STRIP_W, s.used);
+/**
+ * The strip as the person sees it when a count has to be checked: with a tick at every
+ * edge the phone has found, numbered from the bottom, so that a chip too many or too few
+ * can be seen instead of counted again.
+ */
+export function stripPicture(s: Strip, rungs: number[] = []): string {
+  const side = rungs.length ? 40 : 0;
+  const c = canvasOf(STRIP_W + side, s.used);
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#12201c';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(s.canvas, 0, 0, STRIP_W, s.used, side, 0, STRIP_W, s.used);
+  const chips = rungs.length - 1;
+  const y = (r: number) => s.from + r * (s.to - s.from);
+  g.textAlign = 'center';
+  rungs.forEach((r, i) => {
+    g.fillStyle = '#ffd479';
+    g.fillRect(side - 9, y(r) - 1.5, 21, 3);
+    if (i === chips) return;
+    const high = y(rungs[i + 1]) - y(r);
+    const n = chips - i;
+    // every chip has its number while there is room for it, else every fifth
+    if (high < 17 && n % 5 && n !== chips) return;
+    g.font = `700 ${Math.round(Math.min(20, Math.max(14, high * 0.8)))}px Arial`;
+    g.fillText(String(n), 15, y(r) + high / 2 + 6);
+  });
   return c.toDataURL('image/jpeg', 0.82);
 }

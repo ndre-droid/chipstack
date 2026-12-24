@@ -1,0 +1,45 @@
+/* ============================================================
+   The full-screen counting sheet (cr-*): head, body, foot.
+   A file of its own because the scanner page inside Claude (src/scan) shows
+   the same sheet and has no use for the rest of features.css, which would
+   also carry the emoji font along (220 KB on a phone's connection).
+   ============================================================ */
+/* --- Counting round: tally each stack by colour, player by player --- */
+/* Sized to the VISIBLE viewport, not the window: where the keyboard does not resize
+   the webview, `inset: 0` would leave the numpad and the confirm bar underneath it.
+   See lib/viewport.ts. */
+.cr-sheet { position: fixed; inset: 0 0 auto 0; height: var(--vvh, 100%);
+  z-index: 60; display: flex; flex-direction: column;
+  background: var(--color-bg); color: var(--color-text); }
+.cr-head { position: relative; padding: 16px 54px 12px 16px; border-bottom: 1px solid var(--color-border); }
+.cr-step { font-size: var(--text-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-subtle); }
+.cr-title { font-size: var(--text-heading); font-weight: 700; font-family: var(--font-display); }
+.cr-prev { margin-top: 2px; font-size: var(--text-caption); color: var(--color-text-muted); }
+.cr-x { position: absolute; right: 10px; top: 8px; width: var(--touch-min); height: var(--touch-min); }
+.cr-body { flex: 1; overflow: auto; padding: 12px 16px 16px; }
+/* Counting round: how the stack is entered (money by default, colours on request) */
+.cr-mode { margin-bottom: 12px; }
+.cr-money { padding: 2px 0 4px; }
+.cr-money-in { margin-top: 8px; }
+.cr-money-in .input { font-size: var(--num-md); font-weight: 800; padding: 12px 12px 12px 4px;
+  font-variant-numeric: tabular-nums; font-family: var(--font-display); }
+.cr-money-in .affix { font-size: var(--text-heading); }
+.cr-denom { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+.cr-swatch { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid; }
+.cr-denom-v { width: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cr-btn { min-width: 44px; height: 44px; border-radius: var(--radius-control); font-size: var(--text-body); font-weight: 600;
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); color: inherit; }
+.cr-btn.wide { min-width: 48px; }
+.cr-num { width: 58px; text-align: center; padding: 8px 4px; font-variant-numeric: tabular-nums; }
+.cr-denom-sum { flex: 1; text-align: right; font-size: var(--text-caption); color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums; }
+.cr-all { margin: 8px 0 2px; }
+/* Sticky: with the numpad up the list scrolls, and the figure being built is the one
+   thing that must never scroll out of sight. */
+.cr-total { position: sticky; bottom: 0; display: flex; justify-content: space-between;
+  align-items: baseline; margin: 10px 0 0; padding: 10px 0 12px; background: var(--color-bg);
+  border-top: 1px solid var(--color-border); font-variant-numeric: tabular-nums; }
+.cr-total b { font-size: var(--text-heading); color: var(--color-accent); font-family: var(--font-display); }
+.cr-bar { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.cr-note { font-size: var(--text-caption); margin-top: 10px; }

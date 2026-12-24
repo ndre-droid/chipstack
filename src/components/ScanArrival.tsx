@@ -9,7 +9,9 @@ import { useStore } from '../store';
  *
  * The page in Claude can only open a web address, so on a phone the count lands in the
  * browser first. The table lives in the installed app: this is the one tap across. (Or
- * nobody is seated here yet, and then it says so instead of losing the numbers.)
+ * nobody is seated here yet, and then it says so instead of losing the numbers.) It does
+ * not try to go there by itself: without a tap Chrome may answer a `chipstack://` address
+ * with an error page. Whoever allows Android to open our links in the app never sees this.
  */
 export default function ScanArrival({
   results,

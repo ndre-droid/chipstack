@@ -1,7 +1,6 @@
 import {
-  agree, byColor, chipsForGap, codeOf, costOf, countPrompt, findPrompt, fromBase32, judge, matchPlayers, packOrder, packResult,
-  parseScanLink, readFound, readOrder, scanChips, settle, settleBySum, toBase32, unitsOf, unpackResult,
-  type FoundStack, type Part,
+  byColor, chipsForGap, codeOf, costOf, countPrompt, findPrompt, fromBase32, judge, matchPlayers, packOrder, packResult,
+  parseScanLink, readFound, readOrder, scanChips, toBase32, unitsOf, unpackResult,
 } from './chipScan.ts';
 import { CHIP_SET_PRESETS } from './chipSetPresets.ts';
 import type { Denomination } from '../types.ts';
@@ -30,7 +29,7 @@ console.log('\ncolours');
 console.log('\nwhat the model says about a strip');
 const seams = (top: number, bottom: number, n: number) => Array.from({ length: n - 1 }, (_, i) => top + ((i + 1) * (bottom - top)) / n);
 const strip = (n: number, extra: object = {}) => ({ nr: 1, top: 8, bottom: 88, seams: seams(8, 88, n), count: n, colors: [{ color: 'red', n }], sure: true, ...extra });
-const look = (answer: unknown) => judge(answer, 'red');
+const look = (answer: unknown) => judge(answer);
 const text = (parts: { color: string; n: number }[]) => parts.map((p) => p.color + p.n).join();
 {
   ok(look(strip(12))!.n === 12 && look(strip(12))!.even, 'an even strip is believed');
@@ -44,62 +43,27 @@ const text = (parts: { color: string; n: number }[]) => parts.map((p) => p.color
   ok(look(strip(1))!.n === 1 && look(strip(1))!.even, 'a single chip has no seam');
   ok(look(null) === null && look('12') === null && look({ count: 400, seams: [] }) === null, 'nonsense is no answer');
   ok(look({ seams: [1, 2, 3] })!.n === 4, 'no total: the seams are counted');
-  ok(text(judge(strip(9, { colors: [] }), 'green')!.parts) === 'green9', 'no colour: the one it had in the whole photo');
-  ok(text(look(strip(9, { colors: [{ color: 'purple', n: 2 }, { color: 'green', n: 6 }] }))!.parts) === 'purple9', 'colours that do not add up are not split');
-}
-
-console.log('\ntwo looks, sometimes three');
-{
-  const here: FoundStack = { top: [100, 200], bottom: [100, 500], width: 80, color: 'red', clear: true };
-  const mixed = (p: number, g: number) => look(strip(p + g, { colors: [{ color: 'purple', n: p }, { color: 'green', n: g }] }));
-  const a = look(strip(12)); const b = look(strip(12)); const c = look(strip(11));
-  ok(agree(a, b) && !agree(a, c) && !agree(a, null), 'agreement needs two equal answers');
-  ok(!agree(mixed(2, 7), mixed(3, 6)) && agree(mixed(2, 7), mixed(2, 7)), '…in number and in colours');
-  const yes = settle(here, [a, b]);
-  ok(text(yes.parts) === 'red12' && yes.sure && !yes.other.length, 'twice the same is a count');
-  const hidden = settle({ ...here, clear: false }, [a, b]);
-  ok(!hidden.sure && hidden.why === 'view', 'half hidden is never sure');
-  const third = settle(here, [a, c, b]);
-  ok(text(third.parts) === 'red12' && !third.sure && third.votes.join() === '12,11,12' && third.why === 'votes', 'a third look finds the number and keeps the doubt');
-  ok(third.other.map(text).join(';') === 'red11', 'and what the odd one out said');
-  ok(settle(here, [a, c, look(strip(10))]).sure === false && settle(here, [a, c, look(strip(10))]).other.length === 2, 'three different answers are a question');
-  ok(settle(here, [a, null]).sure === false, 'one answer alone is not enough');
-  const none = settle(here, [null, undefined]);
-  ok(text(none.parts) === 'red0' && !none.sure && !none.votes.length, 'no answer at all: the stack is asked for, not forgotten');
-  ok(text(settle({ ...here, color: 'green' }, [mixed(2, 7), mixed(2, 7)]).parts) === 'purple2,green7', 'a stack of two colours becomes two lines');
-  const lamp = settle({ ...here, color: 'black' }, [look(strip(14, { colors: [{ color: 'orange', n: 14 }] })), look(strip(14, { colors: [{ color: 'orange', n: 14 }] }))]);
-  ok(!lamp.sure && lamp.why === 'colors' && lamp.other.map(text).join() === 'black14', 'a colour the whole photo saw differently is a doubt, and the other colour is kept');
-  const inside = settle({ ...here, color: 'green' }, [mixed(2, 7), mixed(2, 7)]);
-  ok(inside.sure, 'a mixed stack may be named after any of its colours');
-  ok(!settle({ ...here, color: 'black' }, [mixed(2, 7), mixed(2, 7)]).sure, '…but not after one that is not in it');
-  const shade = settle(here, [mixed(2, 7), mixed(3, 6), mixed(2, 7)]);
-  ok(text(shade.parts) === 'purple2,green7' && shade.why === 'colors', 'the same number in other colours is a doubt about colours');
+  ok(look(strip(9, { colors: [] }))!.parts.length === 0 && look(strip(9, { colors: [] }))!.n === 9, 'no colour: a number, and nothing said about colours');
+  ok(look(strip(9, { colors: [{ color: 'purple', n: 2 }, { color: 'green', n: 6 }] }))!.parts.length === 0, 'colours that do not add up say nothing either');
+  ok(text(look(strip(9, { colors: [{ color: 'purple', n: 2 }, { color: 'green', n: 7 }] }))!.parts) === 'purple2,green7', 'a stack of two colours is two parts');
 }
 
 console.log('\nwhere the stacks stand');
 {
   const colors = scanChips(set('nash')).map((c) => c.color);
-  const good = { top: [200, 300], bottom: [202, 600], width: 90, color: 'green', clear: true };
-  const list = readFound({ stacks: [good, { ...good, width: 'x' }, { ...good, bottom: [1, 100] }, { ...good, color: 'pink' }, null, 7] }, colors);
-  ok(list.length === 2 && list[1].color === colors[0], 'unusable entries are dropped, a colour outside the set is replaced');
+  const good = { top: [200, 300], bottom: [202, 600], width: 90, colors: ['purple', 'green'], n: 11, clear: true };
+  const list = readFound({ stacks: [good, { ...good, width: 'x' }, { ...good, bottom: [1, 100] }, { ...good, colors: ['pink'] }, null, 7] }, colors);
+  ok(list.length === 2 && list[1].colors.join() === colors[0], 'unusable entries are dropped, a colour outside the set is replaced');
+  ok(list[0].colors.join() === 'purple,green' && list[0].guess === 11, 'the colours come from top to bottom, with a first guess at the number');
+  const odd = readFound({ stacks: [{ ...good, colors: ['red', 'red', 'green', 'red'], n: 'many' }, { ...good, colors: undefined, color: 'black' }] }, colors);
+  ok(odd[0].colors.join() === 'red,green,red' && odd[0].guess === null && odd[1].colors.join() === 'black', 'the same colour twice in a row is one; an old-style answer still reads');
   ok(readFound(null, colors).length === 0 && readFound({ stacks: 'no' }, colors).length === 0, 'no list, no stacks');
   ok(findPrompt(colors).includes('white, red, cyan') && countPrompt([7.4, 8.1], colors).includes('strip 2: 8.1'), 'the prompts carry the set and the chip height');
 }
 
-console.log('\nthe money on the table settles it');
+console.log('\na gap in the sum');
 {
   const nash = scanChips(set('nash'));
-  const of = (color: Part['color'], ...n: number[]) => n.map((v) => [{ color, n: v }]);
-  // 12 red (60) + 6 green (150) + 3 black (300) = 510
-  ok(settleBySum([of('red', 12), of('green', 6), of('black', 3)], nash, 510)?.join() === '0,0,0', 'a sum that fits changes nothing');
-  ok(settleBySum([of('red', 12), of('green', 6), of('black', 3)], nash, 515) === null, 'a stack nobody doubted is never bent to fit');
-  ok(settleBySum([of('red', 12, 13), of('green', 6), of('black', 3)], nash, 515)?.join() === '1,0,0', 'the other number fits: that one it is');
-  ok(settleBySum([of('red', 12, 13), of('green', 6), of('black', 3)], nash, 520) === null, 'neither number fits: nobody is right');
-  ok(settleBySum([of('red', 12, 13), of('red', 9, 10)], nash, 110) === null, 'two ways to fit are no answer');
-  ok(settleBySum([of('red', 12, 13), of('red', 9, 10)], nash, 115)?.join() === '1,1', 'one way is');
-  const two = [{ color: 'purple' as const, n: 2 }, { color: 'green' as const, n: 7 }];
-  ok(settleBySum([[[{ color: 'green', n: 9 }], two]], nash, 1175)?.join() === '1', 'a mixed stack is chosen as a whole');
-  ok(settleBySum([], nash, 100) === null, 'no stacks, no sum');
   ok(chipsForGap(25, nash)?.chip.color === 'green' && chipsForGap(-10, nash)?.chip.color === 'cyan', 'a gap of one chip names the chip');
   ok(chipsForGap(15, nash)?.n === 3 && chipsForGap(15, nash)?.chip.color === 'red', 'three of them still');
   ok(chipsForGap(0, nash) === null && chipsForGap(37, nash) === null, 'no gap, or none a single colour explains');
@@ -120,12 +84,19 @@ console.log('\nthere and back');
   const chips = scanChips(set('nash')).map((c) => ({ color: c.color, value: c.value }));
   const order = { names: ['Nahuel', 'Flo', 'Zoë 🦊', 'Maximiliana-Sophie'], chips, unit: 0.01, total: 6000 };
   const hash = packOrder(order);
-  ok(/^#[a-z][a-z0-9-]*$/.test(hash) && hash.length < 140, `the order is a plain, short #name (${hash.length})`);
+  ok(/^#[a-z][A-Za-z0-9-]*$/.test(hash) && hash.length < 110, `the order is a plain, short #name (${hash.length})`);
   const back = readOrder(hash)!;
   ok(back.names.join() === 'Nahuel,Flo,Zoë 🦊,Maximiliana-So' && back.unit === 0.01 && back.total === 6000 && JSON.stringify(back.chips) === JSON.stringify(chips), 'and it still knows who is playing with what');
   const odd = readOrder(packOrder({ ...order, chips: [{ color: 'pink', value: 2.5 }], names: [], total: null }))!;
   ok(odd.chips[0].value === 2.5 && odd.total === null && odd.names.length === 0, 'half a point survives, and nothing known stays unknown');
-  ok(readOrder('') === null && readOrder('#tv') === null && readOrder('#scan-1-r5r5-0-') === null && readOrder('#scan-0-r5-0-') === null, 'other names are not an order');
+  ok(readOrder('') === null && readOrder('#tv') === null && readOrder('#scan-1-r5r5-0-0-P-A') === null && readOrder('#scan-0-r5-0-0-P-A') === null && readOrder('#scan-100-nash-0-0-') === null, 'other names are not an order');
+  const later = readOrder(packOrder({ ...order, before: [2000, 0, 1500.5, 2500] }))!;
+  ok(later.before?.join() === '2000,0,1500.5,2500' && later.names.length === 4, 'the last known stacks travel along');
+  const usual = packOrder({ ...order, names: ['Nahuel', 'Flo', 'Laura', 'Meret', 'Iliane'], before: [2000, 4000, 1500, 2500, 6000] });
+  ok(usual === '#scan-100-nash-6000-2000x4000x1500x2500x6000-P-Nahuel-Flo-Laura-Meret-Iliane' && readOrder(usual)!.names.join() === 'Nahuel,Flo,Laura,Meret,Iliane', `plain names stay plain (${usual.length})`);
+  const many = packOrder({ ...order, names: Array.from({ length: 10 }, (_, i) => `Mitspieler${i}`), before: Array(10).fill(12345) });
+  ok(readOrder(many)!.before === undefined && readOrder(many)!.names.length === 10, 'a long table travels without them');
+  ok(back.before === undefined && readOrder(packOrder({ ...order, before: [1, 2] }))!.before === undefined, '…if there are any, and one for every name');
   const res = [{ name: 'Nahuel', stacks: [{ color: 'red' as const, n: 14 }, { color: 'black' as const, n: 3 }] }, { name: 'Flo', stacks: [] }];
   const packed = packResult(res);
   ok(JSON.stringify(unpackResult(packed)) === JSON.stringify(res), 'a result survives the trip');

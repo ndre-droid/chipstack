@@ -8,15 +8,16 @@ import '@fontsource/inter/latin-600.css';
 import '../design/tokens.css';
 import '../design/base.css';
 import '../design/controls.css';
-import '../design/features.css';
+import '../design/sheet.css';
 import '../design/photo.css';
 import './page.css';
 import PhotoCount, { type PhotoFinish, type PhotoPlayer } from '../components/PhotoCount.tsx';
-import { byColor, codeOf, packResult, readOrder, SCAN_COLORS, type ScanChip, type ScanColor, type ScanOrder } from '../lib/chipScan.ts';
+import { byColor, codeOf, NASH, packResult, readOrder, SCAN_COLORS, type ScanChip, type ScanColor, type ScanOrder } from '../lib/chipScan.ts';
 import { translate } from '../lib/i18n.ts';
 import { parseMoney } from '../lib/money.ts';
-import { clearShots, compare, dropOldShots, keepScore, loadScores, useShots, wilson, type HowToCount } from '../lib/scanSession.ts';
-import { askPlan, MODEL, note, ready } from './claude.ts';
+import { clearShots, compare, dropOldShots, keepScore, phoneScore, photoOf, useShots, wilson, type HowToCount } from '../lib/scanSession.ts';
+import { useWakeLock } from '../lib/useWakeLock.ts';
+import { askPlan, keep, MODEL, note, ready } from './claude.ts';
 
 /**
  * The Chip-Scanner: ChipStack's photo count as a page inside Claude.
@@ -28,13 +29,18 @@ import { askPlan, MODEL, note, ready } from './claude.ts';
  */
 const APP = 'https://ndre-droid.github.io/chipstack/';
 const ORDER = 'chipstack.scan.order';
-/** the SLOWPLAY Nash set, for a page opened without ChipStack */
-const NASH: ScanOrder['chips'] = [
-  { color: 'white', value: 1 }, { color: 'red', value: 5 }, { color: 'cyan', value: 10 }, { color: 'green', value: 25 }, { color: 'orange', value: 50 },
-  { color: 'black', value: 100 }, { color: 'purple', value: 500 }, { color: 'yellow', value: 1000 }, { color: 'brown', value: 5000 },
-];
+/** set once this round has gone off to ChipStack: the next order starts with an empty table */
+const SENT = 'chipstack.scan.sent';
+const KEEP = 'chipstack.scan.keep';
+const stored = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const store = (key: string, on: boolean) => { try { if (on) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch { /* not kept */ } };
 const t = (key: string, vars?: Record<string, string | number>) =>
   key === 'scan.err.refused' ? 'Claude darf auf dieser Seite nicht antworten. Seite neu laden und beim Hinweis „Erlauben“ tippen.' : translate('de', key, vars);
+
+function startOver() {
+  store(SENT, false);
+  clearShots();
+}
 
 function firstOrder(): ScanOrder {
   const asked = readOrder(window.location.hash);
@@ -46,7 +52,7 @@ function firstOrder(): ScanOrder {
   }
   // a count nobody sent off belongs to an earlier round; so does one of other people
   dropOldShots(20 * 60_000);
-  if (asked && kept && asked.names.join('|') !== kept.names.join('|')) clearShots();
+  if (asked && (stored(SENT) || (kept && asked.names.join('|') !== kept.names.join('|')))) startOver();
   /* The names have done their job; they need not stay in the address bar, where a copied
      link would carry them along. */
   if (asked) {
@@ -62,7 +68,10 @@ function firstOrder(): ScanOrder {
 function Page() {
   const [order, setOrder] = useState(firstOrder);
   const [can, setCan] = useState<boolean | null>(null);
+  const [gone, setGone] = useState(() => stored(SENT));
+  const [keeping, setKeeping] = useState(() => stored(KEEP));
   const shots = useShots();
+  useWakeLock(Object.keys(shots).length > 0);
   useEffect(() => { void ready().then(setCan); }, []);
   /* The viewer may hand the link's name over only after the page has loaded. */
   useEffect(() => {
@@ -70,7 +79,7 @@ function Page() {
       const asked = readOrder(window.location.hash);
       if (!asked) return;
       setOrder((now) => {
-        if (asked.names.join('|') !== now.names.join('|')) clearShots();
+        if (stored(SENT) || asked.names.join('|') !== now.names.join('|')) startOver();
         return asked;
       });
     };
@@ -86,27 +95,48 @@ function Page() {
   }, [order]);
 
   const players = useMemo<PhotoPlayer[]>(
-    () => order.names.map((name, i) => ({ id: `p${i}`, name: name || `Spieler ${i + 1}`, before: 0 })),
-    [order.names],
+    () => order.names.map((name, i) => ({ id: `p${i}`, name: name || `Spieler ${i + 1}`, before: order.before?.[i] ?? 0 })),
+    [order.names, order.before],
   );
   const chips = useMemo<ScanChip[]>(
     () => order.chips.map((c) => ({ ...c, id: c.color, hex: SCAN_COLORS[c.color] })).sort((a, b) => a.value - b.value),
     [order.chips],
   );
-  // one photo at a time: Claude answers a couple of questions at once on a page, not ten
-  const how = useMemo<HowToCount | null>(() => (can === false ? null : { ask: askPlan, chips, parallel: 1 }), [can, chips]);
+  // a couple of questions at once is what a page gets, a third one waits its turn
+  const how = useMemo<HowToCount | null>(() => (can === false ? null : { ask: askPlan, parallel: 3 }), [can]);
 
   const sent = ({ results, exact }: PhotoFinish) => {
-    const known = results.filter((r) => exact || shots[r.id]?.checked);
-    for (const r of known) keepScore(MODEL, shots[r.id]);
-    void note(new Date().toISOString().replace(/\D/g, '').slice(0, 14), {
+    if (!gone) {
+      const known = results.filter((r) => exact || shots[r.id]?.checked);
+      for (const r of known) keepScore(MODEL, shots[r.id]);
+      void report(known.map((r) => r.id), exact);
+    }
+    store(SENT, true);
+    setGone(true);
+  };
+  /** What the phone counted, what Claude counted and what it was: numbers only, unless the
+      photos are to be kept as well. */
+  const report = async (ids: string[], exact: boolean) => {
+    const kept = keeping ? await Promise.all(ids.map((id) => { const p = photoOf(id); return p ? keep(p.file) : null; })) : [];
+    await note(new Date().toISOString().replace(/\D/g, '').slice(0, 14), {
       at: Date.now(),
       by: MODEL,
       exact,
-      stacks: known.flatMap((r) => compare(shots[r.id]).map((s) => ({ said: codeOf(s.said), real: codeOf(s.real), sure: s.sure, votes: s.votes.join(',') }))),
+      photos: ids.map((id, i) => ({
+        photo: kept[i] ?? '',
+        focal: photoOf(id)?.focal ?? 0,
+        stacks: compare(shots[id]).map((s, k) => {
+          const f = shots[id].found?.[k];
+          return {
+            real: codeOf(s.real), phone: s.phone ? codeOf(s.phone) : '', p: s.p, guess: s.guess ?? 0, looks: s.looks.map(codeOf).join(','),
+            at: f ? [...f.top, ...f.bottom, f.width].map((v) => Math.round(v * 10) / 10).join(',') : '',
+          };
+        }),
+      })),
     });
   };
-  const score = loadScores().find((s) => s.by === MODEL);
+  const again = () => { startOver(); setGone(false); };
+  const score = phoneScore();
 
   return (
     <PhotoCount
@@ -118,21 +148,25 @@ function Page() {
       currency="€"
       total={order.total}
       how={how}
+      viewfinder
       finish={(f) => (
-        <a
-          className={`btn ${f.all ? 'btn-primary ph-snap' : 'btn-ghost'}`}
-          href={`${APP}?scan=${packResult(f.results.map((r) => ({ name: r.name, stacks: byColor(r.rows) })))}`}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => sent(f)}
-        >
-          {f.all ? 'An ChipStack senden' : 'Senden'}
-        </a>
+        <>
+          {gone && <button className="btn btn-ghost" onClick={again}>Neue Runde</button>}
+          <a
+            className={`btn ${f.all && (f.exact || f.over) ? 'btn-primary ph-snap' : 'btn-ghost'}`}
+            href={`${APP}?scan=${packResult(f.results.map((r) => ({ name: r.name, stacks: byColor(r.rows) })))}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => sent(f)}
+          >
+            {gone ? 'Nochmal senden' : f.all ? 'An ChipStack senden' : 'Senden'}
+          </a>
+        </>
       )}
       extra={
         <>
           {can === false && (
-            <p className="ph-foot is-bad" role="alert">Claude ist in dieser Ansicht nicht erreichbar. Öffne die Seite in der Claude-App oder auf claude.ai und melde dich an.</p>
+            <p className="ph-foot is-bad" role="alert">Claude ist in dieser Ansicht nicht erreichbar. Öffne die Seite auf claude.ai im Browser und melde dich an.</p>
           )}
           {order.names.length < 12 && !Object.keys(shots).length && (
             <button className="link-btn" onClick={() => setOrder((o) => ({ ...o, names: [...o.names, `Spieler ${o.names.length + 1}`] }))}>+ Spieler</button>
@@ -142,9 +176,13 @@ function Page() {
       foot={
         <div className="ph-foot">
           {score && <p>{t('scan.score', { hit: score.hit, n: score.n, pct: Math.round((score.hit / score.n) * 100), lo: wilson(score.hit, score.n)[0], hi: wilson(score.hit, score.n)[1] })}</p>}
-          {Object.keys(shots).length > 0 && <button className="link-btn" onClick={clearShots}>Von vorn anfangen</button>}
+          {Object.keys(shots).length > 0 && !gone && <button className="link-btn" onClick={again}>Von vorn anfangen</button>}
           <Setup order={order} onChange={setOrder} />
-          <p>Die Fotos gehen nur zum Zählen an Claude, über dein Konto und dein Nutzungslimit. Gespeichert werden nur Zahlen.</p>
+          <label className="pg-keep">
+            <input type="checkbox" checked={keeping} onChange={(e) => { setKeeping(e.target.checked); store(KEEP, e.target.checked); }} />
+            <span>Fotos zum Verbessern aufheben. Sie liegen dann bei dieser Seite, nur für dich sichtbar, und die Zählung lässt sich damit an eure echten Chips anpassen.</span>
+          </label>
+          <p>Pro Foto geht eine Frage an Claude, über dein Konto und dein Nutzungslimit. {keeping ? '' : 'Gespeichert werden nur Zahlen, keine Fotos.'}</p>
         </div>
       }
     />

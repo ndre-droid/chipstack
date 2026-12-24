@@ -1,12 +1,16 @@
 # Photorealistic test photos of ceramic chip stacks (39 x 3.3 mm, solid colours, rounded edge).
 # usage: OUTDIR=out python3 scene.py side|pan|top <seed> <n>      (pip install bpy)
-#   side: photo at table height   pan: from the middle of the table   top: from above (TOPH=0.7 metres)
-# writes <seed>.png plus truth_<seed>.json with the real counts
+#   side: photo of one player's stacks. LOW=1.5 HIGH=11 (degrees) for a phone held low; without
+#         them a mix from 8 to 42. This is what train.py learns from.
+#   pan:  from the middle of the table   top: from above (TOPH=0.7 metres)
+# writes <seed>.png plus truth_<seed>.json with the real counts, and for "side" where every
+# stack stands in the picture (0..1000 on both axes) and where its seams are
 import bpy, sys, math, random, json, os
 from mathutils import Vector
 MODE, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 OUT = os.environ.get('OUTDIR') or MODE
 os.makedirs(OUT, exist_ok=True)
+LOW, HIGH = os.environ.get('LOW'), os.environ.get('HIGH')
 R, T = 0.0195, 0.0033
 COL = {1:'ECE4D0',5:'C0392B',10:'31B6C9',25:'2E9E52',50:'E0782B',100:'0C0C10',500:'7A3D9C',1000:'E4B41F',5000:'9A5228'}
 def lin(h):
@@ -17,7 +21,7 @@ def reset():
     try: s.cycles.denoiser='OPENIMAGEDENOISE'
     except Exception: pass
     s.view_settings.view_transform='AgX' if 'AgX' in [i.name for i in bpy.types.ColorManagedViewSettings.bl_rna.properties['view_transform'].enum_items] else 'Filmic'
-    s.cycles.max_bounces=3; s.render.image_settings.file_format='PNG'; return s
+    s.cycles.max_bounces=2; s.render.image_settings.file_format='PNG'; return s
 def node_mat(name,color,rough,noise=0,scale=200,color2=None,bump=0):
     m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; b=nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=rough
     if noise or bump:
@@ -49,14 +53,15 @@ def face(v,x,y,z,rot,light):
         bpy.ops.mesh.primitive_torus_add(major_radius=rad,minor_radius=w/2,major_segments=72,minor_segments=6,location=(x,y,z)); o=bpy.context.object; o.scale.z=0.12; o.data.materials.append(_deco[v])
     cu=bpy.data.curves.new('t','FONT'); cu.body=str(v); cu.size=0.0125 if v<100 else (0.0098 if v<1000 else 0.0078); cu.align_x='CENTER'; cu.align_y='CENTER'; cu.extrude=0.00004
     o=bpy.data.objects.new('t',cu); o.location=(x,y,z+0.00003); o.rotation_euler=(0,0,rot); o.data.materials.append(_deco[v]); bpy.context.collection.objects.link(o)
+LAST=[]
 def stack(seq,x,y,rng,messy=1.0,lean=0.0,la=0.0):
-    z=0; ox=oy=0
+    z=0; ox=oy=0; LAST.append([])
     for i,v in enumerate(seq):
         j=rng.gauss(0,0.00035*messy); k=rng.gauss(0,0.00035*messy)
         if rng.random()<0.06*messy: j+=rng.choice([-1,1])*rng.uniform(0.0008,0.002)
         t=T*rng.gauss(1,0.008)
         o=bpy.data.objects.new('c',chip_mesh(v)); o.scale=(1,1,t/T); cx=x+j+lean*z*math.cos(la); cy=y+k+lean*z*math.sin(la)
-        o.location=(cx,cy,z+t/2); o.rotation_euler=(0,0,rng.uniform(0,6.28)); bpy.context.collection.objects.link(o); z+=t
+        o.location=(cx,cy,z+t/2); o.rotation_euler=(0,0,rng.uniform(0,6.28)); bpy.context.collection.objects.link(o); z+=t; LAST[-1].append((cx,cy,z-t,z))
     face(seq[-1],cx,cy,z,rng.uniform(0,6.28),1)
     return z
 def light(rng,h=1.6):
@@ -83,6 +88,17 @@ def cam(loc,target,feq,w,h,fstop=None,roll=0):
     o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); o.rotation_euler.rotate_axis('Z',roll); bpy.context.collection.objects.link(o)
     if fstop: c.dof.use_dof=True; c.dof.focus_distance=(Vector(target)-Vector(loc)).length; c.dof.aperture_fstop=fstop
     s=bpy.context.scene; s.camera=o; s.render.resolution_x=w; s.render.resolution_y=h; s.render.resolution_percentage=100; return o
+
+def where(o,w,h,b,st):
+    """front line of a stack in the cropped picture, 0..1000 on both axes, plus every seam on it"""
+    from bpy_extras.object_utils import world_to_camera_view as w2c
+    bpy.context.view_layer.update(); cx,cy,_=o.location; x0,x1,y0,y1=b
+    def p(x,y,z):
+        q=w2c(bpy.context.scene,o,Vector((x,y,z))); return ((q.x-x0)/(x1-x0)*1000,(1-(q.y-y0)/(y1-y0))*1000)
+    def front(c,z):
+        dx,dy=cx-c[0],cy-c[1]; L=math.hypot(dx,dy); return p(c[0]+R*dx/L,c[1]+R*dy/L,z)
+    t=st[-1]; dx,dy=cx-t[0],cy-t[1]; L=math.hypot(dx,dy); a=p(t[0]-R*dy/L,t[1]+R*dx/L,t[3]); c=p(t[0]+R*dy/L,t[1]-R*dx/L,t[3])
+    return dict(top=front(t,t[3]),bottom=front(st[0],0),width=abs(a[0]-c[0]),lines=[front(k,k[2])[1] for k in st][::-1])
 truth={}
 def pts_of(x,y,h):
     return [(x+R*math.cos(a)*1.1,y+R*math.sin(a)*1.1,z) for a in [i*math.pi/6 for i in range(12)] for z in (0,h)]
@@ -95,9 +111,10 @@ for n in range(N):
             if rng.random()<0.2 and c>3: v2=rng.choice([q for q in (5,25,100,500) if q!=v]); m=rng.randint(1,3); seq=[v]*(c-m)+[v2]*m
             px,py=x+rng.uniform(-0.0015,0.0015),rng.uniform(-0.012,0.012)
             z=stack(seq,px,py,rng,messy=rng.choice([0.7,1,1.6]),lean=rng.choice([0,0,0.02,0.04]),la=rng.uniform(0,6.28)); rec.append(seq); pts+=pts_of(px,py,z); x+=0.047 if rng.random()<0.6 else 0.041
-        ang=math.radians(rng.uniform(18,32)); d=rng.uniform(0.30,0.42); az=rng.uniform(-0.25,0.25); tz=0.022
-        o=cam((d*math.cos(ang)*math.sin(az),-d*math.cos(ang)*math.cos(az),tz+d*math.sin(ang)),(0,0,tz),26,4000,3000,1.8,rng.uniform(-0.05,0.05)); s.cycles.samples=12
-        border(proj_box(pts,o,4000,3000)); s.render.filepath=f'{OUT}/{seed}.png'; bpy.ops.render.render(write_still=True)
+        ang=math.radians(rng.uniform(float(LOW),float(HIGH)) if LOW and HIGH else rng.choice([rng.uniform(8,18),rng.uniform(18,32),rng.uniform(18,32),rng.uniform(32,42)])); d=rng.uniform(0.28,0.50); az=rng.uniform(-0.35,0.35); tz=0.022
+        o=cam((d*math.cos(ang)*math.sin(az),-d*math.cos(ang)*math.cos(az),tz+d*math.sin(ang)),(0,0,tz),26,2600,1950,1.8,rng.uniform(-0.08,0.08)); s.cycles.samples=6
+        bx=proj_box(pts,o,2600,1950,rng.uniform(0.01,0.06)); border(bx); s.render.filepath=f'{OUT}/{seed}.png'; bpy.ops.render.render(write_still=True)
+        rec=dict(stacks=rec,at=[where(o,2600,1950,bx,st) for st in LAST],ang=round(math.degrees(ang)),dist=round(d,3)); LAST.clear()
     elif MODE=='pan':
         k=rng.choice([3,4,4,5]); vals=rng.sample([5,10,25,50,100,500,1000],k); rec=[]; D0=rng.uniform(0.40,0.55); gap=0.0400 if rng.random()<0.5 else 0.045; x=-(k-1)*gap/2
         for i,v in enumerate(vals):
@@ -120,6 +137,6 @@ for n in range(N):
         for si,pp in enumerate(boxes):
             b=proj_box(pp,o,4000,3000,0.008); border(b); s.render.filepath=f'{OUT}/{seed}_{si}.png'; bpy.ops.render.render(write_still=True); rec[si]=dict(box=b,stacks=rec[si])
         truth[seed]=dict(table=tk,seats=rec,K=[[c for c in r] for r in o.matrix_world])
-    if MODE=='side': truth[seed]=dict(table=tk,stacks=rec)
+    if MODE=='side': truth[seed]=dict(table=tk,**rec)
     if MODE=='pan': truth[seed]=dict(table=tk,**rec)
     json.dump(truth,open(f'{OUT}/truth_{SEED}.json','w')); print('RENDERED',MODE,seed,round(__import__('time').time()),flush=True)

@@ -1,16 +1,15 @@
-import {
-  agree, countPrompt, findPrompt, judge, readFound, settle,
-  type Look, type ScanChip, type ScanStack,
-} from './chipScan.ts';
-import { cutStrip, loadPhoto, outlined, shrink, stripPicture, stripSheet, STRIPS_PER_SHEET, toJpeg, type Strip } from './chipStrip.ts';
+import { countPrompt, findPrompt, judge, readFound, type FoundStack, type Look, type ScanColor } from './chipScan.ts';
+import type { Seen } from './chipOdds.ts';
+import { cutStrip, loadPhoto, outlined, pixelsOf, shrink, stripPicture, stripSheet, STRIPS_PER_SHEET, toJpeg } from './chipStrip.ts';
+import { FOCAL, measure } from './seamEye.ts';
 
 /**
- * One photo, from the shutter to a number.
+ * The two questions Claude is asked about a photo, and what the phone does around them.
  *
  * Who is asked is not decided here: `ask` is either the Claude API with the person's
  * own key (lib/claudeApi.ts) or Claude on the page that runs on their plan
  * (src/scan). Both get the same pictures and the same questions, so what one of them
- * gets right the other one does too.
+ * gets right the other one does too. When to ask is decided in lib/scanSession.
  */
 export type ScanErrorCode =
   | 'picture'   // the file cannot be opened
@@ -38,78 +37,120 @@ export type AskFn = (
   how: { effort: 'medium' | 'high'; signal?: AbortSignal },
 ) => Promise<unknown>;
 
-export type ScanStep = 'finding' | 'counting' | 'checking';
-
-export interface ScanOutcome {
-  /** from left to right */
-  stacks: ScanStack[];
-  /** the photo with the stacks outlined */
-  picture: string;
-  /** one enlarged strip per stack */
-  strips: string[];
-  ms: number;
+/** a photo, and how long the lens was if it is only a piece of what the camera saw */
+export interface Photo {
+  file: Blob;
+  /** focal length in pixels of this file; unset for a whole photo */
+  focal?: number;
 }
 
-/** left and right of the middle; the middle itself is kept for a tie */
-const LEFT = -0.1;
-const RIGHT = 0.1;
+export interface FoundPhoto {
+  /** from left to right */
+  stacks: { found: FoundStack; seen: Seen }[];
+  /** the photo with the stacks outlined */
+  picture: string;
+  /** one enlarged strip per stack, with a tick at every edge the phone has found */
+  strips: string[];
+}
 
-export async function countPhoto(
-  file: Blob,
-  chips: ScanChip[],
-  ask: AskFn,
-  { onStep, signal }: { onStep?: (step: ScanStep, stacks: number) => void; signal?: AbortSignal } = {},
-): Promise<ScanOutcome> {
-  const began = performance.now();
-  const colors = chips.map((c) => c.color);
-  let photo: HTMLCanvasElement;
+/** seen from higher up than this, the top face gets in the way of counting */
+const STEEP = 33;
+
+/** let the screen draw a frame */
+const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
+
+const opened = async (file: Blob) => {
   try {
-    photo = await loadPhoto(file);
+    return await loadPhoto(file);
   } catch {
     throw new ScanError('picture');
   }
+};
+/** a 12-megapixel canvas is 48 MB; do not wait for the garbage collector with five of them */
+const close = (c: HTMLCanvasElement) => { c.width = c.height = 0; };
+
+/** One question per photo: where are the stacks? Then the phone counts them itself. */
+export async function findStacks(
+  photo: Photo,
+  colors: ScanColor[],
+  ask: AskFn,
+  { onFound, signal }: { onFound?: (stacks: number) => void; signal?: AbortSignal } = {},
+): Promise<FoundPhoto> {
+  const picture = await opened(photo.file);
   try {
-    onStep?.('finding', 0);
     const found = readFound(
-      await ask(findPrompt(colors), await toJpeg(shrink(photo, 1_150_000)), { effort: 'medium', signal }),
+      await ask(findPrompt(colors), await toJpeg(shrink(picture, 1_150_000)), { effort: 'medium', signal }),
       colors,
     );
     if (!found.length) throw new ScanError('nostack');
-    onStep?.('counting', found.length);
-
-    const shown: Strip[] = [];
-    const lookAt = async (which: number[], offset: number) => {
-      const out: (Look | null)[] = [];
-      const groups: number[][] = [];
-      for (let i = 0; i < which.length; i += STRIPS_PER_SHEET) groups.push(which.slice(i, i + STRIPS_PER_SHEET));
-      for (const group of groups) {
-        const strips = group.map((i) => cutStrip(photo, found[i], offset));
-        if (offset === LEFT) group.forEach((i, k) => { shown[i] = strips[k]; });
-        const answer = await ask(countPrompt(strips.map((s) => s.chip), colors), await toJpeg(stripSheet(strips)), { effort: 'high', signal });
-        const list = (answer as { strips?: unknown[] } | null)?.strips;
-        if (!Array.isArray(list)) throw new ScanError('answer');
-        for (const one of list) {
-          const at = group[Number((one as { nr?: unknown })?.nr) - 1];
-          if (at !== undefined) out[at] = judge(one, found[at].color);
-        }
-      }
-      return out;
-    };
-    const all = found.map((_, i) => i);
-    const [a, b] = await Promise.all([lookAt(all, LEFT), lookAt(all, RIGHT)]);
-    const open = all.filter((i) => !agree(a[i], b[i]));
-    if (open.length) onStep?.('checking', open.length);
-    const c = open.length ? await lookAt(open, 0) : [];
-
+    onFound?.(found.length);
+    await breathe();
+    const measured = await measure(
+      pixelsOf(picture),
+      found.map((f) => ({ top: f.top, bottom: f.bottom, width: f.width, guess: f.guess ?? undefined, runs: f.colors.length })),
+      photo.focal ? photo.focal * picture.scale : FOCAL * Math.max(picture.width, picture.height),
+      breathe,
+    );
+    if (signal?.aborted) throw new ScanError('stopped');
+    const strips: string[] = [];
+    for (const [i, f] of found.entries()) {
+      strips.push(stripPicture(cutStrip(picture, f, 0), measured[i].counts[0]?.rungs));
+      await breathe();
+    }
     return {
-      // no look could be read: the stack is there, so it is asked for (0 chips), not dropped
-      stacks: found.map((f, i) => settle(f, [a[i], b[i], c[i]])),
-      picture: outlined(photo, found),
-      strips: found.map((_, i) => (shown[i] ? stripPicture(shown[i]) : '')),
-      ms: Math.round(performance.now() - began),
+      stacks: found.map((f, i) => ({
+        found: f,
+        seen: {
+          colors: f.colors,
+          guess: f.guess,
+          clear: f.clear,
+          steep: measured[i].angle > STEEP,
+          hidden: measured[i].counts[0]?.hidden ?? false,
+          counts: measured[i].counts.map(({ n, p, runs }) => ({ n, p: Math.round(p * 1e4) / 1e4, runs })),
+          looks: [],
+        },
+      })),
+      picture: outlined(picture, found),
+      strips,
     };
   } finally {
-    // a 12-megapixel canvas is 48 MB; do not wait for the garbage collector with five of them
-    photo.width = photo.height = 0;
+    close(picture);
   }
+}
+
+/** left and right of the middle, then the middle itself: three different pictures of one stack */
+const SIDES = [-0.1, 0.1, 0];
+export const MAX_LOOKS = SIDES.length;
+export const PER_LOOK = STRIPS_PER_SHEET;
+
+/**
+ * A closer look at up to four stacks, wherever they stand: every one of them becomes a
+ * strip on one sheet, and Claude counts seams along a ruler. `turn` is how many looks the
+ * stack has had already, so that no look gets the same picture twice.
+ */
+export async function lookClosely(
+  wanted: { photo: Photo; found: FoundStack; turn: number }[],
+  colors: ScanColor[],
+  ask: AskFn,
+  signal?: AbortSignal,
+): Promise<(Look | null)[]> {
+  const group = wanted.slice(0, STRIPS_PER_SHEET);
+  const strips = new Array<ReturnType<typeof cutStrip>>(group.length);
+  for (const photo of new Set(group.map((w) => w.photo))) {
+    const picture = await opened(photo.file);
+    group.forEach((w, i) => {
+      if (w.photo === photo) strips[i] = cutStrip(picture, w.found, SIDES[w.turn % SIDES.length]);
+    });
+    close(picture);
+    await breathe();
+  }
+  const answer = await ask(countPrompt(strips.map((s) => s.chip), colors), await toJpeg(stripSheet(strips)), { effort: 'high', signal });
+  const list = (answer as { strips?: unknown[] } | null)?.strips;
+  if (!Array.isArray(list)) throw new ScanError('answer');
+  const out: (Look | null)[] = group.map(() => null);
+  for (const one of list) {
+    const i = Number((one as { nr?: unknown })?.nr) - 1;
+    if (i in out) out[i] = judge(one);
+  }
+  return out;
 }

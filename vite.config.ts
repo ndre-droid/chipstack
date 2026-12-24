@@ -38,6 +38,15 @@ export default defineConfig({
   css: { postcss: { plugins: [tvCompat()] } },
   plugins: [
     react(),
+    // one file carries its fonts inside: every font once, not a second time for browsers from 2015
+    ...(scanner
+      ? [{
+          name: 'woff2-only',
+          enforce: 'pre' as const,
+          transform: (code: string, id: string) =>
+            id.includes('@fontsource') && id.includes('.css') ? code.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, '') : null,
+        }]
+      : []),
     ...(single || scanner
       ? [viteSingleFile()]
       : [

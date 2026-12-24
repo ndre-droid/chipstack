@@ -2,25 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { IconCamera, IconClose, IconLock } from './Icons';
 import PhotoCount, { type PhotoFinish } from './PhotoCount';
 import { useBackHandler } from '../lib/backHandler';
-import { packOrder, SCAN_MODELS, scanChips, type ScanModel } from '../lib/chipScan';
+import { SCAN_MODELS, scanChips, type ScanModel } from '../lib/chipScan';
 import { addToBill, askApi, loadBill, loadKey, loadModel, saveKey, saveModel } from '../lib/claudeApi';
-import { moneyToUnits } from '../lib/distribution';
 import { useT } from '../lib/i18n';
+import { linksOpenHere, openLinkSettings } from '../lib/outside';
 import { isNative } from '../lib/platform';
-import { dropShots, keepScore, loadScores, useShots, wilson, type HowToCount } from '../lib/scanSession';
+import { goesOverPage, onTheTable, openScanner, rememberPage, seatedPlayers } from '../lib/scanPage';
+import { dropShots, keepScore, loadScores, phoneScore, useShots, wilson, type HowToCount } from '../lib/scanSession';
 import { useStore } from '../store';
 import type { LedgerSnapshot } from '../types';
 
-/**
- * The page inside Claude that counts on the person's own plan (src/scan).
- *
- * An app may not sign in to somebody's Claude plan and spend it — Anthropic allows that
- * to its own apps only, everybody else needs an API key. A page that runs INSIDE Claude
- * may: every question it asks counts towards the plan of whoever opened it. So the
- * counting can go there and come back as a link. The page is private: it opens for the
- * account it belongs to.
- */
-const SCANNER_PAGE = 'https://claude.ai/artifact/G52g4hCAMoHsEKhJhG9EVS';
 const KEYS_PAGE = 'https://platform.claude.com/settings/keys';
 
 /** Counting the table by photo, inside the app: the store on one side, Claude on the other. */
@@ -42,26 +33,24 @@ export default function PhotoRound({
   const lang = settings.language ?? 'en';
 
   const players = useMemo(
-    () => ledger
-      .filter((p) => !p.out && !(p.cashOut > 0))
-      .map((p) => ({ id: p.id, name: p.name || 'Player', emoji: p.emoji, before: p.chips || 0 })),
+    () => seatedPlayers(state).map((p) => ({ id: p.id, name: p.name || 'Player', emoji: p.emoji, before: p.chips || 0 })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [ledger],
   );
-  const total = moneyToUnits(ledger.reduce((s, p) => s + (p.buyIn || 0) - (p.cashOut || 0), 0), unitValue);
+  const total = onTheTable(state);
   const chips = useMemo(() => scanChips(denominations), [denominations]);
 
   const [key, setKey] = useState(loadKey);
   const [model, setModel] = useState<ScanModel>(loadModel);
   const [setup, setSetup] = useState(false);
+  const [page, setPage] = useState(goesOverPage);
   const how = useMemo<HowToCount | null>(
-    () => (key ? { ask: askApi(key, model, (usd) => addToBill(usd)), chips, parallel: 2 } : null),
-    [key, model, chips],
+    () => (key ? { ask: askApi(key, model, (usd) => addToBill(usd)), parallel: 3 } : null),
+    [key, model],
   );
   useBackHandler(true, onClose);
   useBackHandler(setup, () => setSetup(false));
   useEffect(() => () => { dispatch({ type: 'COUNTING_SET', progress: null }); }, [dispatch]);
-
-  const pageLink = `${SCANNER_PAGE}${packOrder({ names: players.map((p) => p.name), chips, unit: unitValue, total })}`;
 
   const commit = ({ results, exact }: PhotoFinish) => {
     onUndoable?.(ledger);
@@ -96,6 +85,10 @@ export default function PhotoRound({
     );
   }
 
+  if (!how && !started && page) {
+    return <OutThere onOpen={() => openScanner(state)} onClose={onClose} onOther={() => { rememberPage(false); setPage(false); }} />;
+  }
+
   if (!how && !started) {
     return (
       <div className="cr-sheet" role="dialog" aria-modal="true" aria-label={t('scan.waysTitle')}>
@@ -106,11 +99,11 @@ export default function PhotoRound({
         </div>
         <div className="cr-body">
           <div className="ph-wrap">
-            <a className="ph-way is-first" href={pageLink} target="_blank" rel="noreferrer">
+            <button className="ph-way is-first" onClick={() => { openScanner(state); setPage(true); }}>
               <IconCamera size={28} />
               <b>{t('scan.viaPlan')}</b>
               <span>{t('scan.viaPlanNote')}</span>
-            </a>
+            </button>
             <button className="ph-way" onClick={() => setSetup(true)}>
               <IconLock size={26} />
               <b>{t('scan.viaKey')}</b>
@@ -124,7 +117,7 @@ export default function PhotoRound({
   }
 
   const bill = loadBill();
-  const score = loadScores().find((s) => s.by === model);
+  const score = phoneScore();
   return (
     <PhotoCount
       t={t}
@@ -135,6 +128,7 @@ export default function PhotoRound({
       currency={currency}
       total={total > 0 ? total : null}
       how={how}
+      viewfinder={!isNative()}
       onClose={onClose}
       onShot={(n, p) => {
         addToBill(0, 1);
@@ -142,7 +136,7 @@ export default function PhotoRound({
         dispatch({ type: 'COUNTING_SET', progress: { index: n, total: players.length, name: p.name, emoji: p.emoji, at: Date.now() } });
       }}
       finish={(f) => (
-        <button className={`btn ${f.all ? 'btn-primary ph-snap' : 'btn-ghost'}`} onClick={() => commit(f)}>
+        <button className={`btn ${f.all && (f.exact || f.over) ? 'btn-primary ph-snap' : 'btn-ghost'}`} onClick={() => commit(f)}>
           {f.all ? t('scan.apply') : f.results.length === 1 ? t('scan.applyOne') : t('scan.applySome', { n: f.results.length })}
         </button>
       )}
@@ -157,7 +151,7 @@ export default function PhotoRound({
               <button className="link-btn" onClick={() => setSetup(true)}>{t('scan.setup')}</button>
             </>
           ) : (
-            <a className="link-btn" href={pageLink} target="_blank" rel="noreferrer"><IconCamera size={18} />&nbsp;{t('scan.morePhotos')}</a>
+            <button className="link-btn" onClick={() => openScanner(state)}><IconCamera size={18} />&nbsp;{t('scan.morePhotos')}</button>
           )}
           {!started && (
             <button className="mins-toggle cr-all" onClick={onSwitchStyle}><span>{t('count.otherPhoto')}</span></button>
@@ -165,6 +159,43 @@ export default function PhotoRound({
         </div>
       }
     />
+  );
+}
+
+/** The counting is happening on the page in the browser: what to do there, and the way back. */
+function OutThere({ onOpen, onClose, onOther }: { onOpen: () => void; onClose: () => void; onOther: () => void }) {
+  const t = useT();
+  /** Android could hand the result straight to the app, but has not been told to */
+  const [detour, setDetour] = useState(false);
+  useEffect(() => {
+    const look = () => void linksOpenHere().then((here) => setDetour(here === false));
+    look();
+    // back from the settings page: see what was done there
+    const back = () => { if (document.visibilityState === 'visible') look(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  return (
+    <div className="cr-sheet" role="dialog" aria-modal="true" aria-label={t('scan.title')}>
+      <div className="cr-head">
+        <div className="cr-step">{t('scan.title')}</div>
+        <div className="cr-title">{t('scan.outTitle')}</div>
+        <button className="cr-x icon-btn" onClick={onClose} aria-label={t('count.close')}><IconClose size={20} /></button>
+      </div>
+      <div className="cr-body ph-arrive">
+        <div className="ph-wrap" style={{ width: '100%' }}>
+          <p>{t('scan.outNote')}</p>
+          <button className="btn btn-primary btn-block" onClick={onOpen}><IconCamera size={20} /> {t('scan.outAgain')}</button>
+          {detour && (
+            <div className="ph-detour">
+              <p>{t('scan.linksOff')}</p>
+              <button className="btn btn-ghost btn-block" onClick={() => void openLinkSettings()}>{t('scan.linksOpen')}</button>
+            </div>
+          )}
+          <button className="mins-toggle cr-all" onClick={onOther}><span>{t('scan.outOther')}</span></button>
+        </div>
+      </div>
+    </div>
   );
 }
 
