@@ -249,10 +249,16 @@ const inColour = (colors: ScanColor[], tones?: number[][], p?: number): Known[] 
   tones?.length === colors.length ? colors.map((color, i) => ({ color, tone: tones[i], ...(p ? { p } : {}) })) : [];
 /** Chips whose colour is known in tonight's light: from the rounds before for certain, and
     those of this round that are hardly to be taken for anything else. */
-export const coloursKnown = (): Known[] => [
-  ...remembered(),
-  ...Object.values(shots).flatMap((s) => s.seen ?? []).flatMap((o) => ((o.tints?.[0]?.p ?? 0) >= CERTAIN ? inColour(o.colors, o.tones, o.tints![0].p) : [])),
-];
+export function coloursKnown(): Known[] {
+  const before = remembered();
+  const seen = Object.values(shots).flatMap((s) => s.seen ?? []);
+  const clear = (known: Known[]) => seen.flatMap((o) => {
+    const [best] = inThisLight(o.tints ?? [], o.tones, known);
+    return best && best.p >= CERTAIN ? inColour(best.colors, o.tones, best.p) : [];
+  });
+  // twice: what has become clear only by comparing helps with the next one as well
+  return [...before, ...clear([...before, ...clear(before)])];
+}
 
 /** Weigh everything that is known by now and write down what it comes to. */
 function settle() {

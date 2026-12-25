@@ -83,7 +83,7 @@ const weight = (looks: number) => looks ** -0.4;
 const weightOfColour = (looks: number) => looks ** -0.8;
 export const SURE = 0.9;
 /** sure enough of a colour to hold others against it */
-export const CERTAIN = 0.9;
+export const CERTAIN = 0.85;
 /** sure enough to be written down at once; below that it is worth waiting a moment longer */
 const QUITE = 0.975;
 const PATIENCE_MS = 2200;
