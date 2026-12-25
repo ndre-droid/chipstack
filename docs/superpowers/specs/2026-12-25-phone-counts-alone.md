@@ -63,7 +63,8 @@ the doubt that was left was about colour. Four things help, and none of them is 
 A count that is too low because something was not in the picture is the dangerous mistake: every
 number on the screen is right and the sum is not. So nothing is taken by itself while
 - a stack stands at the edge of the picture (there may be another one beside it),
-- there are chips in the picture that belong to no stack (`strayChips`: a hidden back row, a heap),
+- there are chips in the picture that belong to no stack (`strayChips`: a back row that peeps out
+  above or between the stacks in front, a heap); on 577 normal tables that fires in 1 %,
 - the picture is moving,
 - a stack that was there a moment ago is not.
 The screen says which of these it is. The button takes the count all the same, but then it is marked.
@@ -109,6 +110,11 @@ Nothing here was tuned on real photos; there are too few of them, and they are t
 | what it says it is sure of (0.95 and up) | the same | 99.3 % right |
 | colour of a stack beside another one of its colour | 532 | 80 % by itself, 97 % held against the other one |
 | a round of five players in the browser, 24 stacks | rendered, with a shaking and swinging camera | every stack exact, sum right to the cent, 20 s on two slow cores without a graphics chip |
+
+**What it cannot do:** see through a stack. A back row that is lower than the stacks in front of it
+is hidden from the angle that is best for counting, and on one of three tables made to test this
+nothing gave it away. Then only the sum notices that money is missing, not whose. The picture shown
+the first time says "side by side" for that reason.
 
 What that does not say: how it does on a phone nobody has held yet, over a cloth nobody has
 photographed, under the lamp above this table. The renders are clean, the seven real stacks are

@@ -253,11 +253,12 @@ export async function lookAt(
     ((x0 + (p[0] / w2) * (x1 - x0)) / W) * 1000,
     ((y0 + (p[1] / h2) * (y1 - y0)) / H) * 1000,
   ];
+  const from = measured.map((m) => m.angle).sort((a, b) => a - b)[measured.length >> 1];
   return {
-    angle: measured.map((m) => m.angle).sort((a, b) => a - b)[measured.length >> 1],
+    angle: from,
     others: seen1.length - near.length,
     size: wide / Math.min(W, H),
-    stray: strayChips(sights, mine).area,
+    stray: strayChips(sights, mine, from).area,
     stacks: mine.map((s, i) => {
       const best = measured[i].counts[0];
       // with the edges known, every chip can be asked, and then every run of one colour as a whole

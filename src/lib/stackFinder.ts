@@ -239,9 +239,11 @@ export function withTop({ map, w, h }: Sights, s: Sight): Sight {
  * stands on its own is about a twelfth of that from the side. Without this a player whose
  * back row is hidden would be counted short, and nobody would know.
  */
-export function strayChips({ map, w, h }: Sights, stacks: Sight[]): { area: number; at: [number, number] | null } {
+export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): { area: number; at: [number, number] | null } {
   if (!stacks.length) return { area: 0, at: null };
   const wide = stacks.map((s) => s.width).sort((a, b) => a - b)[stacks.length >> 1];
+  /** how far up a stack's own top face can reach when it is seen from this angle */
+  const lid = Math.min(0.85, Math.sin((angle * Math.PI) / 180) + 0.16);
   let n = 0;
   let sx = 0;
   let sy = 0;
@@ -255,12 +257,16 @@ export function strayChips({ map, w, h }: Sights, stacks: Sight[]): { area: numb
       if (Math.exp(map[o] - most) / sum > 0.3) continue; // probably not a chip
       const px = x * CELL + 2;
       const py = y * CELL + 2;
+      const face = Math.exp(map[o + 13] - most) / sum;
+      const edge = 1 - face - Math.exp(map[o] - most) / sum;
       const mine = stacks.some((s) => {
         const tall = Math.max(1, s.bottom[1] - s.top[1]);
         const v = Math.min(1, Math.max(0, (py - s.top[1]) / tall));
         const cx = s.top[0] + (s.bottom[0] - s.top[0]) * v;
-        // the top face lies above the front edge, higher the steeper one looks down
-        return Math.abs(px - cx) < 0.62 * s.width && py > s.top[1] - 0.85 * s.width && py < s.bottom[1] + 0.12 * s.width;
+        /* The top face lies above the front edge, higher the steeper one looks down. What is
+           further up than that, or is the edge of chips and not a face, is a stack behind it. */
+        const above = (s.top[1] - py) / s.width;
+        return Math.abs(px - cx) < 0.57 * s.width && py < s.bottom[1] + 0.12 * s.width && above < (edge > face ? 2.5 * CHIP : lid);
       });
       if (mine) continue;
       n++;

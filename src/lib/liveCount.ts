@@ -101,7 +101,7 @@ const STUCK_MS = 3500;
     there has to be beside the last stack, and how much of other chips may be in sight */
 const CALM = 0.45;
 const ROOM = 0.3;
-const STRAY = 0.12;
+const STRAY = 0.08;
 /** Two looks, and the stacks stand somewhere else: how far a hand can have moved in between,
     in stack widths, to begin with and per second. The neighbour's stacks are further away. */
 const JUMP = 2;
