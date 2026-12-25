@@ -1,6 +1,14 @@
 import { useEffect } from 'react';
+import { keepScreenOn } from './outside';
 
 type Sentinel = { release: () => Promise<void> | void };
+
+/** how many parts of the app want the screen on right now */
+let wanted = 0;
+const want = (by: 1 | -1) => {
+  wanted += by;
+  void keepScreenOn(wanted > 0);
+};
 
 /**
  * Keep the screen awake while `active`.
@@ -11,13 +19,15 @@ type Sentinel = { release: () => Promise<void> | void };
  * exactly when nobody is touching the device.
  *
  * Used by the big screen (always) and by the Table tab while the blind clock runs,
- * so a phone propped up on the table behaves like the TV does.
+ * so a phone propped up on the table behaves like the TV does. Inside the APK Android is told
+ * directly as well (`keepScreenOn`).
  */
 export function useWakeLock(active: boolean) {
   useEffect(() => {
     if (!active) return;
     let lock: Sentinel | null = null;
     let stopped = false;
+    want(1);
 
     const req = async () => {
       if (stopped || document.hidden || lock) return;
@@ -45,6 +55,7 @@ export function useWakeLock(active: boolean) {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       stopped = true;
+      want(-1);
       document.removeEventListener('visibilitychange', onVisible);
       try {
         void lock?.release();

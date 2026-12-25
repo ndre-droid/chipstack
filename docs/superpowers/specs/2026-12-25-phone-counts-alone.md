@@ -109,7 +109,9 @@ Nothing here was tuned on real photos; there are too few of them, and they are t
 | one look, number of chips | the same tables, spoiled, none of them used for fitting | 88.7 % exact, 98.6 % within one chip; 93 % below 10 degrees, 76 % above 32 |
 | what it says it is sure of (0.95 and up) | the same | 99.3 % right |
 | colour of a stack beside another one of its colour | 532 | 80 % by itself, 97 % held against the other one |
-| a round of five players in the browser, 24 stacks | rendered, with a shaking and swinging camera | every stack exact, sum right to the cent, 20 s on two slow cores without a graphics chip |
+| a round of five players in the browser | two rendered tables with 24 and 25 stacks, a shaking and swinging camera; the second one five times in a row | every stack exact every time, sum right to the cent, 13 to 20 s on two slow cores without a graphics chip |
+| held crooked | one of these tables turned by 8, 15 and 22 degrees | exact at 8 and 15; at 22 one stack is not found, and it says so |
+| a dim room | the same table with noise, blur and a sixth of the light | all five stacks right, one of them not sure (0.64) |
 
 **What it cannot do:** see through a stack. A back row that is lower than the stacks in front of it
 is hidden from the angle that is best for counting, and on one of three tables made to test this
@@ -136,6 +138,9 @@ to a tenth of a chip, but on real photos it is less sure of itself (0.5 to 0.8) 
   not one of the four permissions Play Protect blocks sideloaded apps for (read SMS, receive SMS,
   notification listener, accessibility;
   https://developers.google.com/android/play-protect/warning-dev-guidance).
+- **The screen stays on.** A whole round is a minute without a touch, and it would go dark in the
+  middle of it. The app tells Android itself (`keepOn` in `OutsidePlugin.java`); whether the web view
+  grants a page a wake lock could not be made sure of.
 - **The main lens.** A phone has several cameras on its back and a page is not always given the
   main one. `lib/camera.ts` looks which one it got and changes over once if need be.
 - A counting round that is written down stack by stack is still one point in every trend line

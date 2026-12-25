@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.WindowManager;
 
 import androidx.core.content.FileProvider;
 
@@ -27,7 +28,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 /**
- * The four things the photo count needs from Android and a web page cannot do.
+ * The five things the photo count needs from Android and a web page cannot do.
  *
  * 1. Open a page in the BROWSER. An ordinary link to claude.ai may be caught by the
  *    Claude app, whose viewer hands a page neither the camera nor, perhaps, pictures.
@@ -40,6 +41,8 @@ import java.io.IOException;
  *    never asked for again: from then on that page is the only place to allow it.
  * 4. Hand a picture to another app. The web view knows no share sheet, and a stack that was
  *    counted wrong is only good for something if its picture can be sent to somebody.
+ * 5. Keep the screen on. A walk round the table with the camera is a minute in which nobody
+ *    touches the phone, and whether the web view grants a page a wake lock is not certain.
  */
 @CapacitorPlugin(name = "Outside")
 public class OutsidePlugin extends Plugin {
@@ -145,6 +148,17 @@ public class OutsidePlugin extends Plugin {
         } catch (IOException | IllegalArgumentException | ActivityNotFoundException e) {
             call.reject(e.getMessage());
         }
+    }
+
+    /** As long as this is on, the screen does not go dark while the app is in front. */
+    @PluginMethod
+    public void keepOn(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            call.resolve();
+        });
     }
 
     /** Android's page about this app, with its permissions. */

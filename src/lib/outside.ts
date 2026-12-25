@@ -12,6 +12,7 @@ type OutsidePlugin = {
   links?: () => Promise<{ state?: string }>;
   linkSettings?: () => Promise<void>;
   appSettings?: () => Promise<void>;
+  keepOn?: (o: { on: boolean }) => Promise<void>;
   shareImage?: (o: { data: string; name: string }) => Promise<void>;
 };
 
@@ -62,6 +63,15 @@ export async function openAppSettings(): Promise<void> {
     await bridge()?.appSettings?.();
   } catch {
     /* the phone has no such page */
+  }
+}
+
+/** The screen stays on while the app is in front. A browser has its own way (lib/useWakeLock). */
+export async function keepScreenOn(on: boolean): Promise<void> {
+  try {
+    await bridge()?.keepOn?.({ on });
+  } catch {
+    /* an older APK: then the phone's own time runs */
   }
 }
 
