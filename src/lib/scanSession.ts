@@ -245,13 +245,13 @@ const settledBy = (rows: ShotRow[]): Seen => ({
   colors: [], guess: null, clear: true, steep: false, hidden: false, counts: [], looks: [], fixed: partsOf(rows),
 });
 
-const inColour = (colors: ScanColor[], tones?: number[][]): Known[] =>
-  tones?.length === colors.length ? colors.map((color, i) => ({ color, tone: tones[i] })) : [];
-/** Chips whose colour is certain in tonight's light: from the rounds before, and those of
-    this round that nobody could take for anything else. */
+const inColour = (colors: ScanColor[], tones?: number[][], p?: number): Known[] =>
+  tones?.length === colors.length ? colors.map((color, i) => ({ color, tone: tones[i], ...(p ? { p } : {}) })) : [];
+/** Chips whose colour is known in tonight's light: from the rounds before for certain, and
+    those of this round that are hardly to be taken for anything else. */
 export const coloursKnown = (): Known[] => [
   ...remembered(),
-  ...Object.values(shots).flatMap((s) => s.seen ?? []).flatMap((o) => ((o.tints?.[0]?.p ?? 0) >= CERTAIN ? inColour(o.colors, o.tones) : [])),
+  ...Object.values(shots).flatMap((s) => s.seen ?? []).flatMap((o) => ((o.tints?.[0]?.p ?? 0) >= CERTAIN ? inColour(o.colors, o.tones, o.tints![0].p) : [])),
 ];
 
 /** Weigh everything that is known by now and write down what it comes to. */
@@ -534,6 +534,31 @@ export function editRow(id: string, i: number, to: { n?: number; color?: ScanCol
     }),
   });
   rethink();
+}
+/** Is there a stack of this player whose number is clear, and only the light leaves it open
+    whether its chips are the red ones or the orange ones? That is one tap for whoever is
+    standing in front of it. */
+export function colourQuestion(id: string): { row: number; stack: number; colors: ScanColor[] } | null {
+  const s = shots[id];
+  if (!hasNumbers(s) || s.checked) return null;
+  const light = coloursKnown();
+  for (const [stack, o] of (s.seen ?? []).entries()) {
+    const first = s.rows.findIndex((r) => r.stack === stack);
+    const rows = s.rows.filter((r) => r.stack === stack);
+    if (first < 0 || rows.some((r) => r.sure || r.edited) || (o.counts[0]?.p ?? 0) < 0.9) continue;
+    const [a, b] = inThisLight(o.tints ?? [], o.tones, light).filter((l) => l.colors.length === rows.length);
+    const apart = a && b ? a.colors.map((c, i) => (c === b.colors[i] ? -1 : i)).filter((i) => i >= 0) : [];
+    if (apart.length === 1) return { row: first + apart[0], stack, colors: [a.colors[apart[0]], b!.colors[apart[0]]] };
+  }
+  return null;
+}
+/** Somebody has said which. That holds for the rest of the evening. */
+export function answerColour(id: string, { row, stack }: { row: number; stack: number }, color: ScanColor) {
+  const s = shots[id];
+  if (!s?.rows[row]) return;
+  const tone = s.seen?.[stack]?.tones?.[row - s.rows.findIndex((r) => r.stack === stack)];
+  if (tone) remember([{ color, tone }]);
+  editRow(id, row, { color });
 }
 export function addRow(id: string, color: ScanColor) {
   const s = shots[id];

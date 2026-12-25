@@ -16,6 +16,8 @@ export interface Known {
   color: ScanColor;
   /** red, green and blue of the edge, as shares that add up to three (lib/seamEye) */
   tone: number[];
+  /** how certain that is; 1 if somebody has said so, or the money */
+  p?: number;
 }
 export interface LineUp {
   colors: ScanColor[];
@@ -34,9 +36,14 @@ const EACH = 4;
 export function inThisLight(tints: LineUp[], tones: number[][] | undefined, known: Known[]): LineUp[] {
   if (!tones?.length || !known.length || !tints.length) return tints;
   const says = (color: ScanColor, tone: number[]) => {
-    let d = Infinity;
-    for (const k of known) if (k.color === color) d = Math.min(d, far(k.tone, tone));
-    return d === Infinity ? 0 : Math.max(SAME.least, Math.min(SAME.most, SAME.at - SAME.per * d));
+    let most = -Infinity;
+    for (const { color: c, tone: other, p = 1 } of known) {
+      if (c !== color) continue;
+      const alike = Math.max(SAME.least, Math.min(SAME.most, SAME.at - SAME.per * far(other, tone)));
+      // if it is not what it is taken for, it says nothing
+      most = Math.max(most, Math.log(p * Math.exp(alike) + 1 - p));
+    }
+    return most === -Infinity ? 0 : most;
   };
   const score = tints.map((t) => Math.log(t.p + 1e-9) + (t.colors.length === tones.length ? t.colors.reduce((s, c, i) => s + says(c, tones[i]), 0) : 0));
   const most = Math.max(...score);

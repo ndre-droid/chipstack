@@ -11,6 +11,7 @@ import { canLook, eyeStats, look } from '../lib/eye';
 import { useT } from '../lib/i18n';
 import { linksOpenHere, openLinkSettings, shareImage } from '../lib/outside';
 import { isNative } from '../lib/platform';
+import type { PotMove } from '../lib/potMove';
 import { hasComeBack, onTheTable, openScanner, seatedPlayers } from '../lib/scanPage';
 import { dropShots, hasNumbers, keepScore, loadScores, openStacks, phoneScore, useShots, wilson, type HowToCount } from '../lib/scanSession';
 import { useStore } from '../store';
@@ -39,7 +40,7 @@ export default function PhotoRound({
   /** the blinds being played, in a tournament: rebuys are paid out in other chips later on */
   levelIdx?: number | null;
   onClose: () => void;
-  onUndoable?: (previous: LedgerSnapshot, label?: string) => void;
+  onUndoable?: (previous: LedgerSnapshot, label?: string, move?: PotMove) => void;
   /** back to the question of how to count */
   onSwitchStyle: () => void;
 }) {
@@ -100,7 +101,10 @@ export default function PhotoRound({
     const b = book.current;
     if (!b) return;
     book.current = null;
-    onUndoable?.(b.before, b.exact ? t('scan.savedExact') : t(b.units.size === 1 ? 'scan.savedOne' : 'scan.saved', { n: b.units.size }));
+    // a single stack after a big pot: then only one question is left, who the chips came from
+    const [[id, units]] = b.units;
+    const move = b.units.size === 1 && !b.exact && start.get(id) ? { id, units: units - start.get(id)!, since: b.at } : undefined;
+    onUndoable?.(b.before, b.exact ? t('scan.savedExact') : t(b.units.size === 1 ? 'scan.savedOne' : 'scan.saved', { n: b.units.size }), move);
     dropShots([...b.units.keys()].filter((id) => !openStacks(shots[id])));
   };
   useEffect(() => () => leaving.current(), []);

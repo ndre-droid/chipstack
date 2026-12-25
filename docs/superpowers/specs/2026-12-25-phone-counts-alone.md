@@ -19,7 +19,10 @@ the next name comes up → after the last one the money on the table is the chec
 closes by itself. No button, no confirmation, one "Undo" for the whole round.
 
 - **Nothing leaves the phone.** No connection, no account, no limit, no cost.
-- **One player after a big pot** is the same thing: tap the face, count, close.
+- **One player after a big pot** is the same thing: tap the face, count, close. Then one question
+  is left: "Nahuel has €8.40 more. From whom?" One tap on a face, and both stacks are right without
+  a second count (`lib/potMove.ts`). Chips do not come out of nowhere, so the table stays right to
+  the cent. Only those who had that much in front of them are offered.
 - **Never write a doubtful count silently** still holds. A stack is written down when it is
   beyond doubt on its own; what is not waits in the list, with its picture, or is settled by the sum.
 - Claude is the second way now: the page on the plan as before, or an API key for a second
@@ -52,7 +55,9 @@ the doubt that was left was about colour. Four things help, and none of them is 
   are held against: at first those in the same picture, then those of the players before, and once
   a round was right to the cent, everything in it, for the rest of the evening.
 - **Nobody waits for it.** More looks do not settle a colour, so a stack is taken with that question
-  open and marked, and the sum answers it at the end of the round.
+  open and marked, and the sum answers it at the end of the round. Whoever stands in front of the
+  stack can answer it as well: two buttons, one tap, and it is known for the rest of the evening
+  (`colourQuestion`). That matters for a single player after a pot, where no sum can help.
 
 ### What keeps it from being wrong without noticing
 A count that is too low because something was not in the picture is the dangerous mistake: every

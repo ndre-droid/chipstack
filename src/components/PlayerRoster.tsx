@@ -12,6 +12,7 @@ import { handoutStack } from '../lib/startingStack';
 import { breakEven, netTrail } from '../lib/chipTrail';
 import { moneyToUnits } from '../lib/distribution';
 import { parseMoney } from '../lib/money';
+import { afterPot, potPartners, type PotMove } from '../lib/potMove';
 import { useConfirm } from './Confirm';
 import { netOf } from '../lib/settle';
 import { useBackHandler } from '../lib/backHandler';
@@ -27,6 +28,8 @@ import type { LedgerSnapshot } from '../types';
 /** how old the newest count may get before the roster nudges you to count again */
 /** how long the undo offer stays up after a counting round */
 const UNDO_MS = 8000;
+/** ...and this long if there is something to answer */
+const ASK_MS = 25_000;
 
 type Prompt = { id: string; kind: 'cashout' | 'rebuy' };
 /** the chips to physically hand over after a buy-in, shown until dismissed */
@@ -123,7 +126,7 @@ function PlayerRoster({
   const [pickPeople, setPickPeople] = useState(false);
   const confirm = useConfirm();
   // What the ledger looked like before the last money change, plus what to call it.
-  const [undo, setUndo] = useState<{ ledger: LedgerSnapshot; label: string } | null>(null);
+  const [undo, setUndo] = useState<{ ledger: LedgerSnapshot; label: string; move?: PotMove } | null>(null);
   const undoTimer = useRef<number | null>(null);
   // re-render on a slow tick so "counted 20 min ago" doesn't go stale on screen
   const [, setTick] = useState(0);
@@ -133,11 +136,15 @@ function PlayerRoster({
   }, []);
   useEffect(() => () => { if (undoTimer.current) window.clearTimeout(undoTimer.current); }, []);
 
-  const offerUndo = (ledgerBefore: LedgerSnapshot, label = t('roster.countSaved')) => {
-    setUndo({ ledger: ledgerBefore, label });
+  const offerUndo = (ledgerBefore: LedgerSnapshot, label = t('roster.countSaved'), move?: PotMove) => {
+    setUndo({ ledger: ledgerBefore, label, move });
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
+    undoTimer.current = window.setTimeout(() => setUndo(null), move ? ASK_MS : UNDO_MS);
   };
+  /** one stack was counted: who can the difference have come from, or gone to? */
+  const move = undo?.move;
+  const mover = move && ledger.find((p) => p.id === move.id);
+  const partners = move && mover ? potPartners(ledger, move) : [];
 
   /* How current the table is — read off the OLDEST stack still in play, never the
      newest. Reporting the newest is what made counting one player at a time
@@ -825,8 +832,31 @@ function PlayerRoster({
       )}
 
       {undo && (
-        <div className="snackbar" role="status">
-          <span>{undo.label}</span>
+        <div className={`snackbar ${partners.length ? 'is-asking' : ''}`} role="status">
+          <span>
+            {move && mover && partners.length
+              ? t(move.units > 0 ? 'pot.from' : 'pot.to', { name: mover.name || 'Player', amount: money(Math.abs(move.units) * unitValue, currency) })
+              : undo.label}
+          </span>
+          {move && mover && partners.length > 0 && (
+            <div className="pot-who">
+              {partners.map((p) => (
+                <button
+                  key={p.id}
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    const chips = afterPot(p, move);
+                    dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: p.id, chips: chips > 0 ? chips : undefined }], since: move.since });
+                    const [from, to] = move.units > 0 ? [p, mover] : [mover, p];
+                    offerUndo(undo.ledger, t('pot.done', { amount: money(Math.abs(move.units) * unitValue, currency), from: from.name || 'Player', to: to.name || 'Player' }));
+                  }}
+                >
+                  {p.emoji ? `${p.emoji} ` : ''}{p.name || 'Player'}
+                </button>
+              ))}
+              <button className="btn btn-ghost btn-sm pot-skip" onClick={() => offerUndo(undo.ledger, undo.label)}>{t('pot.skip')}</button>
+            </div>
+          )}
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => {

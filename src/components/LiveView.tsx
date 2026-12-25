@@ -10,7 +10,7 @@ import { fmtMoney } from '../lib/money';
 import { openAppSettings } from '../lib/outside';
 import { haptic, isNative } from '../lib/platform';
 import { pictures, whichChips } from '../lib/scanRun';
-import { addPicture, coloursKnown, hasNumbers, openStacks, shotOf, takeCount, takeRest, useShots, useStanding } from '../lib/scanSession';
+import { addPicture, answerColour, colourQuestion, coloursKnown, hasNumbers, openStacks, shotOf, takeCount, takeRest, useShots, useStanding } from '../lib/scanSession';
 import { FOCAL } from '../lib/seamEye';
 import { HowPicture, type LiveCamera } from './PhotoCount';
 
@@ -76,7 +76,7 @@ export default function LiveView({
   const [torch, setTorchOn] = useState<boolean | null>(null);
   const [who, setWho] = useState(first);
   const [live, setLive] = useState<{ live: Live; angle: number; size: number; empty: number } | null>(null);
-  const [got, setGot] = useState<{ n: number; name: string; money: string; change: number; open: boolean } | null>(null);
+  const [got, setGot] = useState<{ n: number; id: string; name: string; money: string; change: number; open: boolean } | null>(null);
   const [over, setOver] = useState(false);
   const [knows, setKnows] = useState(taught);
   useBackHandler(true, onClose);
@@ -111,7 +111,7 @@ export default function LiveView({
     const open = openStacks(shotOf(now.id)) > 0;
     haptic(open ? [25, 60, 25] : 35);
     const units = unitsOf(l.stacks.flatMap((s) => s.parts), chips);
-    setGot((g) => ({ n: (g?.n ?? 0) + 1, name: now.name, money: money(units), change: now.before > 0 ? units - now.before : 0, open }));
+    setGot((g) => ({ n: (g?.n ?? 0) + 1, id: now.id, name: now.name, money: money(units), change: now.before > 0 ? units - now.before : 0, open }));
     onShot?.(players.filter((p) => p.id !== now.id && hasNumbers(shots[p.id])).length + 1, now, open ? undefined : units);
     if (!knows) {
       setKnows(true);
@@ -298,7 +298,7 @@ export default function LiveView({
     takeRest(rest.id, rest.parts);
     haptic(35);
     const p = players.find((x) => x.id === rest.id)!;
-    setGot((g) => ({ n: (g?.n ?? 0) + 1, name: p.name, money: money(rest.units), change: 0, open: false }));
+    setGot((g) => ({ n: (g?.n ?? 0) + 1, id: p.id, name: p.name, money: money(rest.units), change: 0, open: false }));
     onShot?.(players.length, p, rest.units);
     setOver(true);
   };
@@ -318,6 +318,8 @@ export default function LiveView({
     : l.stuck ? t(l.why === 'colour' ? 'live.colour' : 'live.stuck')
     : t('live.counting');
   const counted = players.filter((p) => hasNumbers(shots[p.id])).length;
+  /** the one just counted has a stack that could be of two colours: whoever stands there can see it */
+  const asks = got && !over ? colourQuestion(got.id) : null;
   /** nothing to see, and either nobody has said how to hold it or it has been like this for long */
   const lost = !over && (!l || l.state === 'empty') && (!knows || (live?.empty ?? 0) > 4000);
 
@@ -391,7 +393,16 @@ export default function LiveView({
 
       <div className="vf-bottom">
         <div className="lv-sum">{!over && l && !taken && units > 0 ? money(units) : ''}</div>
-        <p aria-live="polite">{over ? '' : says}</p>
+        {asks ? (
+          <div className="lv-ask" role="group" aria-label={t('live.which', { name: got!.name, i: asks.stack + 1 })}>
+            <span>{t('live.which', { name: got!.name, i: asks.stack + 1 })}</span>
+            {asks.colors.map((c) => (
+              <button key={c} onClick={() => { answerColour(got!.id, asks, c); haptic(20); }}>
+                <i style={{ background: hex.get(c) ?? SCAN_COLORS[c] }} />{chips.find((x) => x.color === c)?.value ?? c}
+              </button>
+            ))}
+          </div>
+        ) : <p aria-live="polite">{over ? '' : says}</p>}
         {!only && players.length > 1 && (
           <div className="lv-row" ref={row} role="group" aria-label={t('live.who')}>
             {players.map((p) => {

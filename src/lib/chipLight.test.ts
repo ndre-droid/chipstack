@@ -27,6 +27,8 @@ const known: Known[] = [{ color: 'orange', tone: ORANGE }];
   ok('with both of them known it is clear', both[0].colors[0] === 'brown' && both[0].p > 0.99, JSON.stringify(both));
   const other = inThisLight(either(0.9, 'purple', 'black'), [[1.12, 0.6, 1.28]], known);
   ok('a colour nobody has seen yet stays what it was', Math.abs(other[0].p - 0.9) < 1e-6);
+  const [weak] = inThisLight(either(0.5), [near(ORANGE)], [{ ...known[0], p: 0.5 }]);
+  ok('what is not certain itself says less', weak.colors[0] === 'orange' && weak.p > 0.8 && weak.p < 0.93, `${weak.p}`);
   const clear = inThisLight(either(0.9995, 'red', 'orange'), [near(ORANGE)], known);
   ok('it does not overrule what is plain to see', clear[0].colors[0] === 'red', JSON.stringify(clear));
 }

@@ -82,8 +82,8 @@ const NO_TINT = Math.log(0.01);
 const weight = (looks: number) => looks ** -0.4;
 const weightOfColour = (looks: number) => looks ** -0.8;
 export const SURE = 0.9;
-/** a colour that others may be held against */
-export const CERTAIN = 0.98;
+/** sure enough of a colour to hold others against it */
+export const CERTAIN = 0.9;
 /** sure enough to be written down at once; below that it is worth waiting a moment longer */
 const QUITE = 0.975;
 const PATIENCE_MS = 2200;
@@ -297,7 +297,7 @@ export class LiveCount {
       const numbers = soft(h.numbers, weight(h.looks));
       const { tones } = colours[me];
       // held against what is certain: from before, and in the same picture
-      const beside = colours.flatMap((o, i) => (i !== me && o.tones && o.tints[0].p >= CERTAIN ? o.tints[0].colors.map((color, k) => ({ color, tone: o.tones![k] })) : []));
+      const beside = colours.flatMap((o, i) => (i !== me && o.tones && o.tints[0].p >= CERTAIN ? o.tints[0].colors.map((color, k) => ({ color, tone: o.tones![k], p: o.tints[0].p })) : []));
       const tints = inThisLight(colours[me].tints, tones, [...known, ...beside]);
       const colors = tints[0]?.colors ?? [];
       const counts = numbers.slice(0, 6).map(({ key: n, p }) => ({ n, p, runs: h.runs.get(n) ?? [n] }));

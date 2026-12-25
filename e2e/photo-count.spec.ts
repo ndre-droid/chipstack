@@ -193,6 +193,28 @@ test('one player after a big pot: count, close, done', async ({ page }) => {
   await expectStacks(page, [OLD, HELD, OLD]);
 });
 
+test('a big pot: count the winner, tap who it came from', async ({ page }) => {
+  test.slow();
+  await seenBefore(page);
+  await seat(page, [{ ...player('a', 'Ann', 50), chips: 4000 }, { ...player('b', 'Ben', 50), chips: 2000 }, { ...player('c', 'Cem', 50), chips: 900 }]);
+  await carryCamera(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  const camera = page.getByRole('dialog', { name: 'Camera for the stacks' });
+  await camera.getByRole('button', { name: 'Ben' }).click();
+  await expect(camera.getByRole('button', { name: 'Ben: €31.20' })).toBeVisible({ timeout: 80_000 });
+  await camera.getByRole('button', { name: 'Close' }).click();
+  const asks = page.getByRole('status').filter({ hasText: 'Ben has €11.20 more. From whom?' });
+  await expect(asks.getByRole('button', { name: /Cem/ })).toHaveCount(0); // he did not have that much
+  await asks.getByRole('button', { name: /Ann/ }).click();
+  await expect(page.getByText('€11.20 from Ann to Ben')).toBeVisible();
+  await expectStacks(page, [4000 - 1120, HELD, 900]);
+  // both of them are one moment: one point in the trail, and one way back
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('chipstack.state.v1')!).ledger as { chipHistory: unknown[] }[]).map((q) => q.chipHistory.length))).toEqual([1, 1, 1]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expectStacks(page, [4000, 2000, 900]);
+});
+
 test('the last one does not have to be counted: the rest is theirs, with one tap', async ({ page }) => {
   test.slow();
   await seenBefore(page);

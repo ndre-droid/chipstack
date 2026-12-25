@@ -8,6 +8,7 @@ import { hasShots } from '../lib/scanSession';
 import StackShareRound from './StackShareRound';
 import PassAroundRound from './PassAroundRound';
 import PhotoRound from './PhotoRound';
+import type { PotMove } from '../lib/potMove';
 import type { LedgerSnapshot } from '../types';
 
 type Style = 'solo' | 'pass' | 'photo';
@@ -34,7 +35,7 @@ export default function CountRound({
 }: {
   levelIdx?: number | null;
   onClose: () => void;
-  onUndoable?: (previous: LedgerSnapshot, label?: string) => void;
+  onUndoable?: (previous: LedgerSnapshot, label?: string, move?: PotMove) => void;
   /** the button that was pressed already said how */
   start?: Style;
 }) {

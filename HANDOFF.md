@@ -37,7 +37,8 @@ again on 24.12.2026. Two documents, read them first, and do not bring the old co
 point at the stacks of whoever's name is on the screen → numbers stand on the stacks, the phone
 buzzes, the count is **in the table and on the TV at once**, the next name comes up → after the
 last one the sum is checked against the money on the table and the sheet closes by itself. One
-"Undo" for the whole round. For a single player after a big pot: tap the face, count, close.
+"Undo" for the whole round. For a single player after a big pot: tap the face, count, close, and
+tap who the chips came from (`lib/potMove.ts`): both stacks are right with one count.
 
 Every look: small picture → network finds stacks (`stackFinder`) → closer → `seamEye` counts the
 edges → `liveCount` adds up looks until every stack is sure → `chipOdds` weighs all of them with
