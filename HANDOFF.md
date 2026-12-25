@@ -73,6 +73,8 @@ Claude plan, Anthropic allows that to its own apps only. So:
    links in the app. After a change to the shared code: build it and publish
    `dist-scanner/scan.html` as the page's `index.html`. It declares `sample` (images), `camera`,
    `ui`, `db` and `assets`; the last two hold the scores and, only if ticked, the photos.
+   It still runs the build of 24.12. (41f3a35): what came after concerns the phone's own eye, which
+   the page does not have, and the links there and back have not changed.
 2. *With an API key*, straight from the phone to api.anthropic.com: the phone goes on counting,
    Claude only looks at stacks it is not sure of. The key lives in its own localStorage slot,
    never in the app state, so it is in no backup, share code, preset or live session (an e2e test
@@ -84,7 +86,9 @@ Traps: the app has the CAMERA permission since 25.12.2026 (Capacitor asks for it
 calls `getUserMedia`); with it declared, Android demands it for the system camera too, so once it
 is refused only the app settings help, and `LiveView` says so. It is not one of the four
 permissions Play Protect blocks sideloaded apps for (SMS read/receive, notification listener,
-accessibility). The focal length `seamEye` wants is in **pixels of the picture it gets**. Android
+accessibility). Only the player's own row may be counted: a pot 30 cm behind it stands right above it
+in the picture and was counted along until `ground` in `stackFinder.ts` (tables with a pot and with
+two rows: render them, `docs/live-stacks/scene.py`, whenever that rule is touched). The focal length `seamEye` wants is in **pixels of the picture it gets**. Android
 hides the camera app and the browser from an app that does not name them in `<queries>`.
 Capacitor never deletes the pictures it takes, `MainActivity.sweepPhotos` does. The viewer inside
 the Claude app gives a page no camera, only a browser does. `lib/seamEye.ts` and
