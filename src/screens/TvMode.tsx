@@ -2594,6 +2594,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         <div className="tv-counting">
           🧮 {t('tv.counting')}
           <b>{counting.emoji && <span className="tv-emoji">{counting.emoji}</span>}{counting.name}</b>
+          {counting.amount !== undefined && <b className="tv-counting-sum">{money(counting.amount, currency)}</b>}
           <span className="tv-counting-step">{counting.index}/{counting.total}</span>
         </div>
       )}

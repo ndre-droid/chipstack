@@ -18,10 +18,9 @@ import { useBackHandler } from '../lib/backHandler';
 import { resetLocalClock } from '../lib/localClock';
 import { haptic } from '../lib/platform';
 import PeoplePicker from './PeoplePicker';
-import { loadKey } from '../lib/claudeApi';
 import { scanChips, unitsOf } from '../lib/chipScan';
-import { goesOverPage, onTheTable, openScanner, seatedPlayers } from '../lib/scanPage';
-import { dropShots, isBusy, useScanCall, useShots } from '../lib/scanSession';
+import { onTheTable, seatedPlayers } from '../lib/scanPage';
+import { dropOldShots, dropShots, isBusy, useScanCall, useShots } from '../lib/scanSession';
 import { ageLabel, oldestCountedAt, rowAgeOf, STALE_MS } from '../lib/countAge';
 import type { LedgerSnapshot } from '../types';
 
@@ -218,8 +217,8 @@ function PlayerRoster({
   const closeRow = () => { setMenuId(null); setPrompt(null); };
 
   const photoRound = () => {
-    // the way over the page has been chosen before: off to the camera at once
-    if (goesOverPage() && !loadKey() && !photographed.length) openScanner(state);
+    // something left open minutes ago belongs to a table that has moved on since
+    if (!beingCounted) dropOldShots(3 * 60_000);
     setByPhoto(true);
     setRound(true);
   };

@@ -30,24 +30,6 @@ export const scannerLink = (state: AppState) =>
     total: onTheTable(state),
   })}`;
 
-/* How this phone counts photos: over the page, or here with a key. Asked once. */
-const WAY = 'chipstack.scan.way';
-export const goesOverPage = () => {
-  try {
-    return localStorage.getItem(WAY) === 'page';
-  } catch {
-    return false;
-  }
-};
-export function rememberPage(yes: boolean) {
-  try {
-    if (yes) localStorage.setItem(WAY, 'page');
-    else localStorage.removeItem(WAY);
-  } catch {
-    /* it will be asked again */
-  }
-}
-
 /* Has a result ever come back from there? Until then the waiting screen explains the
    first visit: signing in loses the end of the link, and with it who is playing. */
 const BACK = 'chipstack.scan.back';
@@ -68,6 +50,5 @@ export function noteComeBack() {
 
 /** Off to the page. Straight from the tap, or a browser will not open a new tab. */
 export function openScanner(state: AppState) {
-  rememberPage(true);
   void openOutside(scannerLink(state));
 }

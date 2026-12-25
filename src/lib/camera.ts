@@ -4,9 +4,8 @@ import { FOCAL } from './seamEye.ts';
 /**
  * The camera inside a page: open it, take one good photo, let go of it.
  *
- * Only where a page is allowed to: in the browser, not in the installed app (which leaves
- * the camera to Android's camera app and therefore needs no camera permission) and not in
- * the viewer of the Claude app. Callers fall back to a file picker when it says no.
+ * In the app and in a browser; not in the viewer of the Claude app, which hands a page no
+ * camera. Callers have to have another way when it says no.
  */
 export interface Camera {
   video: HTMLVideoElement;
@@ -15,17 +14,61 @@ export interface Camera {
   stop: () => void;
 }
 
+export const hasCamera = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 /** remembered for this visit: asking again after a no would only cost a tap every time */
 let refused = false;
-export const cameraWorthTrying = () => !refused && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+export const cameraWorthTrying = () => !refused && hasCamera();
+
+const SIZE = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+const ask = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...video, ...SIZE } });
+const LENS = 'chipstack.camera';
+
+/**
+ * A phone has several cameras on its back, and the one a page is given is not always the
+ * main one: through the wide-angle lens a chip is half as high and the edges are bent.
+ * Android numbers them, and the main one is number 0 (the label says "camera2 0, facing
+ * back"). So look which one it was, and change over once if need be; the next time the
+ * right one is asked for at once.
+ */
+async function openMain(): Promise<MediaStream> {
+  let known: string | null = null;
+  try {
+    known = localStorage.getItem(LENS);
+  } catch {
+    /* it will be looked up again */
+  }
+  if (known) {
+    try {
+      return await ask({ deviceId: { exact: known } });
+    } catch (e) {
+      if ((e as Error).name === 'NotAllowedError') throw e;
+      /* it goes by another name now */
+    }
+  }
+  const first = await ask({ facingMode: { ideal: 'environment' } });
+  const track = first.getVideoTracks()[0];
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const main = all.find((d) => d.kind === 'videoinput' && /\b0, facing back/i.test(d.label));
+  if (!main?.deviceId || main.label === track.label) return first;
+  // two cameras at once is more than most phones can do
+  for (const t of first.getTracks()) t.stop();
+  try {
+    const stream = await ask({ deviceId: { exact: main.deviceId } });
+    try {
+      localStorage.setItem(LENS, main.deviceId);
+    } catch {
+      /* it will be looked up again */
+    }
+    return stream;
+  } catch {
+    return ask({ facingMode: { ideal: 'environment' } });
+  }
+}
 
 export async function openCamera(video: HTMLVideoElement): Promise<Camera> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
-    });
+    stream = await openMain();
   } catch (e) {
     refused = true;
     throw e;

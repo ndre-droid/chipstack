@@ -1,6 +1,7 @@
 package com.chipstack.app;
 
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,6 +12,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Base64;
+
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -18,8 +22,12 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+
 /**
- * The two things the photo count needs from Android and a web page cannot do.
+ * The four things the photo count needs from Android and a web page cannot do.
  *
  * 1. Open a page in the BROWSER. An ordinary link to claude.ai may be caught by the
  *    Claude app, whose viewer hands a page neither the camera nor, perhaps, pictures.
@@ -28,6 +36,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * 2. Say whether links to our own web address open this app straight away. Android only
  *    does that for a domain that vouches for the app, which github.io cannot, or after
  *    the user has switched it on - which this can show the way to.
+ * 3. Show Android's page about this app. A camera permission that was refused twice is
+ *    never asked for again: from then on that page is the only place to allow it.
+ * 4. Hand a picture to another app. The web view knows no share sheet, and a stack that was
+ *    counted wrong is only good for something if its picture can be sent to somebody.
  */
 @CapacitorPlugin(name = "Outside")
 public class OutsidePlugin extends Plugin {
@@ -102,6 +114,45 @@ public class OutsidePlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("state", state);
         call.resolve(out);
+    }
+
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        String data = call.getString("data", "");
+        String name = call.getString("name", "chipstack.jpg");
+        if (data == null || data.isEmpty() || name == null) {
+            call.reject("nothing to share");
+            return;
+        }
+        try {
+            // one picture at a time: the last one has been sent or not, it is not needed any more
+            File dir = new File(getContext().getCacheDir(), "shared");
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) f.delete();
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no room");
+            File file = new File(dir, name.replaceAll("[^A-Za-z0-9._+-]", "_"));
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(Base64.decode(data, Base64.DEFAULT));
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("image/jpeg");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setClipData(ClipData.newRawUri("", uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(Intent.createChooser(send, null));
+            call.resolve();
+        } catch (IOException | IllegalArgumentException | ActivityNotFoundException e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    /** Android's page about this app, with its permissions. */
+    @PluginMethod
+    public void appSettings(PluginCall call) {
+        Uri self = Uri.parse("package:" + getContext().getPackageName());
+        getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self));
+        call.resolve();
     }
 
     /** Android's own page "Open by default" for this app. */

@@ -254,7 +254,10 @@ type Action =
   | { type: 'LEDGER_ADD_MANY'; n: number }
   | { type: 'LEDGER_UPDATE'; id: string; patch: Partial<LedgerPlayer> }
   | { type: 'LEDGER_SET_ALL_CHIPS'; chips?: number }
-  | { type: 'LEDGER_SET_CHIPS_MANY'; entries: { id: string; chips?: number }[] }
+  /** `since`: when the counting round began that this belongs to. A round that is written
+      down stack by stack (components/PhotoRound) is still one point in every trail and one
+      line in the story. */
+  | { type: 'LEDGER_SET_CHIPS_MANY'; entries: { id: string; chips?: number }[]; since?: number }
   | { type: 'LEDGER_RESTORE'; ledger: LedgerPlayer[] }
   | { type: 'COUNTING_SET'; progress: CountingProgress | null }
   | { type: 'NOW_PLAYING_SET'; np: NowPlaying | null }
@@ -345,10 +348,18 @@ function withTimeline(prev: AppState, next: AppState, action: Action): AppState 
   }
 
   // a counting round is ONE line in the story, not one per player
-  if (countedPlayers > 0) events.push({ id: uid(), at, kind: 'count', amount: countedTotal });
+  let earlier = next.timeline;
+  if (countedPlayers > 0) {
+    const since = action.type === 'LEDGER_SET_CHIPS_MANY' ? action.since : undefined;
+    if (since !== undefined) {
+      earlier = earlier.filter((e) => e.kind !== 'count' || e.at < since);
+      countedTotal = next.ledger.reduce((sum, p) => sum + ((p.countedAt ?? 0) >= since ? p.chips || 0 : 0), 0);
+    }
+    events.push({ id: uid(), at, kind: 'count', amount: countedTotal });
+  }
 
   if (!events.length) return next;
-  return { ...next, timeline: [...next.timeline, ...events].slice(-TIMELINE_MAX) };
+  return { ...next, timeline: [...earlier, ...events].slice(-TIMELINE_MAX) };
 }
 
 function baseReducer(state: AppState, action: Action): AppState {
@@ -765,6 +776,7 @@ function baseReducer(state: AppState, action: Action): AppState {
       // a whole counting round commits in ONE dispatch → one render, one TV push
       const byId = new Map(action.entries.map((e) => [e.id, e.chips]));
       const at = Date.now();
+      const since = action.since ?? Infinity;
       /* Every still-playing player gets a point, not only the ones in `entries` —
          somebody whose stack was typed on its own would otherwise build up a longer
          trail than the rest, and the trend lines stopped being comparable (the
@@ -784,7 +796,8 @@ function baseReducer(state: AppState, action: Action): AppState {
           return {
             ...p,
             chips,
-            chipHistory: pushTrail(p.chipHistory, { at, chips: chips ?? 0, base: breakEven(p, state.settings.unitValue || 0.01) }),
+            // the point this same round has already left is moved, not followed by another one
+            chipHistory: pushTrail(p.chipHistory?.filter((c) => c.at < since), { at, chips: chips ?? 0, base: breakEven(p, state.settings.unitValue || 0.01) }),
             countedAt: counted ? at : p.countedAt,
           };
         }),

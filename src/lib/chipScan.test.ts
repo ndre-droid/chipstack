@@ -1,5 +1,5 @@
 import {
-  byColor, chipsForGap, codeOf, costOf, countPrompt, findPrompt, fromBase32, judge, matchPlayers, packOrder, packResult,
+  byColor, chipsFor, chipsForGap, codeOf, costOf, countPrompt, findPrompt, fromBase32, judge, matchPlayers, packOrder, packResult,
   parseScanLink, readFound, readOrder, scanChips, toBase32, unitsOf, unpackResult,
 } from './chipScan.ts';
 import { CHIP_SET_PRESETS } from './chipSetPresets.ts';
@@ -67,6 +67,10 @@ console.log('\na gap in the sum');
   ok(chipsForGap(25, nash)?.chip.color === 'green' && chipsForGap(-10, nash)?.chip.color === 'cyan', 'a gap of one chip names the chip');
   ok(chipsForGap(15, nash)?.n === 3 && chipsForGap(15, nash)?.chip.color === 'red', 'three of them still');
   ok(chipsForGap(0, nash) === null && chipsForGap(37, nash) === null, 'no gap, or none a single colour explains');
+  const rest = chipsFor(1240, nash)!;
+  ok(unitsOf(rest, nash) === 1240 && rest.reduce((n, p) => n + p.n, 0) === 6, 'what is left on the table, in as few chips as possible');
+  ok(chipsFor(0, nash)?.length === 0, 'nothing left is nothing');
+  ok(chipsFor(12, nash.filter((c) => c.value >= 5)) === null, 'an amount these chips cannot make is not made up');
 }
 
 console.log('\nwhat it cost');

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { IconCamera, IconCheck, IconClose, IconPlus } from './Icons';
+import { IconCamera, IconCheck, IconClose, IconPlus, IconShare } from './Icons';
 import Viewfinder from './Viewfinder';
 import { useBackHandler } from '../lib/backHandler';
 import { cameraWorthTrying } from '../lib/camera';
-import { chipsForGap, SCAN_COLORS, unitsOf, type ScanChip, type ScanColor } from '../lib/chipScan';
+import { chipsFor, chipsForGap, SCAN_COLORS, unitsOf, type Part, type ScanChip, type ScanColor } from '../lib/chipScan';
 import type { Photo } from '../lib/scanRun';
 import {
-  addRow, canRetry, checkShot, editRow, hasNumbers, holdRound, isBusy, lookAgain, openRound, openStacks, retryShot, takeShot, useShots, useStanding,
+  addRow, canRetry, checkShot, editRow, hasNumbers, holdRound, isBusy, lookAgain, openRound, openStacks, photoOf, retryShot, takeShot, useShots, useStanding,
   type HowToCount, type Shot, type ShotRow,
 } from '../lib/scanSession';
 import { fmtMoney, fmtNum } from '../lib/money';
@@ -35,6 +35,33 @@ export interface PhotoFinish {
   over: boolean;
 }
 
+/** The numbers of a photo as a file name: what it is, and what the phone took it for. */
+const whatItIs = (s: Shot) => {
+  const name = (rows: { color: ScanColor; n: number }[]) => rows.map((r) => `${r.color}${r.n}`).join('+');
+  const stacks = [...new Set(s.rows.map((r) => r.stack))].sort((a, b) => a - b);
+  const saw = (s.seen ?? []).map((x) => name((x.counts[0]?.runs ?? []).map((n, i) => ({ color: x.colors[i], n }))));
+  return `chips_${stacks.map((k) => name(s.rows.filter((r) => r.stack === k))).join('_')}__saw_${saw.join('_')}.jpg`;
+};
+
+/** What a camera that counts by itself has to know. */
+export interface LiveCamera {
+  /** everybody at the table, in seating order */
+  players: PhotoPlayer[];
+  /** whose stacks come first */
+  first: string;
+  /** just this one, again */
+  only: boolean;
+  /** one player is left and everybody else is beyond doubt: this is what must be theirs */
+  rest: { id: string; units: number; parts: Part[] } | null;
+  /** a player has been counted: how many so far, who, and how much it is */
+  onShot?: (count: number, player: PhotoPlayer, units?: number) => void;
+  onClose: () => void;
+  /** show the numbers so far, and the other ways of counting */
+  onList: () => void;
+  /** nobody is left */
+  onDone: () => void;
+}
+
 /**
  * Counting the table by photo: a list of players, a camera button, a sum.
  *
@@ -44,11 +71,13 @@ export interface PhotoFinish {
  * as props; the photos themselves live in lib/scanSession, which goes on counting when
  * this sheet is closed.
  *
- * There are two cameras. Where a page may use one, a viewfinder of our own takes a photo
- * per tap (components/Viewfinder); everywhere else the phone's camera app does it.
+ * There are three cameras. In the app the picture stays on and is counted while the phone
+ * is pointed at the stacks (`live`, components/LiveView); on the page in Claude a viewfinder
+ * takes a photo per tap (components/Viewfinder); where neither works, the phone's own
+ * camera app does it.
  */
 export default function PhotoCount({
-  t, lang, players, chips, unit, currency, total, how, viewfinder = false, foot, extra, finish, onClose, onShot,
+  t, lang, players, chips, unit, currency, total, how, live, viewfinder = false, foot, extra, finish, onClose, onShot, onShare, onWalked,
 }: {
   t: (key: string, vars?: Record<string, string | number>) => string;
   lang: Lang;
@@ -61,6 +90,9 @@ export default function PhotoCount({
   total: number | null;
   /** null: there is nobody to ask here, only results to look at */
   how: HowToCount | null;
+  /** a camera that counts by itself while it is pointed at the stacks; then this list is
+      only what comes after it */
+  live?: (to: LiveCamera) => ReactNode;
   /** this place may show the camera itself */
   viewfinder?: boolean;
   /** small print under the list */
@@ -70,20 +102,28 @@ export default function PhotoCount({
   /** the button that takes the numbers home */
   finish: (f: PhotoFinish) => ReactNode;
   onClose?: () => void;
-  /** a photo was just taken: how many so far, and of whom */
-  onShot?: (count: number, player: PhotoPlayer) => void;
+  /** a photo was just taken: how many so far, of whom, and what it came to if that is known */
+  onShot?: (count: number, player: PhotoPlayer, units?: number) => void;
+  /** a photo that was counted wrong is worth more than a hundred that were not */
+  onShare?: (photo: Blob, name: string) => void;
+  /** The walk with the live camera is over and there is nothing left to look at. */
+  onWalked?: (f: PhotoFinish) => void;
 }) {
   const shots = useShots();
   const standing = useStanding();
   const [openId, setOpenId] = useState<string | null>(null);
-  /** whose stacks the viewfinder is asking for; null: it is closed */
-  const [aim, setAim] = useState<PhotoPlayer[] | null>(null);
+  /** whose stacks the camera is asking for; null: it is closed */
+  const [aim, setAim] = useState<PhotoPlayer[] | null>(() => (live && players.length && !players.some((p) => shots[p.id]) ? players : null));
+  /** ...only this one, again */
+  const [again, setAgain] = useState(false);
+  /** the live camera has just been closed: is there anything left to do here? */
+  const [walked, setWalked] = useState(false);
   const [own, setOwn] = useState(() => viewfinder && cameraWorthTrying());
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   /** whose photo the camera is about to bring back */
   const target = useRef<string | null>(null);
-  useBackHandler(true, () => onClose?.());
+  useBackHandler(aim === null, () => onClose?.()); // the camera has a way back of its own
   useBackHandler(openId !== null, () => setOpenId(null));
 
   const money = (units: number) => fmtMoney(units * unit, currency, lang);
@@ -100,13 +140,18 @@ export default function PhotoCount({
   useEffect(() => {
     openRound({ ids: players.map((p) => p.id), before: players.map((p) => p.before), chips, total, how });
   }, [players, chips, total, how]);
-  useEffect(() => { holdRound(aim !== null); }, [aim]);
+  useEffect(() => { if (aim) holdRound(true); }, [aim]);
   useEffect(() => () => holdRound(false), []);
 
   /** hand the phone over to the camera: for this player, and then for whoever is left */
   const shoot = (p: PhotoPlayer, others: PhotoPlayer[] = []) => {
-    if (own) setAim([p, ...others.filter((o) => o.id !== p.id)]);
+    setAgain(!others.length && hasNumbers(shots[p.id]));
+    if (own || live) setAim([p, ...others.filter((o) => o.id !== p.id)]);
     else pick(p.id, camera.current);
+  };
+  const lower = (over = false) => {
+    setAim(null);
+    holdRound(false, over);
   };
   const pick = (id: string, input: HTMLInputElement | null) => {
     target.current = id;
@@ -129,17 +174,19 @@ export default function PhotoCount({
   };
   const tap = (p: PhotoPlayer) => {
     const s = shots[p.id];
-    if (hasNumbers(s)) setOpenId(p.id);
+    if (hasNumbers(s) && !s.rest) setOpenId(p.id);
+    else if (s?.rest) shoot(p);
     else if (how && canRetry(p.id)) retryShot(p.id, how);
     else if (how && !isBusy(s)) shoot(p, open);
   };
 
   const status = (p: PhotoPlayer, s?: Shot): ReactNode => {
-    if (!s) return how ? t('scan.tap') : '';
+    if (!s) return how ? t(live ? 'live.tap' : 'scan.tap') : '';
     if (s.state === 'failed') return <span className="ph-bad">{t(`scan.err.${s.error ?? 'answer'}`)}</span>;
     if (s.state === 'counting') return s.stacks === 1 ? t('scan.countingOne') : t('scan.counting', { n: s.stacks });
     if (!hasNumbers(s)) return t(`scan.${s.state}`);
     if (s.state === 'checking') return t('scan.checking');
+    if (s.rest) return t('live.wasRest');
     const unsure = openStacks(s);
     if (unsure && over) return <span className="ph-warn">{unsure === 1 ? t('scan.toCheckOne') : t('scan.toCheck', { n: unsure })}</span>;
     const units = unitsOf(s.rows, chips);
@@ -155,10 +202,27 @@ export default function PhotoCount({
   };
 
   const near = gap ? chipsForGap(gap, chips) : null;
+  const suspected = players.find((p) => p.id === standing.suspect);
   const results: PhotoResult[] = done.map((p) => ({
     id: p.id, name: p.name, units: unitsOf(shots[p.id].rows, chips), rows: shots[p.id].rows,
   }));
   const opened = players.find((p) => p.id === openId);
+
+  const left = total === null ? -1 : total - counted;
+  const restIs = open.length === 1 && done.length === players.length - 1 && done.length > 0 && !doubts && left >= 0 ? chipsFor(left, chips) : null;
+
+  /* The camera has been put down. If every stack is beyond doubt, this list has nothing to
+     say that is not in the table already, and nobody should have to close it. */
+  const home = useRef({ onWalked, onClose });
+  home.current = { onWalked, onClose };
+  useEffect(() => {
+    if (!walked || !over) return;
+    setWalked(false);
+    if (!done.length) home.current.onClose?.();
+    else if (!doubts && !(all && gap !== 0 && gap !== null)) home.current.onWalked?.({ results, all, exact, over });
+    // everything it reads belongs to the same picture of the round
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walked, over, shots]);
 
   return (
     <div className="cr-sheet ph-sheet" role="dialog" aria-modal="true" aria-label={t('scan.title')}>
@@ -217,6 +281,7 @@ export default function PhotoCount({
                   <b>{t(gap < 0 ? 'scan.sumShort' : 'scan.sumOver', { money: money(Math.abs(gap)) })}</b>
                   {near && <span>{t('scan.gapIs', { n: near.n, chip: `${t(`scan.color.${near.chip.color}`)} (${fmtNum(near.chip.value, lang)})` })}</span>}
                   {gap < 0 && <span>{t('scan.gapPot')}</span>}
+                  {suspected && <button className="link-btn" onClick={() => setOpenId(suspected.id)}>{t('scan.suspect', { name: suspected.name })}</button>}
                 </p>
               )}
             </div>
@@ -240,7 +305,7 @@ export default function PhotoCount({
         {done.length > 0 && finish({ results, all, exact, over })}
         {how && next && (
           <button className="btn btn-primary ph-snap" onClick={() => shoot(next, open)}>
-            <IconCamera size={22} /> <span>{t('scan.snap', { name: next.name })}</span>
+            <IconCamera size={22} /> <span>{t(live ? 'live.go' : 'scan.snap', { name: next.name })}</span>
           </button>
         )}
       </div>
@@ -250,14 +315,26 @@ export default function PhotoCount({
       <input ref={gallery} className="ph-file" type="file" accept="image/*" multiple tabIndex={-1} aria-hidden
         data-testid="scan-gallery" onChange={(e) => picked(e.currentTarget)} />
 
-      {aim && (
+      {aim && live && live({
+        players,
+        first: aim[0].id,
+        only: again,
+        rest: restIs && { id: open[0].id, units: left, parts: restIs },
+        onShot,
+        onList: () => lower(),
+        onDone: () => { lower(true); setWalked(!again); },
+        // nothing has been counted: this was a tap on the wrong button
+        onClose: () => { if (again || players.some((p) => shots[p.id])) { lower(true); setWalked(!again); } else onClose?.(); },
+      })}
+
+      {aim && !live && (
         <Viewfinder
           t={t}
           sitters={aim}
           onShot={(id, photo) => take(players.find((p) => p.id === id)!, photo)}
-          onClose={() => setAim(null)}
+          onClose={() => lower()}
           onNone={(atOnce) => {
-            setAim(null);
+            lower();
             setOwn(false);
             if (atOnce) pick(aim[0].id, camera.current);
           }}
@@ -275,6 +352,8 @@ export default function PhotoCount({
           over={over}
           fits={standing.fits}
           onAgain={how ? () => { setOpenId(null); shoot(opened); } : undefined}
+          again={t(live ? 'live.again' : 'scan.again')}
+          onShare={onShare && photoOf(opened.id) ? () => onShare(photoOf(opened.id)!.file, whatItIs(shots[opened.id])) : undefined}
           onClose={() => setOpenId(null)}
         />
       )}
@@ -284,7 +363,7 @@ export default function PhotoCount({
 
 /** One player's stacks: what was seen, what was counted, and − / + where it is wrong. */
 function ShotCheck({
-  t, lang, player, shot, chips, money, over, fits, onAgain, onClose,
+  t, lang, player, shot, chips, money, over, fits, onAgain, again, onShare, onClose,
 }: {
   t: (key: string, vars?: Record<string, string | number>) => string;
   lang: Lang;
@@ -296,6 +375,9 @@ function ShotCheck({
   over: boolean;
   fits: boolean;
   onAgain?: () => void;
+  again: string;
+  /** hand the photo on, with the right numbers in its name */
+  onShare?: () => void;
   onClose: () => void;
 }) {
   const [zoom, setZoom] = useState<number | null>(null);
@@ -381,11 +463,17 @@ function ShotCheck({
               <IconPlus size={16} />&nbsp;{t('scan.addStack')}
             </button>
           )}
+          {onShare && (
+            <p className="ph-foot">
+              <button className="link-btn" onClick={onShare}><IconShare size={16} />&nbsp;{t('scan.share')}</button>
+              <br />{t('scan.shareNote')}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="cr-bar ph-bar">
-        {onAgain && <button className="btn btn-ghost" onClick={onAgain}>{t('scan.again')}</button>}
+        {onAgain && <button className="btn btn-ghost" onClick={onAgain}>{again}</button>}
         <button className="btn btn-primary ph-snap" onClick={() => { checkShot(player.id); onClose(); }}>{t('scan.right')}</button>
       </div>
 
@@ -404,7 +492,7 @@ function ShotCheck({
 }
 
 /** Where to hold the phone, drawn: level with the table, looking at the chips' edges. */
-function HowPicture({ label }: { label: string }) {
+export function HowPicture({ label }: { label: string }) {
   const stacks: [ScanColor, number, number][] = [['red', 7, 196], ['cyan', 10, 244], ['green', 5, 292], ['orange', 8, 340]];
   return (
     <svg viewBox="0 0 400 150" role="img" aria-label={label}>

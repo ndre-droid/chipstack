@@ -425,6 +425,7 @@ export interface CountingProgress {
   name: string;
   emoji?: string;
   at: number;      // epoch ms — the TV ignores a stale progress (phone closed the sheet mid-round)
+  amount?: number; // what this player has just been counted at, in money, where it is known at once
 }
 
 /**

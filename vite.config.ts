@@ -106,6 +106,13 @@ export default defineConfig({
                   handler: 'CacheFirst',
                   options: { cacheName: 'chipstack-chip-3d', expiration: { maxEntries: 8 } },
                 },
+                /* The phone's eye for chip stacks (src/eye, 570 kB): only a phone that
+                   counts with the camera needs it, and never the TV. */
+                {
+                  urlPattern: /\/finder-[^/]*\.(wasm|bin)$/,
+                  handler: 'CacheFirst',
+                  options: { cacheName: 'chipstack-eye', expiration: { maxEntries: 4 } },
+                },
               ],
             },
           }),

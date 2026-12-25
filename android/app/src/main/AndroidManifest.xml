@@ -63,12 +63,11 @@
         </provider>
     </application>
 
-    <!-- Counting stacks by photo asks Android for its camera app (a plain
-         `<input type="file" capture>` in the page). Since Android 11 an app may not
-         even SEE another app it has not named here: the question would come back
-         "there is no camera", and the phone would open the file picker instead.
-         No CAMERA permission on purpose: the system camera takes the picture, and
-         declaring the permission would make Android demand it for that as well. -->
+    <!-- Where the live camera does not work, counting stacks by photo asks Android for
+         its camera app (a plain `<input type="file" capture>` in the page). Since
+         Android 11 an app may not even SEE another app it has not named here: the
+         question would come back "there is no camera", and the phone would open the file
+         picker instead. -->
     <queries>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
@@ -84,6 +83,13 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Counting stacks: the camera stays on while the phone is carried round the table,
+         and the counting happens on the phone (components/LiveView). Capacitor asks for it
+         the first time the page wants the camera. Not required: a tablet without a camera
+         can still run the rest. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Haptics. navigator.vibrate() is a silent no-op in the WebView without this,
          which is why the ruler's per-chip buzz never fired in the APK. -->
     <uses-permission android:name="android.permission.VIBRATE" />

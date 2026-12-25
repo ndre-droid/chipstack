@@ -1,10 +1,14 @@
-import { countPrompt, findPrompt, judge, readFound, type FoundStack, type Look, type ScanColor } from './chipScan.ts';
+import { countPrompt, findPrompt, judge, readFound, type FoundStack, type Look, type ScanChip, type ScanColor } from './chipScan.ts';
 import type { Seen } from './chipOdds.ts';
 import { cutStrip, loadPhoto, outlined, pixelsOf, shrink, stripPicture, stripSheet, STRIPS_PER_SHEET, toJpeg } from './chipStrip.ts';
+import type { Look as Eye } from './eye.ts';
 import { FOCAL, measure } from './seamEye.ts';
 
 /**
- * The two questions Claude is asked about a photo, and what the phone does around them.
+ * What happens to one photo: who finds the stacks in it, and who looks again.
+ *
+ * In the app the phone does all of it by itself (lib/eye). The rest of this file is for
+ * where Claude is asked instead: the two questions, and what the phone does around them.
  *
  * Who is asked is not decided here: `ask` is either the Claude API with the person's
  * own key (lib/claudeApi.ts) or Claude on the page that runs on their plan
@@ -21,6 +25,7 @@ export type ScanErrorCode =
   | 'busy'      // too many questions, or Claude is overloaded
   | 'refused'   // the page or the account may not ask Claude
   | 'answer'    // the answer could not be read
+  | 'eye'       // the phone's own eye would not start
   | 'stopped';
 
 export class ScanError extends Error {
@@ -46,7 +51,7 @@ export interface Photo {
 
 export interface FoundPhoto {
   /** from left to right */
-  stacks: { found: FoundStack; seen: Seen }[];
+  stacks: { found: FoundStack; seen: Seen; rungs?: number[] }[];
   /** the photo with the stacks outlined */
   picture: string;
   /** one enlarged strip per stack, with a tick at every edge the phone has found */
@@ -68,6 +73,34 @@ const opened = async (file: Blob) => {
 };
 /** a 12-megapixel canvas is 48 MB; do not wait for the garbage collector with five of them */
 const close = (c: HTMLCanvasElement) => { c.width = c.height = 0; };
+
+/** What the phone's eye has to know about the chips. */
+export const whichChips = (chips: ScanChip[]) => ({ colors: chips.map((c) => c.color), odds: chips.map((c) => c.odds ?? 1) });
+
+/** The phone alone: it finds the stacks, names their colours and counts them. */
+export async function seeStacks(photo: Photo, chips: ScanChip[], eye: Eye): Promise<FoundPhoto> {
+  const picture = await opened(photo.file);
+  try {
+    const { stacks } = await eye(await createImageBitmap(picture), {
+      ...whichChips(chips),
+      focal: photo.focal ? photo.focal * picture.scale : FOCAL * Math.max(picture.width, picture.height),
+    }).catch(() => { throw new ScanError('eye'); });
+    if (!stacks.length) throw new ScanError('nostack');
+    return { stacks, ...(await pictures(picture, stacks)) };
+  } finally {
+    close(picture);
+  }
+}
+
+/** The photo with the stacks marked, and every stack enlarged: for whoever has to check. */
+export async function pictures(picture: HTMLCanvasElement, stacks: { found: FoundStack; rungs?: number[] }[]) {
+  const strips: string[] = [];
+  for (const s of stacks) {
+    strips.push(stripPicture(cutStrip(picture, s.found, 0), s.rungs));
+    await breathe();
+  }
+  return { picture: outlined(picture, stacks.map((s) => s.found)), strips };
+}
 
 /** One question per photo: where are the stacks? Then the phone counts them itself. */
 export async function findStacks(
@@ -92,11 +125,6 @@ export async function findStacks(
       breathe,
     );
     if (signal?.aborted) throw new ScanError('stopped');
-    const strips: string[] = [];
-    for (const [i, f] of found.entries()) {
-      strips.push(stripPicture(cutStrip(picture, f, 0), measured[i].counts[0]?.rungs));
-      await breathe();
-    }
     return {
       stacks: found.map((f, i) => ({
         found: f,
@@ -110,8 +138,7 @@ export async function findStacks(
           looks: [],
         },
       })),
-      picture: outlined(picture, found),
-      strips,
+      ...(await pictures(picture, found.map((f, i) => ({ found: f, rungs: measured[i].counts[0]?.rungs })))),
     };
   } finally {
     close(picture);

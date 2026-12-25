@@ -18,7 +18,7 @@ type Style = 'solo' | 'pass' | 'photo';
  * There are three honest ways to count a table and they need different screens, not a
  * setting buried three taps deep: ONE person holds the phone and divides the pot by eye
  * (StackShareRound), the phone goes ROUND and everybody counts their own pile
- * (PassAroundRound), or somebody takes a photo of every pile and Claude counts
+ * (PassAroundRound), or somebody points the camera at every pile and the phone counts
  * (PhotoRound). A table does the same thing every week, so the answer is asked once and
  * then remembered — with a way back on every screen, because the night one player is
  * missing is the night you swap.
@@ -34,7 +34,7 @@ export default function CountRound({
 }: {
   levelIdx?: number | null;
   onClose: () => void;
-  onUndoable?: (previous: LedgerSnapshot) => void;
+  onUndoable?: (previous: LedgerSnapshot, label?: string) => void;
   /** the button that was pressed already said how */
   start?: Style;
 }) {
@@ -57,7 +57,7 @@ export default function CountRound({
 
   if (style === 'pass') return <PassAroundRound {...round} />;
   if (style === 'solo') return <StackShareRound {...round} />;
-  if (style === 'photo') return <PhotoRound onClose={onClose} onUndoable={onUndoable} onSwitchStyle={ask} />;
+  if (style === 'photo') return <PhotoRound levelIdx={levelIdx} onClose={onClose} onUndoable={onUndoable} onSwitchStyle={ask} />;
 
   return (
     <div className="cr-sheet" role="dialog" aria-modal="true">

@@ -1,9 +1,10 @@
 /**
- * Counting the chips of a stack without asking anybody: the phone's own eye.
+ * Counting the chips of a stack without asking anybody.
  *
- * Claude says where the stacks stand and what colour they are (one question per photo).
- * How MANY chips there are is a measurement, not a question of understanding, and a
- * phone can do it in the time it takes to blink:
+ * Where the stacks stand and what colour they are is said by somebody else: the phone's own
+ * network (lib/stackFinder) or Claude (one question per photo). How MANY chips there are is
+ * a measurement, not a question of understanding, and a phone can do it in the time it
+ * takes to blink:
  *
  *  1. Cut the stack out upright, and undo the perspective. Seen from above, every seam
  *     between two chips is an arc; bend the picture until the arcs are level and the
@@ -13,12 +14,12 @@
  *  2. Try every number of chips: where would the seams have to be, and is there one?
  *     (dynamic programming over the spacing, so a crooked stack is allowed to be crooked)
  *  3. Weigh what speaks for the best few numbers against each other. The weights were
- *     fitted on rendered photos with known stacks, blurred, darkened and with the same
- *     mistakes in the positions that Claude's answers have.
+ *     fitted on rendered photos with known stacks, blurred, darkened and with the mistakes
+ *     in the positions that whoever pointed at them usually makes (`Habits`).
  *
- * It does not have to be right every time. It says how sure it is, the money on the table
- * is a check on the whole round, and what is still open after that goes to Claude — see
- * lib/scanSession.ts. Measured in docs/superpowers/specs/2026-12-24-live-stacks.md.
+ * It does not have to be right every time. It says how sure it is, and the money on the
+ * table is a check on the whole round — see lib/scanSession.ts. Measured in
+ * docs/superpowers/specs/2026-12-24-live-stacks.md and 2026-12-25-phone-counts-alone.md.
  *
  * Pure: numbers in, numbers out, no canvas.
  */
@@ -54,7 +55,7 @@ export interface Pixels {
   height: number;
   get: (x: number, y: number, w: number, h: number) => { data: ArrayLike<number>; width: number; height: number };
 }
-/** where a stack stands, 0–1000 on both axes, and what Claude has said about it */
+/** where a stack stands, 0–1000 on both axes, and what has been said about it */
 export interface Spot {
   top: [number, number];
   bottom: [number, number];
@@ -72,8 +73,12 @@ export interface Count {
   runs: number[];
   /** there is a second colour in it that nobody has mentioned */
   hidden: boolean;
-  /** where the edges of the chips are, from 0 at Claude's upper point to 1 at the lower one */
+  /** where the edges of the chips are, from 0 at the upper point to 1 at the lower one */
   rungs: number[];
+  /** what spoke for this number, in the order of the weights: for whoever fits them */
+  evidence: number[];
+  /** the colour of every chip from top to bottom, hue first: see `chipColours` */
+  chips: number[][];
 }
 export interface Measured {
   /** best first */
@@ -86,7 +91,7 @@ export interface Measured {
 interface Patch {
   a: Float32Array;
   rows: number;
-  /** height of the stack between Claude's two points, in level chips */
+  /** height of the stack between the two points, in level chips */
   chips: number;
   /** height of one chip over the distance to it: how strong the perspective is */
   near: number;
@@ -221,14 +226,19 @@ interface Levels {
   slope: Float64Array[];
 }
 
-function level(p: Patch): Levels {
+/** how far from the angle of the last look the next one may be */
+const TURNED = rad(7.1);
+
+function level(p: Patch, last?: number): Levels {
   const { a, rows } = p;
   const sharp = ZOOMS.map(() => new Float64Array(ANGLES.length));
   const slope = ZOOMS.map(() => new Float64Array(ANGLES.length));
   const m = new Float64Array(rows * 3);
   const inside = rows > 2 * EDGE + 4;
   ZOOMS.forEach((zoom, z) => {
+    if (last !== undefined && z) return;
     ANGLES.forEach((angle, i) => {
+      if (last !== undefined && Math.abs(angle - last) > TURNED) return;
       const { bend } = view(rows, angle, p.near * zoom);
       for (const s of SLOPES) {
         // straighten and average in one go; the straight picture itself is not needed yet
@@ -300,7 +310,7 @@ const percentile = (values: ArrayLike<number>, p: number) => {
 
 const NEVER = -1e9;
 
-function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<typeof view>): Ladder {
+function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<typeof view>, by: Habits): Ladder {
   const N = p.rows;
   const groups = Array.from({ length: GROUPS }, (_, g) => edges(rowMeans(straight, N, g * 5, g * 5 + 5)));
   /* A seam runs all the way across, the print on the top face does not: judge the
@@ -343,13 +353,13 @@ function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<type
   const step = raw.map((v) => Math.min(2.5, v / usual) - 1);
 
   /* Dynamic programming: `cur[y]` is the best way to have stood on k rungs, the last of
-     them at row y. Claude's two points pull at the first and the last one — with the
-     habits those answers have: the upper point a little low, the lower a little high. */
+     them at row y. The two points that were given pull at the first and the last one, as
+     hard as they can be trusted, and where they usually turn out to be. */
   const from = new Float64Array(N);
   const to = new Float64Array(N);
   for (let y = 0; y < N; y++) {
-    from[y] = seam[y] + step[y] - 1.6 * ((y - first) / V + 0.15) ** 2;
-    to[y] = step[y] - 3 * ((y - last) / V - 0.13) ** 2;
+    from[y] = seam[y] + step[y] - by.top.pull * ((y - first) / V - by.top.at) ** 2;
+    to[y] = step[y] - by.bottom.pull * ((y - last) / V - by.bottom.at) ** 2;
   }
   const most = Math.min(45, Math.floor(p.chips / 0.62) + 3);
   const fit = HEIGHTS.map(() => new Float64Array(most + 1).fill(NEVER));
@@ -544,7 +554,16 @@ function rims(L: Ladder, y: number): [number, number] {
   return [farRim(y) - strength(() => y), behind >= 1 ? farRim(behind) : 1];
 }
 
-/** weight ÷ spread of every piece of evidence; fitted by the script named in the spec */
+/** What can be expected of whoever has pointed at the stacks. */
+export interface Habits {
+  /** where the real edge is, seen from the point that was given (in chips, downwards), and
+      how much that is worth */
+  top: { at: number; pull: number };
+  bottom: { at: number; pull: number };
+  /** weight ÷ spread of every piece of evidence; fitted by the scripts named in the specs */
+  weights: readonly number[];
+}
+/** Claude, in a whole photo: the upper point a little low, the lower a little high. */
 export const WEIGHTS: readonly number[] = [
   0.2573, 0.2974, -0.1794, -1.682, -0.0304, -0.3024, -1.279, 0.6157,
   0.2332, 0.3386, 0.4652, 0.214, 0.04241, 0.112, -0.9358, -1.663,
@@ -552,6 +571,20 @@ export const WEIGHTS: readonly number[] = [
   -0.2994, -0.004445, -0.05798, 0.7434, -0.9226, -0.1221, -3.433, -1.705,
   -0.1787, 0.5642,
 ];
+
+export const CLAUDE: Habits = { top: { at: -0.15, pull: 1.6 }, bottom: { at: 0.13, pull: 3 }, weights: WEIGHTS };
+/** The phone's own network (lib/stackFinder); fitted by docs/live-stacks/finder/fit.py. */
+export const EYE: Habits = {
+  top: { at: 0, pull: 4 },
+  bottom: { at: 0, pull: 4 },
+  weights: [
+    0.1205, 0.5242, -0.1306, -1.944, -0.03064, 0.1941, 0.3437, 0.5004,
+    -0.03373, -0.09717, 0.5595, 0.08921, -0.6438, 0.09491, -1.893, -1.622,
+    0.6619, -0.8335, -0.4237, -0.5227, 0.00474, 0.2421, 0.2372, 0.2393,
+    -0.316, -0.5045, -0.6562, 0.7738, 0.2191, 0.2969, 2.128, -0.148,
+    0.1053, 0.5356,
+  ],
+};
 
 /** The colour of every chip of a line-up, hue first, so that a shadow is not a new colour. */
 function chipColours(L: Ladder, at: number[]): number[][] {
@@ -640,12 +673,17 @@ export async function measure(
   focal = FOCAL * Math.max(photo.width, photo.height),
   /** called between two stacks, so that a phone can draw a frame in the meantime */
   breathe: () => Promise<void> = () => Promise.resolve(),
+  /** the angle (degrees) the same table was just seen at: only its surroundings are tried,
+      which takes a seventh of the time */
+  last?: number,
+  /** who has pointed at them */
+  by: Habits = CLAUDE,
 ): Promise<Measured[]> {
   if (!spots.length) return [];
   const stacks: { patch: Patch; levels: Levels; weight: number }[] = [];
   for (const s of spots) {
     const patch = cut(photo, s, focal);
-    stacks.push({ patch, levels: level(patch), weight: Math.min(1, 0.4 + patch.chips / 8) });
+    stacks.push({ patch, levels: level(patch, last === undefined ? undefined : rad(Math.min(46, Math.max(0, last)))), weight: Math.min(1, 0.4 + patch.chips / 8) });
     await breathe();
   }
   const peak = (l: Levels) => Math.max(1e-12, ...l.sharp.map((s) => s[top(s)]));
@@ -682,7 +720,7 @@ export async function measure(
     const i = top(score);
     const angle = ANGLES[i] + between(score, i) * rad(2);
     const seen = view(patch.rows, angle, near);
-    ladders.push({ ladder: climb(straighten(patch, seen.bend, levels.slope[zoom][i]), patch, seen), angle });
+    ladders.push({ ladder: climb(straighten(patch, seen.bend, levels.slope[zoom][i]), patch, seen, by), angle });
     await breathe();
   }
 
@@ -709,9 +747,10 @@ export async function measure(
     if (!found.length) return { counts: [], angle: (angle * 180) / Math.PI };
     const guess = spots[i].guess ?? found[0].n;
     const lines = found.map((c) => ladder.rungs(c.q, c.n));
-    const colours = lines.map((at) => cutRuns(chipColours(ladder, at), spots[i].runs ?? 1));
-    const marks = lines.map((at, j) =>
-      evidence(ladder, at, found[j].s, height, guess, colours[j]).reduce((s, v, w) => s + v * (WEIGHTS[w] ?? 0), 0));
+    const chips = lines.map((at) => chipColours(ladder, at));
+    const colours = chips.map((c) => cutRuns(c, spots[i].runs ?? 1));
+    const spoke = lines.map((at, j) => evidence(ladder, at, found[j].s, height, guess, colours[j]));
+    const marks = spoke.map((e) => e.reduce((s, v, w) => s + v * (by.weights[w] ?? 0), 0));
     const over = Math.max(...marks);
     const odds = marks.map((m) => Math.exp(m - over));
     const sum = odds.reduce((s, v) => s + v, 0);
@@ -724,6 +763,8 @@ export async function measure(
           runs: colours[j].runs,
           hidden: colours[j].runs.length < 2 && colours[j].far > ANOTHER,
           rungs: lines[j].map((y) => (y - MARGIN * V) / (ladder.n - 2 * MARGIN * V)),
+          evidence: spoke[j],
+          chips: chips[j],
         }))
         .sort((x, y) => y.p - x.p),
     };

@@ -24,6 +24,11 @@ export interface Reading {
 export interface Seen {
   /** Claude, in the whole photo: the colours from top to bottom */
   colors: ScanColor[];
+  /** what the colours could be instead, with how likely each line-up is (the first one is
+      `colors`); missing if whoever named them did not say */
+  tints?: { colors: ScanColor[]; p: number }[];
+  /** what the edge of the chips looks like, for each of the `colors` (lib/chipLight) */
+  tones?: number[][];
   /** ... and how many chips it took it for */
   guess: number | null;
   /** nothing stands in front of it */
@@ -48,11 +53,15 @@ export interface Seen {
  *  - it may only choose between things that were seen. If it takes a number hardly anybody
  *    believed in to make the table add up, that stack gets a closer look first;
  *  - if the phone has turned out not to be good at this tonight, every stack gets one.
+ *
+ * `alone`: there is nobody to take a closer look but the people at the table. If the sum is
+ * off, that is mostly chips in the pot or a buy-in nobody has entered, and asking them to
+ * check all twenty stacks for it would be worse than being a chip off: `suspect` names one.
  */
-export const isSure = (s: { p: number; own: number; looks: number }, round: Pick<Verdict, 'fits' | 'faith' | 'total'>) => {
+export const isSure = (s: { p: number; own: number; looks: number }, round: Pick<Verdict, 'fits' | 'faith' | 'total'>, alone = false) => {
   if (round.fits) return s.p >= 0.88 && s.own >= 0.25 && (s.looks > 0 || round.faith > 0.5);
   // the money says something is wrong; without any money there is nothing to say so
-  return s.p >= (round.total ? 0.97 : 0.93);
+  return s.p >= (round.total && !alone ? 0.97 : 0.93);
 };
 /** ...and with that many stacks, "every one of them quite sure" is still not "all of them" */
 export const isDone = (v: Verdict) => v.stacks.every((s) => isSure(s, v)) && (!v.fits || v.all >= 0.9);
@@ -65,12 +74,15 @@ export const isDone = (v: Verdict) => v.stacks.every((s) => isSure(s, v)) && (!v
  */
 const TRUST = [0.97, 0.85, 0.5];
 const PRIOR = [0.6, 0.28, 0.12];
+/** The live count is many looks and not one, and it has been held against real photos of
+    these chips before it was allowed to write anything down (see the spec of 2026-12-25). */
+export const LIVE_PRIOR = [0.9, 0.08, 0.02];
 /** the theories, after so many stacks of these very chips that were proved right or wrong */
-export function trustAfter(hits: number, misses: number): number[] {
+export function trustAfter(hits: number, misses: number, prior: readonly number[] = PRIOR): number[] {
   const k = Math.min(1, 60 / Math.max(1, hits + misses)); // an old streak must not drown out a new lamp
   const w = TRUST.map((t, i) => {
     const hit = t * 0.95 + (1 - t) * 0.3;
-    return PRIOR[i] * hit ** (hits * k) * (1 - hit) ** (misses * k);
+    return prior[i] * hit ** (hits * k) * (1 - hit) ** (misses * k);
   });
   const sum = w.reduce((a, b) => a + b, 0);
   return w.map((v) => v / sum);
@@ -121,6 +133,12 @@ function options(s: Seen): Options {
   // nothing measured: the first guess, and everything around it
   if (!s.counts.length && best) for (let d = -3; d <= 3; d++) numbers.add(best + d);
   for (const n of numbers) if (n > 0) add(byPhone(n));
+  // the same chips in other colours, where the light leaves that open
+  const tinted = new Map((s.tints ?? []).filter((c) => c.colors.length === s.colors.length).map((c) => [c.colors.join(), c.p]));
+  for (const c of s.tints ?? []) {
+    if (c.colors.length !== s.colors.length || c.colors.join() === seen || c.p < 0.005) continue;
+    for (const n of numbers) add(n > 0 ? (byPhone(n)?.map((p, i) => ({ ...p, color: c.colors[i] })) ?? null) : null);
+  }
   // colours, or a border between them, that only a closer look has seen
   for (const l of s.looks) {
     if (!l.parts.length) continue;
@@ -132,7 +150,7 @@ function options(s: Seen): Options {
   const base = parts.map((list) => {
     const n = chipsIn(list);
     const colors = colorsOf(list);
-    let p = colors === seen ? (s.hidden ? 0.45 : 0.97) : 0.05;
+    let p = tinted.has(colors) ? 0.97 * Math.max(0.003, tinted.get(colors)!) : colors === seen ? (s.hidden ? 0.45 : 0.97) : 0.05;
     const mine = byPhone(n);
     if (list.length > 1 && colors === seen && mine) p *= same(mine, list) ? 0.9 : 0.1;
     for (const l of s.looks) {
@@ -169,6 +187,29 @@ export interface Verdict {
   faith: number;
   /** how likely it is that every single one of them is right */
   all: number;
+}
+
+/**
+ * The sum is off by `gap` (what is missing). Is there a stack for which the second thing the
+ * phone saw would close exactly this gap? Then that is where to look first.
+ */
+export function suspect(seen: Seen[], taken: Part[][], chips: ScanChip[], gap: number): number | null {
+  let best = 0.0005; // less than that is not a doubt, it is noise
+  let at: number | null = null;
+  seen.forEach((s, k) => {
+    if (s.fixed || !taken[k]?.length) return;
+    const now = unitsOf(taken[k], chips);
+    const closes = (parts: Part[], p: number) => {
+      if (p > best && key(unitsOf(parts, chips) - now) === key(gap)) {
+        best = p;
+        at = k;
+      }
+    };
+    const colors = taken[k].map((p) => p.color);
+    for (const c of s.counts) if (c.runs.length === colors.length) closes(colors.map((color, i) => ({ color, n: c.runs[i] })), c.p);
+    for (const c of s.tints ?? []) if (c.colors.length === colors.length) closes(taken[k].map((p, i) => ({ color: c.colors[i], n: p.n })), c.p);
+  });
+  return at;
 }
 
 /** the sums of money are compared as whole thousandths of a chip point */

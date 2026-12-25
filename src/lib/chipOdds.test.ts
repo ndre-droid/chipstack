@@ -1,4 +1,4 @@
-import { isDone, isSure, trustAfter, weighTable, type Seen } from './chipOdds.ts';
+import { isDone, isSure, LIVE_PRIOR, suspect, trustAfter, weighTable, type Seen } from './chipOdds.ts';
 import { scanChips, type Look, type Part, type ScanColor } from './chipScan.ts';
 import { CHIP_SET_PRESETS } from './chipSetPresets.ts';
 
@@ -101,6 +101,26 @@ console.log('\nwhat a person has said');
   ok(took(v) === 'red11 green10' && v.fits, 'is not up for discussion, and helps to settle the rest');
   ok(weighTable([], nash, money(100)).stacks.length === 0, 'an empty table is no table');
   ok(!isDone(weighTable([seen('red', [])], nash, money(5))), 'and a stack nobody could count is not done');
+}
+
+console.log('\nthe phone on its own, live');
+{
+  const live = (color: ScanColor, n: number, p: number, tint = 1, or: ScanColor = 'orange') =>
+    seen(color, [[n, p], [n + 1, (1 - p) * 0.7], [n - 1, (1 - p) * 0.3]], { tints: [{ colors: [color], p: tint }, { colors: [or], p: 1 - tint }] });
+  const alone = (s: Seen[], units?: number) => weighTable(s, nash, units === undefined ? null : money(units), LIVE_PRIOR);
+  const good = alone([live('red', 12, 0.99, 0.995), live('black', 7, 0.99, 0.995)]);
+  ok(good.stacks.every((s) => isSure(s, good, true)), 'many clear looks are enough to write a stack down');
+  const dim = alone([live('red', 12, 0.99, 0.9)]);
+  ok(!isSure(dim.stacks[0], dim, true), 'a colour that could be another one is not');
+  const pot = alone([live('red', 12, 0.99, 0.995), live('green', 9, 0.99, 0.995)], 60 + 225 + 850);
+  ok(!pot.fits && pot.stacks.every((s) => isSure(s, pot, true) && !isSure(s, pot)), 'money that is still in the pot does not make every stack doubtful');
+  const one = alone([live('red', 12, 0.99, 0.995), live('green', 9, 0.985, 0.995)], 60 + 225 + 25);
+  ok(took(one) === 'red12 green10' && !isSure(one.stacks[1], one, true), 'a chip the money puts there, against the phone, has to be looked at');
+  const list = [live('red', 12, 0.9999), live('green', 9, 0.99), live('green', 14, 0.9999)];
+  const parts: Part[][] = [[{ color: 'red', n: 12 }], [{ color: 'green', n: 9 }], [{ color: 'green', n: 14 }]];
+  ok(suspect(list, parts, nash, 25) === 1, 'one green chip is missing: the green stack that was less clear is the one to look at');
+  ok(suspect(list, parts, nash, 500) === null, 'a missing purple chip is nobody\'s fault here');
+  ok(suspect([live('red', 12, 0.9999, 0.98)], [[{ color: 'red', n: 12 }]], nash, 12 * 45) === 0, 'red that could have been orange explains a gap as well');
 }
 
 if (failed) { console.error(`chipOdds: ${failed} failed`); process.exit(1); }

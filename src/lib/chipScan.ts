@@ -42,6 +42,8 @@ export interface ScanChip {
   /** the denomination it stands for */
   id: string;
   hex: string;
+  /** how likely this colour is to be on the table at all (lib/chipsTonight); 1 if nobody said */
+  odds?: number;
 }
 
 /** so many chips of one colour */
@@ -236,6 +238,20 @@ export function chipsForGap(gap: number, chips: ScanChip[]): { chip: ScanChip; n
     if (chip) return { chip, n };
   }
   return null;
+}
+
+/** An amount in as few chips as possible; null if these chips cannot make it exactly. */
+export function chipsFor(units: number, chips: ScanChip[]): Part[] | null {
+  let left = Math.round(units * 1000);
+  const parts: Part[] = [];
+  for (const c of [...chips].sort((a, b) => b.value - a.value)) {
+    const worth = Math.round(c.value * 1000);
+    const n = worth > 0 ? Math.floor(left / worth) : 0;
+    if (!n) continue;
+    parts.push({ color: c.color, n });
+    left -= n * worth;
+  }
+  return left === 0 ? parts : null;
 }
 
 /* ------------------------------------------------------------------- the bill -- */

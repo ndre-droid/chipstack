@@ -4,21 +4,27 @@ import { fileURLToPath } from 'node:url';
 import { behindFrame, type Box } from '../src/lib/camera.ts';
 
 /**
- * Counting the table by photo, with a stand-in for Claude.
+ * Counting the table with the camera.
  *
- * What Claude answers is not under test here — it cannot be, there is no key in CI. What
- * is: that a photo goes out as one question, that the phone then counts the stacks itself
- * (for real, on a rendered picture), that the money on the table settles what it can, that
- * only the rest is asked about again, and that the key never ends up anywhere it could
- * travel from.
+ * First the way it is meant to be: a camera that is pointed at the stacks, and a phone that
+ * finds and counts them all by itself - for real, with the network that ships.
  *
- * The picture is a rendered one (docs/live-stacks/scene.py): a single turquoise chip, 14
- * orange ones, 18 black under 1 purple. Where the stacks stand is what Claude Opus 5.6
- * answered when it was shown that picture.
+ * Then the ways around it, for a device that cannot do that (`blind`), with a stand-in for
+ * Claude. What Claude answers is not under test here — it cannot be, there is no key in CI.
+ * What is: that a photo goes out as one question, that the phone then counts the stacks
+ * itself, that the money on the table settles what it can, that only the rest is asked
+ * about again, and that the key never ends up anywhere it could travel from.
+ *
+ * The pictures are rendered ones (docs/live-stacks/scene.py). For the ways around it: a
+ * single turquoise chip, 14 orange ones, 18 black under 1 purple; where the stacks stand is
+ * what Claude Opus 5.6 answered when it was shown that picture. For the camera: 12
+ * turquoise ones, 10 green, 5 orange, 5 purple.
  */
 const PHOTO = fileURLToPath(new URL('./fixtures/stacks.jpg', import.meta.url));
 const KEY = 'sk-ant-test-0000000000000000000000';
 const WORTH = 10 + 14 * 50 + 18 * 100 + 500; // 3010 points, €30.10
+const ROUND = fileURLToPath(new URL('./fixtures/round.jpg', import.meta.url));
+const HELD = 12 * 10 + 10 * 25 + 5 * 50 + 5 * 500; // 3120 points, €31.20
 type Point = [number, number];
 interface Stack { top: Point; bottom: Point; width: number; colors: string[]; n: number; clear: boolean }
 const FOUND: Stack[] = [
@@ -89,9 +95,11 @@ async function standIn(page: Page, { finds = () => FOUND, looks = () => null }: 
   });
   return seen;
 }
+/** a browser from before the phone could look for itself */
+const blind = (page: Page) => page.addInitScript(() => { delete (window as { OffscreenCanvas?: unknown }).OffscreenCanvas; });
 async function openWithKey(page: Page) {
-  await page.getByRole('button', { name: 'Stacks by photo' }).click();
-  await page.getByRole('button', { name: /Right here in the app/ }).click();
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  await page.getByRole('button', { name: /with an API key/ }).click();
   await page.getByRole('textbox', { name: 'API key' }).fill(KEY);
   await page.getByRole('button', { name: 'Save' }).click();
 }
@@ -101,7 +109,118 @@ async function snap(page: Page, name: string) {
   await chooser.setFiles(PHOTO);
 }
 
+/**
+ * A camera that is carried round the table: whoever's name is on the screen, their stacks
+ * swing into the picture. Ben has the same chips as Ann, only the other way round.
+ */
+async function carryCamera(page: Page) {
+  await page.addInitScript((src) => {
+    const c = document.createElement('canvas');
+    c.width = 1080;
+    c.height = 1920;
+    const g = c.getContext('2d')!;
+    const img = new Image();
+    img.src = src;
+    let name = '';
+    let since = 0;
+    const draw = () => {
+      const now = document.querySelector('.lv .vf-who b')?.textContent ?? '';
+      if (now !== name) { name = now; since = performance.now(); }
+      const t = performance.now();
+      const way = Math.max(0, 1 - (t - since) / 2000); // slowly: the runner has to see it move
+      g.fillStyle = '#ab9070';
+      g.fillRect(0, 0, c.width, c.height);
+      if (img.complete && name) {
+        g.save();
+        g.translate(540 + way * 1500 + 4 * Math.sin(t / 300), 800 + 3 * Math.sin(t / 470));
+        if (name.includes('Ben')) g.scale(-1, 1);
+        g.drawImage(img, -390, -157, 780, 314); // with room beside them, or it asks for some
+        g.restore();
+      }
+      requestAnimationFrame(draw);
+    };
+    draw();
+    navigator.mediaDevices.getUserMedia = async () => c.captureStream(20);
+  }, `data:image/jpeg;base64,${readFileSync(ROUND).toString('base64')}`);
+}
+
+/** The colours of these chips are known from the round before (lib/chipLight). */
+const seenBefore = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem('chipstack.scan.light', JSON.stringify({
+    at: Date.now(),
+    known: [{ color: 'cyan', tone: [0.473, 1.159, 1.069] }, { color: 'green', tone: [0.636, 1.38, 0.605] }, { color: 'orange', tone: [1.588, 0.832, 0.283] }, { color: 'purple', tone: [1.119, 0.531, 1.018] }],
+  })));
+
+test('pointed at the stacks, the phone counts them, writes them down and asks for the next player', async ({ page }) => {
+  test.slow(); // the runner looks at a picture for as long as a phone looks at five
+  await seenBefore(page);
+  await seat(page, [player('a', 'Ann', HELD / 100), player('b', 'Ben', HELD / 100)]);
+  await carryCamera(page);
+  const asked: string[] = [];
+  page.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) asked.push(r.url()); });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  const camera = page.getByRole('dialog', { name: 'Camera for the stacks' });
+  await expect(camera).toContainText('1 of 2');
+  // nobody touches anything from here on
+  await expect(camera.getByRole('button', { name: 'Ann: €31.20' })).toBeVisible({ timeout: 80_000 });
+  await expect(camera).toContainText('2 of 2');
+  await expectStacks(page, [HELD, OLD]); // the big screen has Ann's already
+  await expect(camera.getByText('The sum is right to the cent.')).toBeVisible({ timeout: 80_000 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectStacks(page, [HELD, HELD]);
+  // one point in the trail for the whole round
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('chipstack.state.v1')!).ledger as { chipHistory: unknown[] }[]).map((p) => p.chipHistory.length))).toEqual([1, 1]);
+  await expect(page.getByText('All counted, right to the cent')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expectStacks(page, [OLD, OLD]);
+  expect(asked.filter((u) => /anthropic|claude/.test(u))).toEqual([]); // no picture has left the phone
+});
+
+test('one player after a big pot: count, close, done', async ({ page }) => {
+  test.slow();
+  await seenBefore(page);
+  await seat(page, [player('a', 'Ann', 50), player('b', 'Ben', 50), player('c', 'Cem', 50)]);
+  await carryCamera(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  const camera = page.getByRole('dialog', { name: 'Camera for the stacks' });
+  await camera.getByRole('button', { name: 'Ben' }).click();
+  await expect(camera.getByRole('button', { name: 'Ben: €31.20' })).toBeVisible({ timeout: 80_000 });
+  await camera.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('1 stack counted')).toBeVisible();
+  await expectStacks(page, [OLD, HELD, OLD]);
+});
+
+test('the last one does not have to be counted: the rest is theirs, with one tap', async ({ page }) => {
+  test.slow();
+  await seenBefore(page);
+  await seat(page, [player('a', 'Ann', HELD / 100), player('b', 'Ben', 12.4)]);
+  await carryCamera(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  const camera = page.getByRole('dialog', { name: 'Camera for the stacks' });
+  await camera.getByRole('button', { name: 'Rest: €12.40' }).click({ timeout: 80_000 });
+  await expect(camera.getByText('The sum is right to the cent.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectStacks(page, [HELD, 1240]);
+});
+
+test('a photo from the gallery is counted on the phone as well', async ({ page }) => {
+  test.slow();
+  await seat(page, [player('a', 'Ann', WORTH / 100)]);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Count another way' }).click(); // no camera here
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /Photos from the gallery/ }).click()]);
+  await chooser.setFiles(PHOTO);
+  await expect(page.getByText('The sum is right to the cent.')).toBeVisible({ timeout: 40_000 });
+  await expectStacks(page, [WORTH]);
+});
+
 test('one question per photo, the phone counts, and the sum agrees', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', WORTH / 100), player('b', 'Ben', WORTH / 100)]);
   const seen = await standIn(page);
   await page.goto('/');
@@ -116,9 +235,10 @@ test('one question per photo, the phone counts, and the sum agrees', async ({ pa
   await page.getByRole('button', { name: /Ben/ }).click();
   await expect(page.getByText('The sum agrees')).toHaveCount(4); // three stacks, one of them with two colours
   await page.getByRole('button', { name: 'That is right' }).click();
-  await page.getByRole('button', { name: 'Use these stacks' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // what is beyond doubt is in the table already
   await expectStacks(page, [WORTH, WORTH]);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   expect(seen).toHaveLength(2);
   expect(seen[0].body.model).toBe('claude-opus-5-6');
@@ -133,6 +253,7 @@ test('one question per photo, the phone counts, and the sum agrees', async ({ pa
 });
 
 test('a stack the phone is not sure of gets a closer look, and only that one', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', WORTH / 100), player('b', 'Ben', WORTH / 100)]);
   const seen = await standIn(page, { finds: (photo) => (photo ? TOO_LOW : FOUND) });
   await page.goto('/');
@@ -144,12 +265,13 @@ test('a stack the phone is not sure of gets a closer look, and only that one', a
   await expect(page.getByText('Counted again by Claude')).toHaveCount(2); // both colours of that stack
   await expect(page.getByText('The sum agrees')).toHaveCount(2); // and nobody had to look at the others
   await page.getByRole('button', { name: 'That is right' }).click();
-  await page.getByRole('button', { name: 'Use these stacks' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expectStacks(page, [WORTH, WORTH]);
   expect(seen.map((q) => q.find)).toEqual([true, true, false]);
 });
 
 test('a gap is named, a number can be corrected, a refused key says so', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', (WORTH + 25) / 100)]);
   await standIn(page);
   await page.goto('/');
@@ -165,17 +287,18 @@ test('a gap is named, a number can be corrected, a refused key says so', async (
   await page.getByRole('button', { name: 'Green 25' }).click();
   await page.getByRole('button', { name: 'That is right' }).click();
   await expect(page.getByText('The sum is right to the cent.')).toBeVisible();
-  await page.getByRole('button', { name: 'Use these stacks' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expectStacks(page, [WORTH + 25]);
 
   await page.unroute('https://api.anthropic.com/v1/messages');
   await standIn(page, { finds: () => 401 });
-  await page.getByRole('button', { name: 'Stacks by photo' }).click();
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
   await snap(page, 'Ann');
   await expect(page.getByText('The API key was refused.')).toBeVisible();
 });
 
 test('no closer look to be had: the phone\'s numbers stay, and say so', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', (WORTH + 25) / 100)]);
   let refuse = true;
   await standIn(page, { looks: () => (refuse ? 401 : null) });
@@ -192,11 +315,12 @@ test('no closer look to be had: the phone\'s numbers stay, and say so', async ({
 });
 
 test('several photos from the gallery go round the table', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', WORTH / 100), player('b', 'Ben', WORTH / 100), player('c', 'Cem', 5)]);
   await standIn(page);
   await page.goto('/');
   await openWithKey(page);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /From the gallery/ }).click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /Photos from the gallery/ }).click()]);
   expect(chooser.isMultiple()).toBe(true);
   await chooser.setFiles([PHOTO, PHOTO]);
   await expect(page.getByRole('button', { name: /Ann/ })).toContainText('€30.10');
@@ -205,6 +329,7 @@ test('several photos from the gallery go round the table', async ({ page }) => {
 });
 
 test('with a camera in the page it is one tap per player', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', WORTH / 100), player('b', 'Ben', WORTH / 100)]);
   // a camera that sees the table: the picture lies where the frame on the screen is
   await page.addInitScript((src) => {
@@ -247,12 +372,13 @@ test('with a camera in the page it is one tap per player', async ({ page }) => {
   await camera.getByRole('button', { name: 'Photo: Ben' }).click();
   await expect(camera).toHaveCount(0);
   await expect(page.getByText('The sum is right to the cent.')).toBeVisible();
-  await page.getByRole('button', { name: 'Use these stacks' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expectStacks(page, [WORTH, WORTH]);
   expect(seen).toHaveLength(2);
 });
 
 test('photos go on being counted while the game goes on', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', WORTH / 100), player('b', 'Ben', 20)]);
   let release = () => {};
   const held = new Promise<void>((done) => { release = done; });
@@ -262,16 +388,17 @@ test('photos go on being counted while the game goes on', async ({ page }) => {
   await openWithKey(page);
   await snap(page, 'Ann');
   await page.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByText('Photos: 0 of 1 counted')).toBeVisible();
+  await expect(page.getByText('0 of 1 counted')).toBeVisible();
   release();
-  await expect(page.getByText('Photos counted')).toBeVisible();
-  await page.getByText('Photos counted').click();
+  await expect(page.getByText('Counted, not finished yet')).toBeVisible();
+  await page.getByText('Counted, not finished yet').click();
   await expect(page.getByRole('button', { name: /Ann/ })).toContainText('€30.10');
-  await page.getByRole('button', { name: 'Use 1 stack' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
   await expectStacks(page, [WORTH, OLD]); // nobody photographed Ben: his stack stays
 });
 
 test('using the finished stacks does not lose the photo still being counted', async ({ page }) => {
+  await blind(page);
   await seat(page, [player('a', 'Ann', WORTH / 100), player('b', 'Ben', WORTH / 100)]);
   let release = () => {};
   const held = new Promise<void>((done) => { release = done; });
@@ -288,9 +415,9 @@ test('using the finished stacks does not lose the photo still being counted', as
   await expect(page.getByRole('button', { name: /Ann/ })).toContainText('€30.10');
   await snap(page, 'Ben');
   await page.getByRole('button', { name: 'Use 1 stack' }).click();
-  await expect(page.getByText('Photos: 0 of 1 counted')).toBeVisible();
+  await expect(page.getByText('0 of 1 counted')).toBeVisible();
   release();
-  await page.getByText('Photos counted').click();
+  await page.getByText('Counted, not finished yet').click();
   await expect(page.getByRole('button', { name: /Ben/ })).toContainText('€30.10');
   await expectStacks(page, [WORTH, OLD]);
 });
@@ -306,7 +433,7 @@ test.describe('a count that comes back from the page in Claude', () => {
     await expect(page.getByRole('link', { name: 'Open in the ChipStack app' })).toHaveAttribute('href', 'chipstack://scan/aijsw47dsgeygwmqkifxg47dhgq');
     expect(new URL(page.url()).search).toBe('');
     await page.getByRole('button', { name: 'Use them in this browser' }).click();
-    await expect(page.getByText('Stacks from the photos are in the table')).toBeVisible();
+    await expect(page.getByText('Stacks are in the table')).toBeVisible();
     await expectStacks(page, [100, 250]);
   });
 
@@ -315,7 +442,7 @@ test.describe('a count that comes back from the page in Claude', () => {
     test('right to the cent, it goes straight into the table, with a way back', async ({ page }) => {
       await seat(page, [player('a', 'Ann', 1), player('b', 'Ben', 2.5)]);
       await page.goto(link);
-      await expect(page.getByText('Stacks from the photos are in the table')).toBeVisible();
+      await expect(page.getByText('Stacks are in the table')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expectStacks(page, [100, 250]);
       await page.getByRole('button', { name: 'Undo' }).click();
@@ -324,7 +451,7 @@ test.describe('a count that comes back from the page in Claude', () => {
     test('anything else opens at the table, and writes nothing by itself', async ({ page }) => {
       await seat(page, [player('a', 'Ann', 1), player('b', 'Ben', 3)]);
       await page.goto(link);
-      await expect(page.getByRole('dialog', { name: 'Stacks by photo' })).toContainText('2 of 2 counted');
+      await expect(page.getByRole('dialog', { name: 'Count the stacks' })).toContainText('2 of 2 counted');
       await page.waitForTimeout(1500); // longer than the app waits before it saves
       await expectStacks(page, [OLD, OLD]);
     });
@@ -335,25 +462,24 @@ test('the camera button is on the screen without scrolling, however many sit the
   await page.setViewportSize({ width: 360, height: 640 });
   await seat(page, ['Ann', 'Ben', 'Cem', 'Dora', 'Elif', 'Finn', 'Gül', 'Hugo'].map((name, i) => player(`p${i}`, name, 10)));
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Stacks by photo' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Count the stacks' })).toBeInViewport({ ratio: 1 });
 });
 
-test('the way over the page in Claude is remembered, and carries the table along', async ({ page }) => {
+test('the way over the page in Claude is still there, and carries the table along', async ({ page }) => {
   await seat(page, [player('a', 'Ann', 1), player('b', 'Ben', 2.5)]);
   await page.addInitScript(() => {
     window.open = ((url: string) => { (window as unknown as { opened: string[] }).opened = [...((window as unknown as { opened?: string[] }).opened ?? []), url]; return null; }) as typeof window.open;
   });
-  const opened = () => page.evaluate(() => (window as unknown as { opened?: string[] }).opened ?? []);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Stacks by photo' }).click();
-  await page.getByRole('button', { name: /On your Claude plan/ }).click();
+  await page.getByRole('button', { name: 'Count the stacks' }).click();
+  // no camera here: that is said, and there is a way on
+  await expect(page.getByText('The camera does not open')).toBeVisible();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Count another way' }).click();
+  await page.getByRole('button', { name: 'Count another way' }).click();
+  await page.getByRole('button', { name: /Claude counts, on your plan/ }).click();
   await expect(page.getByText('The Chip-Scanner is open in the browser')).toBeVisible();
   await expect(page.getByText('The first time: sign in to Claude there')).toBeVisible();
-  expect((await opened())[0]).toMatch(/^https:\/\/claude\.ai\/artifact\/\w+#scan-100-nash-350-777x777-P-Ann-Ben$/);
-  await page.getByRole('button', { name: 'Close' }).click();
-  // from now on the camera button goes there at once
-  await page.getByRole('button', { name: 'Stacks by photo' }).click();
-  expect(await opened()).toHaveLength(2);
-  await page.getByRole('button', { name: 'Count another way' }).click();
-  await expect(page.getByText('How should Claude count?')).toBeVisible();
+  const opened = await page.evaluate(() => (window as unknown as { opened?: string[] }).opened ?? []);
+  expect(opened).toHaveLength(1);
+  expect(opened[0]).toMatch(/^https:\/\/claude\.ai\/artifact\/\w+#scan-100-nash-350-777x777-P-Ann-Ben$/);
 });
