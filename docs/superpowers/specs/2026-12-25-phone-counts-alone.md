@@ -101,7 +101,8 @@ as looking at it, and whether the graphics chip or main memory is faster at that
 to phone: the worker times both on the first few looks and keeps the better one.
 
 ## Measured
-Nothing here was tuned on real photos; there are too few of them, and they are the test.
+Nothing was taught on real photos; there are too few of them, and they are the test. Only the
+choice between two finished networks was made by looking at them (see below).
 
 | What | Pictures | Result |
 |---|---|---|
@@ -114,6 +115,7 @@ Nothing here was tuned on real photos; there are too few of them, and they are t
 | one look, number of chips | the same tables, spoiled, none of them used for fitting | 88.7 % exact, 98.6 % within one chip; 93 % below 10 degrees, 76 % above 32 |
 | what it says it is sure of (0.95 and up) | the same | 99.3 % right |
 | colour of a stack beside another one of its colour | 532 | 80 % by itself, 97 % held against the other one |
+| the whole chain, live, on purpose too hard | 60 short films of rendered tables: shaking, noise, wrong white balance, nine colours, no sum to check against | 49 were counted by themselves, 41 of them right in every stack. Of the 8 wrong ones 7 had a question mark on a stack; one was a chip off without anybody noticing |
 | a round of five players in the browser | two rendered tables with 24 and 25 stacks, a shaking and swinging camera; the second one five times in a row | every stack exact every time, sum right to the cent, 13 to 20 s on two slow cores without a graphics chip |
 | with a pot 30 cm behind and nine stacks on the other side | 2 rendered tables, 11 and 17 degrees | all eight stacks exact, nothing of the rest counted |
 | held crooked | one of these tables turned by 8, 15 and 22 degrees | exact at 8 and 15; at 22 one stack is not found, and it says so |
