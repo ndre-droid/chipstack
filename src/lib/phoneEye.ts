@@ -1,6 +1,6 @@
 import type { Seen } from './chipOdds.ts';
 import type { FoundStack, ScanColor } from './chipScan.ts';
-import { FINDER_COLORS, readSights, strayChips, tintOf, withTop, type Finder, type Sight, type Sights } from './stackFinder.ts';
+import { FINDER_COLORS, ground, readSights, strayChips, tintOf, withTop, type Finder, type Sight, type Sights } from './stackFinder.ts';
 import { cutRuns, EYE, measure, type Pixels } from './seamEye.ts';
 
 /**
@@ -73,6 +73,12 @@ export function group(all: Sight[], w: number, h: number): Sight[] {
     }
   }
   return mine;
+}
+
+/** Without the pot in the middle of the table, and the stacks on its other side. */
+function inFront(stacks: Sight[], angle: number): Sight[] {
+  const { depth, least } = ground(stacks, angle);
+  return stacks.filter((s) => depth(s.bottom) >= least);
 }
 
 const NONE = -1e9;
@@ -212,7 +218,9 @@ export async function lookAt(
   const close = frame.grab(x0, y0, x1 - x0, y1 - y0, w2, h2);
   const sights: Sights = finder.look(close.data, w2, h2);
   const usual = (wide * w2) / (x1 - x0);
-  const mine = readSights(sights, 0.35).filter((s) => alike(s.width, usual, 1.5)).map((s) => withTop(sights, s)).sort((a, b) => a.bottom[0] - b.bottom[0]);
+  const close2 = readSights(sights, 0.35).filter((s) => alike(s.width, usual, 1.5)).map((s) => withTop(sights, s)).sort((a, b) => a.bottom[0] - b.bottom[0]);
+  // with the angle known from the last look, what stands further back is not even measured
+  const mine = angle === undefined ? close2 : inFront(close2, angle);
   if (!mine.length) return { ...none, others: seen1.length };
   await breathe?.();
 
@@ -254,12 +262,14 @@ export async function lookAt(
     ((y0 + (p[1] / h2) * (y1 - y0)) / H) * 1000,
   ];
   const from = measured.map((m) => m.angle).sort((a, b) => a - b)[measured.length >> 1];
+  const theirs = inFront(mine, from);
   return {
     angle: from,
-    others: seen1.length - near.length,
+    others: seen1.length - near.length + close2.length - theirs.length,
     size: wide / Math.min(W, H),
-    stray: strayChips(sights, mine, from).area,
-    stacks: mine.map((s, i) => {
+    stray: strayChips(sights, theirs, from).area,
+    stacks: theirs.map((s) => {
+      const i = mine.indexOf(s);
       const best = measured[i].counts[0];
       // with the edges known, every chip can be asked, and then every run of one colour as a whole
       const line = best

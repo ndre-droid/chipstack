@@ -5,7 +5,7 @@
  * Run: node --experimental-strip-types src/lib/phoneEye.test.ts
  */
 import { chipLine, colourRuns, group } from './phoneEye.ts';
-import { FINDER_COLORS, readSights, strayChips, unhalf, withTop, type Sight, type Sights } from './stackFinder.ts';
+import { FINDER_COLORS, ground, readSights, strayChips, unhalf, withTop, type Sight, type Sights } from './stackFinder.ts';
 
 let failed = 0;
 const ok = (name: string, good: boolean, more = '') => {
@@ -68,6 +68,18 @@ const at = (list: Sight[]) => list.map((s) => s.bottom[0]).sort((a, b) => a - b)
   put(28, 33, 14, 24, 5);
   const more = strayChips(sights, one);
   ok('chips beside it are not', more.area > 0.3 && more.at![0] > 110, `${more.area}`);
+}
+{
+  // three stacks in a row, one behind them, and the pot
+  const row = [stack(100, 300, 10), stack(150, 302, 4), stack(200, 298, 7)];
+  const held = (list: Sight[], angle: number) => { const g = ground(list, angle); return at(list.filter((s) => g.depth(s.bottom) >= g.least)); };
+  ok('a back row belongs to them', held([...row, stack(125, 284, 12, 38)], 12) === '100 125 150 200', held([...row, stack(125, 284, 12, 38)], 12));
+  ok('the pot in the middle of the table does not', held([...row, stack(170, 252, 3, 28)], 12) === '100 150 200', held([...row, stack(170, 252, 3, 28)], 12));
+  ok('...but seen from higher up the same distance is a back row', held([...row, stack(170, 262, 3, 36)], 28) === '100 150 170 200', held([...row, stack(170, 262, 3, 36)], 28));
+  ok('one stack and a heap behind it: the one in front counts', held([stack(150, 300, 9), stack(170, 250, 3, 28)], 12) === '150');
+  // the phone held crooked: the row climbs, but it is still one row
+  const turn = (s: Sight): Sight => { const r = (p: [number, number]): [number, number] => [150 + (p[0] - 150) * 0.94 + (p[1] - 300) * 0.34, 300 - (p[0] - 150) * 0.34 + (p[1] - 300) * 0.94]; return { ...s, top: r(s.top), bottom: r(s.bottom) }; };
+  ok('a phone held crooked does not tear the row apart', ground(row.map(turn), 12).least < Math.min(...row.map(turn).map((s) => ground(row.map(turn), 12).depth(s.bottom))));
 }
 {
   const out = new Float32Array(5);

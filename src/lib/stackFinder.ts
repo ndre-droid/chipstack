@@ -233,6 +233,42 @@ export function withTop({ map, w, h }: Sights, s: Sight): Sight {
   return out;
 }
 
+/** Somebody's back row stands this far behind the front one at most, in chip widths: 10 cm.
+    The pot is further away, and the stacks on the other side of the table certainly are. */
+const ROWS = 2.6;
+/**
+ * How the table lies in the picture: which way is down (a phone is never held quite straight),
+ * and how high up a stack can stand that still belongs to the ones in front.
+ */
+export function ground(stacks: Sight[], angle: number): { depth: (p: [number, number]) => number; least: number } {
+  let dx = 0;
+  let dy = 0;
+  let wide = 0;
+  for (const s of stacks) {
+    dx += s.bottom[0] - s.top[0];
+    dy += s.bottom[1] - s.top[1];
+    wide = Math.max(wide, s.width);
+  }
+  const long = Math.hypot(dx, dy);
+  // a few flat piles have no direction to speak of
+  const [ux, uy] = long > wide && dy > 0.7 * long ? [dx / long, dy / long] : [0, 1];
+  const depth = (p: [number, number]) => p[0] * ux + p[1] * uy;
+  const room = ROWS * Math.sin((angle * Math.PI) / 180) + 0.15;
+  // the row that holds the most: a single heap in front or behind does not decide it
+  let least = -Infinity;
+  let most = 0;
+  for (const front of stacks) {
+    const at = depth(front.bottom);
+    const from = at - room * front.width;
+    const held = stacks.reduce((sum, s) => sum + (depth(s.bottom) <= at + 1 && depth(s.bottom) >= from ? s.width : 0), 0);
+    if (held > most * 1.05 || (held > most * 0.95 && from > least)) {
+      most = Math.max(most, held);
+      least = from;
+    }
+  }
+  return { depth, least };
+}
+
 /**
  * Chips in the picture that belong to none of these stacks: a stack behind another one,
  * one that is cut off by the edge, a heap beside them. In stack widths squared; a chip that
@@ -244,9 +280,8 @@ export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): 
   const wide = stacks.map((s) => s.width).sort((a, b) => a - b)[stacks.length >> 1];
   /** how far up a stack's own top face can reach when it is seen from this angle */
   const lid = Math.min(0.85, Math.sin((angle * Math.PI) / 180) + 0.16);
-  let n = 0;
-  let sx = 0;
-  let sy = 0;
+  const { depth, least } = ground(stacks, angle);
+  const loose = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * DEPTH + KIND;
@@ -268,10 +303,35 @@ export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): 
         const above = (s.top[1] - py) / s.width;
         return Math.abs(px - cx) < 0.57 * s.width && py < s.bottom[1] + 0.12 * s.width && above < (edge > face ? 2.5 * CHIP : lid);
       });
-      if (mine) continue;
-      n++;
-      sx += px;
-      sy += py;
+      if (!mine) loose[y * w + x] = 1;
+    }
+  }
+  /* Patch by patch: what does not come down to where a back row could stand is the pot in the
+     middle of the table, or belongs to somebody on the other side. */
+  let n = 0;
+  let sx = 0;
+  let sy = 0;
+  for (let i = 0; i < loose.length; i++) {
+    if (!loose[i]) continue;
+    const patch = [i];
+    loose[i] = 0;
+    let low = -Infinity;
+    for (let k = 0; k < patch.length; k++) {
+      const at = patch[k];
+      const x = at % w;
+      low = Math.max(low, depth([x * CELL + 2, Math.floor(at / w) * CELL + 4]));
+      for (const next of [x ? at - 1 : -1, x < w - 1 ? at + 1 : -1, at - w, at + w]) {
+        if (loose[next]) {
+          loose[next] = 0;
+          patch.push(next);
+        }
+      }
+    }
+    if (low < least) continue;
+    n += patch.length;
+    for (const at of patch) {
+      sx += (at % w) * CELL + 2;
+      sy += Math.floor(at / w) * CELL + 2;
     }
   }
   return { area: (n * CELL * CELL) / (wide * wide), at: n ? [sx / n, sy / n] : null };

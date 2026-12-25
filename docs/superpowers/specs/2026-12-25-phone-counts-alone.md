@@ -69,6 +69,11 @@ number on the screen is right and the sum is not. So nothing is taken by itself 
 - a stack that was there a moment ago is not.
 The screen says which of these it is. The button takes the count all the same, but then it is marked.
 
+And what is in the picture but is somebody else's must not be counted either: the pot in the middle
+of the table, the stacks on the other side. How far up in the picture a stack stands says how far
+behind it is, once the angle is known (`ground` in `lib/stackFinder.ts`): 10 cm behind the front row is
+still a back row, 30 cm is the pot. Before that rule the pot was counted as a fifth stack.
+
 After a count the same stacks have to leave the picture before the next player can be counted.
 Two neighbours' stacks can stand alike, though, and between them there is not always a moment of
 empty table. So it is the chips that decide whether this is still the last player: other numbers,
@@ -110,6 +115,7 @@ Nothing here was tuned on real photos; there are too few of them, and they are t
 | what it says it is sure of (0.95 and up) | the same | 99.3 % right |
 | colour of a stack beside another one of its colour | 532 | 80 % by itself, 97 % held against the other one |
 | a round of five players in the browser | two rendered tables with 24 and 25 stacks, a shaking and swinging camera; the second one five times in a row | every stack exact every time, sum right to the cent, 13 to 20 s on two slow cores without a graphics chip |
+| with a pot 30 cm behind and nine stacks on the other side | 2 rendered tables, 11 and 17 degrees | all eight stacks exact, nothing of the rest counted |
 | held crooked | one of these tables turned by 8, 15 and 22 degrees | exact at 8 and 15; at 22 one stack is not found, and it says so |
 | a dim room | the same table with noise, blur and a sixth of the light | all five stacks right, one of them not sure (0.64) |
 
