@@ -1,8 +1,6 @@
 /* ============================================================
    The full-screen counting sheet (cr-*): head, body, foot.
-   A file of its own because the scanner page inside Claude (src/scan) shows
-   the same sheet and has no use for the rest of features.css, which would
-   also carry the emoji font along (220 KB on a phone's connection).
+   Used by the round by hand and by the one with the camera.
    ============================================================ */
 /* --- Counting round: tally each stack by colour, player by player --- */
 /* Sized to the VISIBLE viewport, not the window: where the keyboard does not resize

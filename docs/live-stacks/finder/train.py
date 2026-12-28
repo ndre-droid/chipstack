@@ -9,7 +9,7 @@ ema=copy.deepcopy(n).eval(); [p.requires_grad_(False) for p in ema.parameters()]
 dec=[p for p in n.parameters() if p.ndim>1]; oth=[p for p in n.parameters() if p.ndim<=1]; opt=torch.optim.AdamW([dict(params=dec,weight_decay=2e-4),dict(params=oth,weight_decay=0)],lr=LR,betas=(.9,.98))
 T0=time.time(); TE=T0+3600*float(sys.argv[5] if len(sys.argv)>5 else 3)  # so many hours, whatever the machine makes of them
 sch=torch.optim.lr_scheduler.LambdaLR(opt,lambda s: min(1,(s+1)/60)*(.5+.5*math.cos(math.pi*min(1,max(0,time.time()-T0)/(TE-T0))))+.01)
-dl=iter(torch.utils.data.DataLoader(Set(os.environ.get('DATA','data'),seed=int(time.time())%9973),batch_size=B,num_workers=1,prefetch_factor=4)); t0=time.time(); av=[0]*7
+dl=iter(torch.utils.data.DataLoader(Set(os.environ.get('DATA','data'),seed=int(os.environ.get("SEED","1"))),batch_size=B,num_workers=1,prefetch_factor=4)); t0=time.time(); av=[0]*7
 def loss(y,h,ng,rg,wt,cl):
     p=torch.sigmoid(y[:,:HEAT].float()).clamp(1e-4,1-1e-4); pos=(h>.9999).float(); np=pos.sum().clamp(min=1); neg=(1-h)**4*(1-pos)*ng[:,None]
     lh=-(pos*(1-p)**2*torch.log(p)+neg*p**2*torch.log(1-p)).sum()/np; r=y[:,HEAT:HEAT+REG]; l1=F.smooth_l1_loss(r,rg,reduction='none',beta=.05)*wt
