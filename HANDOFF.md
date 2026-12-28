@@ -20,7 +20,7 @@ tournament. German/English. Installable PWA plus a sideloaded Android APK (Galax
 ## State (2026-12-28)
 - `main` is live on Pages and in the APK `android-latest`: the phone counts stacks by itself, live,
   inside the app (25.12.).
-- Branch `feature/mixed-stacks`, **waiting for his yes**: mixed stacks read chip by chip, in any
+- Merged with his yes on 28.12. (`feature/mixed-stacks`): mixed stacks read chip by chip, in any
   light; nothing is taken before the button is pressed; one way to take a picture instead of three.
 - He tried the version of 25.12. on the Fold with his own chips on 28.12. and sent three pictures.
   The number of chips was right in all seven stacks, the colours were not. The new version reads all
