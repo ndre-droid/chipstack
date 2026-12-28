@@ -25,8 +25,9 @@ export interface Frame {
 }
 
 export interface Taken {
-  /** from left to right; `evidence` only if it was asked for: what spoke for each number */
-  stacks: { found: FoundStack; seen: Seen; rungs: number[]; evidence?: number[][] }[];
+  /** From left to right. `rungs`: for every number in `seen.counts`, where the edges of its chips
+      are then, 0 = top, 1 = table. `evidence` only if it was asked for: what spoke for each. */
+  stacks: { found: FoundStack; seen: Seen; rungs: number[][]; evidence?: number[][] }[];
   /** the angle the table was seen at, in degrees */
   angle: number;
   /** stacks that are in the picture but do not belong to the group in the middle */
@@ -231,7 +232,7 @@ export async function lookAt(
     stacks: theirs.map((s) => {
       const { counts, angle: seen } = measured[mine.indexOf(s)];
       return {
-        rungs: counts[0]?.rungs ?? [],
+        rungs: counts.slice(0, MOST).map((c) => c.rungs),
         ...(explain ? { evidence: counts.map((c) => c.evidence) } : {}),
         found: { top: whole(s.top), bottom: whole(s.bottom), width: ((s.width / w2) * (x1 - x0) * 1000) / W, clear: true },
         seen: {

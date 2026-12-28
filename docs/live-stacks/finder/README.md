@@ -46,6 +46,9 @@ python3 fit.py eye.txt big.jsonl      # after the third lesson this brought noth
 PHOTOS=~/photos python3 exam.py 22 260 exam mixed       # the one of 28.12.2026; take another seed
 node --experimental-strip-types exam.ts exam            # one look at each
 node --experimental-strip-types exam.ts exam 100 5      # the first 100, five looks
+#    the same as large as a phone's camera delivers it: 119 tables, 837 MB
+PHOTOS=~/photos python3 camera.py large
+node --experimental-strip-types exam.ts large
 #    given stacks, chip by chip from the top, in scenes and lights made up at random
 PHOTOS=~/photos python3 lineup.py 1 11 two 640 KKOOGOGOGOKOOOO RORRKORORROKR
 node --experimental-strip-types exam.ts two 11 3
@@ -59,7 +62,7 @@ node --experimental-strip-types exam.ts two 11 3
 | `net.py`, `train.py`, `distil.py`, `revive.py` | the network and its lessons; back from `finder.bin` to something that learns |
 | `export.py` | batch norms folded in, half precision, in the order `src/eye/finder.c` reads them |
 | `big.py`, `fitdump.ts`, `fit.py`, `fit_table.py` | fitting the seam counter; `fit_table.py` also asks how far to believe it in a poor picture |
-| `exam.py`, `lineup.py`, `exam.ts` | what the app of today makes of new tables: number, colours, whole stacks, and how often it is right when it is sure |
+| `exam.py`, `camera.py`, `lineup.py`, `exam.ts` | what the app of today makes of new tables: number, colours, whole stacks, and how often it is right when it is sure |
 
 Real pictures can be added as soon as there are some: "Share this picture" in the app puts the
 right numbers into the file name.

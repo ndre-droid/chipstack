@@ -4,7 +4,7 @@ import StackMarks, { type Mark } from './StackMarks';
 import { useBackHandler } from '../lib/backHandler';
 import { openCamera, setTorch, type Camera } from '../lib/camera';
 import { readyLight } from '../lib/chipNames';
-import { SCAN_COLORS, unitsOf, type ScanChip, type ScanColor } from '../lib/chipScan';
+import { rungsOf, SCAN_COLORS, unitsOf, type ScanChip, type ScanColor } from '../lib/chipScan';
 import { look, noteLook, wakeEye } from '../lib/eye';
 import type { Lang } from '../lib/i18n';
 import { LiveCount, type Live } from '../lib/liveCount';
@@ -60,7 +60,7 @@ interface Still {
   before: number;
   /** `look`: being looked at; `ask`: something is open; `done`: it is in the table */
   phase: 'look' | 'ask' | 'done';
-  marks: { found: Mark['found']; rungs: number[] }[];
+  marks: { found: Mark['found']; rungs: number[][] }[];
   angle: number;
   /** somebody has said "later" about what is open */
   later?: boolean;
@@ -170,7 +170,7 @@ export default function LiveView({
       if (taken.stacks.length && l2.stacks.length === taken.stacks.length) {
         l = l2;
         same = true;
-        marks = taken.stacks.map(({ found, rungs }) => ({ found, rungs }));
+        marks = l2.stacks.map(({ found, rungs }) => ({ found, rungs }));
         deg = taken.angle;
       }
     } catch {
@@ -453,11 +453,12 @@ export default function LiveView({
   const marks: Mark[] = still
     ? still.marks.map((m, i) => {
         const rows = shot?.rows.filter((r) => r.stack === i) ?? [];
-        return { ...m, line: shot?.lines?.[i] ?? [], parts: rows, sure: rows.length > 0 && rows.every((r) => r.sure || r.edited), doubt: rows.some((r) => !r.sure && !r.edited) };
+        const line = shot?.lines?.[i] ?? [];
+        return { ...m, line, rungs: rungsOf(m.rungs, line.length), parts: rows, sure: rows.length > 0 && rows.every((r) => r.sure || r.edited), doubt: rows.some((r) => !r.sure && !r.edited) };
       })
-    : over ? [] : (l?.stacks ?? []).map((s) => ({ found: s.found, rungs: s.rungs, line: s.line, parts: s.parts, sure: s.sure, doubt: !s.parts.length || (s.looks > LOOKS && !s.sure) }));
+    : over ? [] : (l?.stacks ?? []).map((s) => ({ found: s.found, rungs: rungsOf(s.rungs, s.line.length), line: s.line, parts: s.parts, sure: s.sure, doubt: !s.parts.length || (s.looks > LOOKS && !s.sure) }));
   /** how many chips the lines are for that are drawn on the stack in question */
-  const drawn = ask ? marks[ask.stack].rungs.length - 1 : 0;
+  const drawn = ask ? marks[ask.stack].line.length : 0;
   const got = still && hasNumbers(shot) ? unitsOf(shot.rows, chips) : null;
   const change = still && got !== null && still.before > 0 ? got - still.before : 0;
 

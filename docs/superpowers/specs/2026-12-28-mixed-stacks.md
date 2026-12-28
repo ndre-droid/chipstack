@@ -8,7 +8,8 @@ start before the button, taking the count may not.
 
 ## What was wrong, looked up in his pictures
 The chips were counted once more by eye, chip by chip, 69 in 7 stacks. It adds up: the second and
-the third picture show the same 27 chips, the first one the same without the 12 red ones.
+the third picture show the same 27 chips, the first one the same without the 12 red ones. And in the
+row of players under his screenshots two who had been counted before stand at 8.85 €, twice.
 
 | Picture | The app said | It was |
 |---|---|---|
@@ -67,18 +68,28 @@ Old is `386bf3c`, what was live on 25.12. "Whole stack" means every chip right, 
 | What | Old | New |
 |---|---|---|
 | his three photos, colour of the chips | many wrong, see above | 69 of 69 |
-| his three photos, number of chips, several looks | 7 of 7 stacks | 7 of 7, one of them 8 or 9 and it would ask |
+| his three photos in the finished app, a hand that moves a little | 26.80, 18.55, 4.80 € | 8.25 € right and sure; in the other two it asks about one stack each, "13 or 14?" and "8 or 9?", and the rest is right. In the first of these the bottom chip sticks out, in the second the old app's label covers the top one |
 | his photos put under six other lights (warm, candles, daylight, cold blue, a third as bright, 2.4 times as bright), everything from finding to naming | not run | 41 of 42 stacks right, 27 it was sure of and all of those right |
 | his two stacks rendered in 11 lights, 22 stacks, whole stack | 4 | 19 |
-| **the exam**: 260 rendered tables, harder than a real evening, nobody had looked at them before, one look | | |
+| **119 rendered tables as large as the camera delivers them** (`camera.py`), 1 to 3 mixed stacks each, made after everything was finished, one look | | |
+| – number of chips | 152 of 199 (76 %) | 165 of 200 (83 %) |
+| – colour of a chip, where the number is right | 1,085 of 1,468 (74 %), orange and red mixed up 141 times | 1,616 of 1,668 (97 %), orange and red mixed up not once |
+| – whole stack | 36 of 199 (18 %) | 151 of 200 (76 %) |
+| – sure of itself | 5 (3 %), 3 of them right | 121 (61 %), 108 of them right (89 %) |
+| **the hard exam**: 260 rendered tables at half that size, with everything in the way that can be, nobody had looked at them before, one look | | |
 | – number of chips | 306 of 463 (66 %) | 347 of 467 (74 %) |
 | – colour of a chip, where the number is right | 2,108 of 2,788 (76 %) | 3,176 of 3,295 (96 %) |
 | – whole stack | 115 of 463 (25 %) | 289 of 467 (62 %) |
 | – sure of itself | 32 (7 %), 26 of them right | 203 (43 %), 164 of them right (81 %) |
 | – five looks instead of one | not run | whole stack 299 of 474 (63 %), sure of 256 (54 %), 206 of them right (80 %) |
 
-The same 454 stacks, old against new: 24.7 → 62.6 % whole stacks, +37.9 points (95 % interval ±4.9);
-184 only the new one had right, 12 only the old one (McNemar, p ≈ 10⁻⁴⁰).
+The same stacks, old against new, whole stacks right:
+- as large as the camera: 199 stacks, 18.1 → 75.9 %, +57.8 points (95 % interval ±6.9, Cohen's h 1.24);
+  115 only the new one had right, none only the old one (McNemar, p ≈ 5·10⁻³⁵)
+- the hard exam: 454 stacks, 24.7 → 62.6 %, +37.9 points (±4.9); 184 against 12 (p ≈ 10⁻⁴⁰)
+
+More looks make it surer, not better: with four looks at the 119 tables 148 of 200 stacks are right, and it
+is sure of 139, 122 of them right (88 %).
 
 **What that does not say.** His photos were taken out of screenshots, with the old app's drawing on them
 painted over; they are not what the camera sees. The colours of four chips were measured on the same
@@ -90,15 +101,21 @@ table yet.
 - Fitting the weights of the edge counter again to the new network: no gain.
 - Measuring the colour only on the part of the chip that is in the light: slightly worse.
 - A wider range of haze, for a smudged lens: did not help there, cost a quarter more time.
+- Making the camera's picture smaller by true averages instead of leaving it to the browser, which is
+  blurrier at some sizes: one of his photos got surer, 63 stacks on 32 large tables did not (57 right either
+  way), and it costs 25 to 35 ms a look.
+- Taking every look from a slightly different place on purpose, in case the hand is too still: 160 instead
+  of 158 of 217 numbers right, and fewer whole stacks.
 
 ## Where it is still weak
-- **The number of chips in a very mixed stack** is the weaker half now. The ends are the reason: in the
-  hard tables the network is more than half a chip off in a quarter of them, most often with a white
-  chip on top in bright light.
-- **"Sure" is right four times out of five on the hard tables**, with no money to check against, and more
-  looks do not change that. Where it is wrong it is mostly one chip off. Worst are stacks that something
-  stands in front of (64 % on the practice tables) and looking down steeply, above 32 degrees (56 %, only 9
-  stacks). That is why the ladder is there and why nothing is taken without the button.
+- **The number of chips** is the weaker half now, one off mostly. The ends are the reason: in the hard
+  tables the network is more than half a chip off in a quarter of them, most often with a white chip on
+  top in bright light, and a chip at the bottom that sticks out looks like two.
+- **"Sure" is right nine times out of ten at the camera's size, four out of five on the hard tables**, with
+  no money to check against, and more looks do not change that. Where it is wrong it is mostly one chip
+  off. Worst are stacks that something stands in front of (64 % on the practice tables) and looking down
+  steeply, above 32 degrees (56 %, only 9 stacks). That is why the ladder is there and why nothing is
+  taken without the button.
 - Purple and black, green and turquoise, in light that has little of the colour they differ in.
 - **A smudged lens.** With a veil of 5 % over the whole picture red and orange turn to purple. It was not
   sure of any of those stacks, but it did not know why either.

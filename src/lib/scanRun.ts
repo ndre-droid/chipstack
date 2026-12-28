@@ -1,4 +1,4 @@
-import type { FoundStack, ScanChip } from './chipScan.ts';
+import { rungsOf, type FoundStack, type ScanChip } from './chipScan.ts';
 import type { Seen } from './chipOdds.ts';
 import { cutStrip, loadPhoto, outlined, stripPicture } from './chipStrip.ts';
 import type { Look as Eye } from './eye.ts';
@@ -29,11 +29,11 @@ export interface Photo {
   focal?: number;
 }
 
-/** one stack of a picture: where it stands, what was seen of it, the edges of its chips */
+/** one stack of a picture: where it stands, what was seen of it, the edges of its chips for every number it could be */
 export interface FoundPile {
   found: FoundStack;
   seen: Seen;
-  rungs: number[];
+  rungs: number[][];
 }
 /** what somebody who wants to check a count gets to see */
 export interface Pictures {
@@ -77,10 +77,10 @@ export async function seeStacks(photo: Photo, chips: ScanChip[], eye: Eye): Prom
 }
 
 /** The photo with the stacks marked, and every stack enlarged: for whoever has to check. */
-export async function pictures(picture: HTMLCanvasElement, stacks: { found: FoundStack; rungs: number[] }[], colours: string[][]): Promise<Pictures> {
+export async function pictures(picture: HTMLCanvasElement, stacks: { found: FoundStack; rungs: number[][] }[], colours: string[][]): Promise<Pictures> {
   const strips: string[] = [];
   for (const [i, s] of stacks.entries()) {
-    strips.push(stripPicture(cutStrip(picture, s.found), s.rungs, colours[i]));
+    strips.push(stripPicture(cutStrip(picture, s.found), rungsOf(s.rungs, colours[i]?.length ?? 0), colours[i]));
     await breathe();
   }
   return { picture: outlined(picture, stacks.map((s) => s.found)), strips };

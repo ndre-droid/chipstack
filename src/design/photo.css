@@ -233,6 +233,16 @@ span.vf-key { visibility: hidden; }
 .ph-strip-bar svg { flex: none; color: var(--color-accent); }
 .ph-strip-bar em { font-style: normal; color: var(--color-accent); }
 
+/* a short screen, like the outside of the Fold: what matters is the stack, down to its last chip */
+@media (orientation: portrait) and (max-height: 760px) {
+  .lv .vf-bottom { padding-top: var(--sp-5); padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom)); }
+  .lv .vf-bottom:not(.lv-question) p { margin-bottom: var(--sp-2); }
+  .lv-sum { font-size: var(--num-md); }
+  .lv-row { margin-bottom: var(--sp-2); }
+  .lv-row small { display: none; }
+  .lv .vf-keys { grid-template-columns: 1fr 76px 1fr; }
+  .lv .vf-shoot { width: 76px; height: 76px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ph-player.is-busy .ph-face::after, .vf-flash, .vf-who, .lv-end, .lv-got, .lv-question, .lv-shoot { animation: none; }
   .lv-stack, .lv-label, .lv-scene { transition: none; }

@@ -4,7 +4,7 @@ import type { FoundStack, Part, ScanColor } from '../lib/chipScan';
 /** what is drawn on one stack */
 export interface Mark {
   found: FoundStack;
-  /** the edges of its chips, 0 = top, 1 = table */
+  /** the edges of its chips, one more than there are in `line`; 0 = top, 1 = table */
   rungs: number[];
   /** every chip, from top to bottom */
   line: ScanColor[];
@@ -54,9 +54,7 @@ export default function StackMarks({ size, marks, angle, paint, faded, still, sp
     // a rim is a circle seen from the side: its front hangs lower than its two ends
     const bow = (w / 2) * Math.sin((Math.min(60, Math.max(2, angle)) * Math.PI) / 180);
     const tall = Math.max(4, y1 - y0);
-    const n = m.line.length;
-    const rungs = m.rungs.length === n + 1 ? m.rungs : Array.from({ length: n + 1 }, (_, i) => i / Math.max(1, n));
-    return { ...m, w, x: x0, y: y0, dx: x1 - x0, tall, bow, rungs };
+    return { ...m, w, x: x0, y: y0, dx: x1 - x0, tall, bow };
   });
   /** the edge of the chips between two rungs, as the camera sees it; around the top of the stack */
   const band = (s: (typeof stacks)[number], from: number, to: number) => {
@@ -75,7 +73,10 @@ export default function StackMarks({ size, marks, angle, paint, faded, still, sp
     const k = Math.min(3.2, Math.max(0.5, Math.min((size.w * 0.62) / near.w, room / (near.tall + 2 * near.bow))));
     const cx = near.x + near.dx / 2;
     const cy = near.y + (near.tall - 2 * near.bow) / 2;
-    zoom = { transform: `translate(${size.w / 2 - cx * k}px, ${from + room / 2 - cy * k}px) scale(${k})` };
+    // in the middle, unless the picture would end before the screen does
+    const edge = Math.max(0, 8 - (near.x - near.w / 2 - LADDER + Math.min(0, near.dx)) * k);
+    const x = k < 1 ? size.w / 2 - cx * k : Math.max(size.w * (1 - k), Math.min(edge, size.w / 2 - cx * k));
+    zoom = { transform: `translate(${x}px, ${from + room / 2 - cy * k}px) scale(${k})` };
   }
   /** is there room for the ladder on the left of this stack, or at least more than on the right? */
   const left = (s: (typeof stacks)[number]) => {
@@ -128,13 +129,14 @@ function Ladder({ s, left, paint }: {
   paint: (c: ScanColor) => string;
 }) {
   const wide = 11;
-  const x = left ? -s.w / 2 - wide - 6 : s.w / 2 + 6;
+  // upright, also beside a stack that leans
+  const x = left ? Math.min(0, s.dx) - s.w / 2 - wide - 6 : Math.max(0, s.dx) + s.w / 2 + 6;
   const y = (r: number) => s.tall * r - s.bow;
   return (
     <g className="lv-ladder">
-      <rect x={x - 1.5 + Math.min(0, s.dx)} y={y(0) - 1.5} width={wide + 3 + Math.abs(s.dx)} height={s.tall + 3} rx="3.5" />
+      <rect x={x - 1.5} y={y(0) - 1.5} width={wide + 3} height={s.tall + 3} rx="3.5" />
       {s.line.map((c, i) => (
-        <rect key={i} x={x + s.dx * s.rungs[i]} y={y(s.rungs[i]) + 0.5} width={wide} height={Math.max(1.5, y(s.rungs[i + 1]) - y(s.rungs[i]) - 1)} rx="1.2" style={{ fill: paint(c) }} />
+        <rect key={i} x={x} y={y(s.rungs[i]) + 0.5} width={wide} height={Math.max(1.5, y(s.rungs[i + 1]) - y(s.rungs[i]) - 1)} rx="1.2" style={{ fill: paint(c) }} />
       ))}
     </g>
   );

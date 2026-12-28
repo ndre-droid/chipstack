@@ -1,4 +1,4 @@
-import { chipsFor, chipsForGap, sameChips, scanChips, tally, unitsOf } from './chipScan.ts';
+import { chipsFor, chipsForGap, rungsOf, sameChips, scanChips, tally, unitsOf } from './chipScan.ts';
 import { CHIP_SET_PRESETS } from './chipSetPresets.ts';
 import type { Denomination } from '../types.ts';
 
@@ -44,6 +44,14 @@ console.log('\na gap in the sum');
   ok(unitsOf(rest, nash) === 1240 && rest.reduce((n, p) => n + p.n, 0) === 6, 'what is left on the table, in as few chips as possible');
   ok(chipsFor(0, nash)?.length === 0, 'nothing left is nothing');
   ok(chipsFor(12, nash.filter((c) => c.value >= 5)) === null, 'an amount these chips cannot make is not made up');
+}
+
+console.log('\nthe lines that are drawn on a stack');
+{
+  const measured = [[0, 0.3, 0.7, 1], [0, 0.45, 1]];
+  ok(rungsOf(measured, 2).join() === '0,0.45,1', 'they belong to the number that is shown, not to the one this look liked best');
+  ok(rungsOf(measured, 4).join() === '0,0.25,0.5,0.75,1', 'a number nobody measured: evenly spread');
+  ok(rungsOf(measured, 0).length === 4 && rungsOf([], 0).length === 0, 'no number yet: the likeliest one, if there is any');
 }
 
 if (failed) { console.error(`chipScan: ${failed} failed`); process.exit(1); }

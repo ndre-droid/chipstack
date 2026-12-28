@@ -114,6 +114,10 @@ export interface FoundStack {
   /** nothing hides a part of it */
   clear: boolean;
 }
+/** Where the edges of its chips are if they are `n`, 0 = top, 1 = table: as they were measured for
+    that number, or else evenly spread. For no number at all it is what was thought likeliest. */
+export const rungsOf = (measured: number[][], n: number): number[] =>
+  (n ? measured.find((r) => r.length === n + 1) ?? Array.from({ length: n + 1 }, (_, i) => i / n) : measured[0] ?? []);
 
 /** the same chips, whatever their order in the stack */
 export const sameChips = (a: Part[], b: Part[]) => {

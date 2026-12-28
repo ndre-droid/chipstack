@@ -25,8 +25,8 @@ import type { Taken } from './phoneEye.ts';
  */
 export interface LiveStack {
   found: FoundStack;
-  /** edges of the chips in the last look, 0 = top, 1 = table */
-  rungs: number[];
+  /** the edges of its chips in the last look, for every number it could be (`rungsOf` in lib/chipScan) */
+  rungs: number[][];
   /** every chip, from top to bottom */
   line: ScanColor[];
   /** how sure the colour of each of them is */
@@ -68,7 +68,7 @@ interface Spot {
 }
 interface Held extends Spot {
   found: FoundStack;
-  rungs: number[];
+  rungs: number[][];
   steep: boolean;
   first: number;
   last: number;

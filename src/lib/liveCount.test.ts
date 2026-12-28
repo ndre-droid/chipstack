@@ -31,7 +31,7 @@ const look = (piles: Pile[], dx = 0, dy = 0, stray = 0, what = paint.orange): Ta
   stacks: piles.map(({ x, color, n, line, p = 0.97, say = n, w = 100, as }) => {
     const colours = (k: number) => Array.from({ length: k }, (_, i) => as ?? paint[line?.[Math.min(i, n - 1)] ?? color]);
     return {
-      rungs: Array.from({ length: say + 1 }, (_, i) => i / say),
+      rungs: [Array.from({ length: say + 1 }, (_, i) => i / say)],
       found: { top: [x + dx, 600 - 20 * n + dy], bottom: [x + dx, 600 + dy], width: w, clear: true },
       seen: {
         clear: true, steep: false,
