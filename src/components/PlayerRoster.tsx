@@ -19,9 +19,7 @@ import { useBackHandler } from '../lib/backHandler';
 import { resetLocalClock } from '../lib/localClock';
 import { haptic } from '../lib/platform';
 import PeoplePicker from './PeoplePicker';
-import { scanChips, unitsOf } from '../lib/chipScan';
-import { onTheTable, seatedPlayers } from '../lib/scanPage';
-import { dropOldShots, dropShots, isBusy, useScanCall, useShots } from '../lib/scanSession';
+import { dropOldShots, isBusy, useShots } from '../lib/scanSession';
 import { ageLabel, oldestCountedAt, rowAgeOf, STALE_MS } from '../lib/countAge';
 import type { LedgerSnapshot } from '../types';
 
@@ -79,28 +77,11 @@ function PlayerRoster({
   const [round, setRound] = useState(false);
   /** …opened by its camera button, which has already answered how to count */
   const [byPhoto, setByPhoto] = useState(false);
-  /* Photos are counted while the game goes on (see lib/scanSession): the list says how
-     far it has got, and a result that came in from outside opens by itself. */
+  /* A photo out of the gallery takes a moment, and the sheet may be closed meanwhile (see
+     lib/scanSession): the list says how far it has got. */
   const shots = useShots();
   const photographed = ledger.filter((p) => shots[p.id] && !p.out && !(p.cashOut > 0));
   const beingCounted = photographed.filter((p) => isBusy(shots[p.id])).length;
-  useScanCall(() => {
-    /* Everybody is in it and it is right to the cent: there is nothing left to look at,
-       so it goes straight into the table, with the usual way back. Anything else is shown
-       first. */
-    const chips = scanChips(state.denominations);
-    const entries = seatedPlayers(state).map((p) => ({ id: p.id, chips: unitsOf(shots[p.id]?.rows ?? [], chips) }));
-    const all = entries.length > 0 && entries.every((e) => shots[e.id]);
-    if (all && Math.abs(entries.reduce((sum, e) => sum + e.chips, 0) - onTheTable(state)) < 1e-6) {
-      setRound(false);
-      offerUndo(ledger, t('scan.taken'));
-      dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: entries.map((e) => ({ id: e.id, chips: e.chips > 0 ? e.chips : undefined })) });
-      dropShots(entries.map((e) => e.id));
-      return;
-    }
-    setByPhoto(true);
-    setRound(true);
-  });
   /** …and whether this one was asked for from outside, so the answer goes back */
   const asked = useRef(false);
   /* The request itself. Zero is "never asked", so mounting is not a request, and a

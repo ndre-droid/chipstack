@@ -1,5 +1,4 @@
 import { execSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -23,31 +22,15 @@ const buildId = (() => {
 // (used to publish the interactive preview — no service worker there).
 // The normal build is a real installable PWA (manifest + offline SW).
 const single = process.env.SINGLE_FILE === '1';
-// SCANNER=1 builds the Chip-Scanner page (scan.html, src/scan) the same way: one file
-// that is published as a page inside Claude. It is not part of the app's own build.
-const scanner = process.env.SCANNER === '1';
 
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  // the scanner page borrows the app's texts and screens, not its store
-  resolve: scanner
-    ? { alias: [{ find: '../store', replacement: fileURLToPath(new URL('./src/scan/store.ts', import.meta.url)) }] }
-    : undefined,
   // Fallbacks for TV browsers on older Chromium (LG webOS 22/24) — see the script.
   css: { postcss: { plugins: [tvCompat()] } },
   plugins: [
     react(),
-    // one file carries its fonts inside: every font once, not a second time for browsers from 2015
-    ...(scanner
-      ? [{
-          name: 'woff2-only',
-          enforce: 'pre' as const,
-          transform: (code: string, id: string) =>
-            id.includes('@fontsource') && id.includes('.css') ? code.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, '') : null,
-        }]
-      : []),
-    ...(single || scanner
+    ...(single
       ? [viteSingleFile()]
       : [
           VitePWA({
@@ -119,9 +102,7 @@ export default defineConfig({
         ]),
   ],
   define: { __BUILD_ID__: JSON.stringify(buildId) },
-  build: scanner
-    ? { outDir: 'dist-scanner', copyPublicDir: false, rollupOptions: { input: 'scan.html' } }
-    : single
+  build: single
     ? { outDir: 'dist-single' }
     : {
         rollupOptions: {

@@ -1,10 +1,9 @@
 /**
  * Counting the chips of a stack without asking anybody.
  *
- * Where the stacks stand and what colour they are is said by somebody else: the phone's own
- * network (lib/stackFinder) or Claude (one question per photo). How MANY chips there are is
- * a measurement, not a question of understanding, and a phone can do it in the time it
- * takes to blink:
+ * Where the stacks stand is said by somebody else, the phone's own network (lib/stackFinder).
+ * How MANY chips there are, and what colour each of them has, is a measurement and not a
+ * question of understanding, and a phone can do it in the time it takes to blink:
  *
  *  1. Cut the stack out upright, and undo the perspective. Seen from above, every seam
  *     between two chips is an arc; bend the picture until the arcs are level and the
@@ -19,7 +18,7 @@
  *
  * It does not have to be right every time. It says how sure it is, and the money on the
  * table is a check on the whole round — see lib/scanSession.ts. Measured in
- * docs/superpowers/specs/2026-12-24-live-stacks.md and 2026-12-25-phone-counts-alone.md.
+ * docs/superpowers/specs/2026-12-25-phone-counts-alone.md and 2026-12-28-mixed-stacks.md.
  *
  * Pure: numbers in, numbers out, no canvas.
  */
@@ -71,14 +70,14 @@ export interface Count {
   p: number;
   /** how many chips each of the colours has, from top to bottom */
   runs: number[];
-  /** there is a second colour in it that nobody has mentioned */
-  hidden: boolean;
   /** where the edges of the chips are, from 0 at the upper point to 1 at the lower one */
   rungs: number[];
   /** what spoke for this number, in the order of the weights: for whoever fits them */
   evidence: number[];
-  /** the colour of every chip from top to bottom, hue first: see `chipColours` */
+  /** the colour of every chip from top to bottom, hue first: see `hueFirst` */
   chips: number[][];
+  /** the same as red, green and blue, 0–255 */
+  paint: number[][];
 }
 export interface Measured {
   /** best first */
@@ -289,6 +288,8 @@ interface Ladder {
   /** [height][chips] → how well that many chips fit, and the rows of their edges */
   fit: Float64Array[];
   rungs: (k: number, n: number) => number[];
+  /** the same number of chips, set where the colours change */
+  aligned: (k: number, n: number) => number[];
   /** what the marks are given for */
   seam: Float64Array;
   step: Float64Array;
@@ -309,6 +310,30 @@ const percentile = (values: ArrayLike<number>, p: number) => {
 };
 
 const NEVER = -1e9;
+
+/** what a chip of two colours costs when the rungs are set for the colours */
+const TWO_COLOURS = 0.8;
+/** the spread (in levels of brightness, squared) that a single colour has anyway */
+const GRAIN = 24;
+/** How far the rows from `from` up to `to` are from being all of one colour, without the
+    seams at either end. */
+function motley(rows: Float64Array, N: number, from: number, to: number): number {
+  const edge = 0.2 * (to - from);
+  const a = Math.max(0, Math.round(from + edge));
+  const b = Math.min(N, Math.max(a + 2, Math.round(to - edge)));
+  let spread = 0;
+  for (let c = 0; c < 3; c++) {
+    let s = 0;
+    let ss = 0;
+    for (let y = a; y < b; y++) {
+      const v = rows[y * 3 + c];
+      s += v;
+      ss += v * v;
+    }
+    spread += ss / (b - a) - (s / (b - a)) ** 2;
+  }
+  return Math.log1p(Math.max(0, spread) / GRAIN);
+}
 
 function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<typeof view>, by: Habits): Ladder {
   const N = p.rows;
@@ -362,16 +387,17 @@ function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<type
     to[y] = step[y] - by.bottom.pull * ((y - last) / V - by.bottom.at) ** 2;
   }
   const most = Math.min(45, Math.floor(p.chips / 0.62) + 3);
-  const fit = HEIGHTS.map(() => new Float64Array(most + 1).fill(NEVER));
-  const ends = HEIGHTS.map(() => new Int32Array(most + 1));
-  const back = HEIGHTS.map(() => Array.from({ length: most + 1 }, () => new Uint8Array(N)));
   let least = Infinity;
   let largest = 0;
   for (const v of high) {
     least = Math.min(least, v);
     largest = Math.max(largest, v);
   }
-  HEIGHTS.forEach((height, k) => {
+  /** all ladders for one height of a chip; `pure`: what a chip of two colours costs */
+  const search = (height: number, pure = 0) => {
+    const fit = new Float64Array(most + 1).fill(NEVER);
+    const ends = new Int32Array(most + 1);
+    const back = Array.from({ length: most + 1 }, () => new Uint8Array(N));
     const d0 = Math.max(3, Math.floor(0.76 * least * height * V));
     const d1 = Math.ceil(1.24 * largest * height * V);
     // the chip that ends at row y and is d rows high has its middle at y - d/2
@@ -380,13 +406,13 @@ function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<type
       cost.push(Float64Array.from({ length: N }, (_, y) => {
         const should = high[Math.min(N - 1, Math.max(0, y - Math.floor(d / 2)))] * height * V;
         const off = d / should - 1;
-        return Math.abs(off) > 0.26 ? NEVER : -15 * off * off;
+        return Math.abs(off) > 0.26 ? NEVER : -15 * off * off - (pure && y >= d ? pure * motley(rows, N, y - d, y) : 0);
       }));
     }
     let cur = from;
     for (let n = 1; n <= most; n++) {
       const next = new Float64Array(N).fill(NEVER);
-      const how = back[k][n];
+      const how = back[n];
       for (let d = d0; d <= d1; d++) {
         const c = cost[d - d0];
         for (let y = d; y < N; y++) {
@@ -399,24 +425,37 @@ function climb(straight: Float32Array, p: Patch, { high, bend }: ReturnType<type
       }
       for (let y = 0; y < N; y++) {
         next[y] = Math.max(NEVER, next[y] + seam[y]);
-        if (next[y] + to[y] > fit[k][n]) {
-          fit[k][n] = next[y] + to[y];
-          ends[k][n] = y;
+        if (next[y] + to[y] > fit[n]) {
+          fit[n] = next[y] + to[y];
+          ends[n] = y;
         }
       }
       cur = next;
     }
-  });
-  const rungs = (k: number, n: number) => {
-    const out = [ends[k][n]];
-    for (let i = n; i > 0; i--) out.unshift(out[0] - back[k][i][out[0]]);
-    return out;
+    const rungs = (n: number) => {
+      const out = [ends[n]];
+      for (let i = n; i > 0; i--) out.unshift(out[0] - back[i][out[0]]);
+      return out;
+    };
+    return { fit, rungs };
+  };
+  const found = HEIGHTS.map((height) => search(height));
+  const fit = found.map((f) => f.fit);
+  const rungs = (k: number, n: number) => found[k].rungs(n);
+  /* Where one colour ends and the next begins is a better mark than any seam. It does not
+     help with how many chips there are, but with whose rows are whose: for the colours the
+     same number of rungs is set once more, with that in mind. */
+  const byColour = new Map<number, ReturnType<typeof search>>();
+  const aligned = (k: number, n: number) => {
+    if (!byColour.has(k)) byColour.set(k, search(HEIGHTS[k], TWO_COLOURS));
+    const f = byColour.get(k)!;
+    return f.fit[n] > -1e6 ? f.rungs(n) : rungs(k, n);
   };
   let all = 0;
   const a = Math.floor(first);
   const b = Math.floor(last) + 1;
   for (const g of groups) for (let y = a; y < b; y++) all += g[y];
-  return { fit, rungs, seam, step, rows, groups, mean: all / GROUPS / (b - a) + 1e-3, high, bend, straight, n: N };
+  return { fit, rungs, aligned, seam, step, rows, groups, mean: all / GROUPS / (b - a) + 1e-3, high, bend, straight, n: N };
 }
 
 /* ------------------------------------------------------------ 3. weigh -- */
@@ -563,16 +602,6 @@ export interface Habits {
   /** weight ÷ spread of every piece of evidence; fitted by the scripts named in the specs */
   weights: readonly number[];
 }
-/** Claude, in a whole photo: the upper point a little low, the lower a little high. */
-export const WEIGHTS: readonly number[] = [
-  0.2573, 0.2974, -0.1794, -1.682, -0.0304, -0.3024, -1.279, 0.6157,
-  0.2332, 0.3386, 0.4652, 0.214, 0.04241, 0.112, -0.9358, -1.663,
-  -1.27, -0.8856, -0.1199, -0.1592, 0.6757, 0.2096, 0.4554, 0.1124,
-  -0.2994, -0.004445, -0.05798, 0.7434, -0.9226, -0.1221, -3.433, -1.705,
-  -0.1787, 0.5642,
-];
-
-export const CLAUDE: Habits = { top: { at: -0.15, pull: 1.6 }, bottom: { at: 0.13, pull: 3 }, weights: WEIGHTS };
 /** The phone's own network (lib/stackFinder); fitted by docs/live-stacks/finder/fit.py. */
 export const EYE: Habits = {
   top: { at: 0, pull: 4 },
@@ -586,22 +615,57 @@ export const EYE: Habits = {
   ],
 };
 
-/** The colour of every chip of a line-up, hue first, so that a shadow is not a new colour. */
+/**
+ * The colour of every chip of a line-up, red, green and blue as they are in the picture.
+ *
+ * It is taken where the chip is purest. A rung can be a third of a chip off, and then the
+ * piece between two rungs is partly the chip above; the rows that are most alike among
+ * themselves belong to one chip alone.
+ */
 function chipColours(L: Ladder, at: number[]): number[][] {
+  const { rows, straight, n: N } = L;
   return at.slice(1).map((b, i) => {
-    const a = at[i];
-    const h = b - a;
-    const from = Math.round(a + 0.22 * h);
-    const to = Math.max(from + 1, Math.round(b - 0.22 * h));
-    const rgb = [0, 1, 2].map((c) => {
+    const h = b - at[i];
+    const long = Math.max(2, Math.round(PURE * h));
+    const first = Math.round(at[i] + 0.1 * h);
+    const last = Math.max(first, Math.round(b - 0.1 * h) - long);
+    let from = first;
+    let least = Infinity;
+    for (let y = first; y <= last; y++) {
+      let spread = 0;
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        let ss = 0;
+        for (let q = y; q < y + long; q++) {
+          const v = rows[Math.min(N - 1, q) * 3 + c];
+          s += v;
+          ss += v * v;
+        }
+        spread += ss / long - (s / long) ** 2;
+      }
+      // all else being equal the middle: that is furthest away from both neighbours
+      const off = (y + long / 2 - (at[i] + b) / 2) / h;
+      const cost = spread + 60 * off * off;
+      if (cost < least) {
+        least = cost;
+        from = y;
+      }
+    }
+    return [0, 1, 2].map((c) => {
       const v: number[] = [];
-      for (let y = from; y < to; y++) for (let j = 6; j < COLS - 6; j++) v.push(L.straight[(Math.min(L.n - 1, y) * COLS + j) * 3 + c]);
+      for (let y = from; y < from + long; y++) for (let j = 6; j < COLS - 6; j++) v.push(straight[(Math.min(N - 1, y) * COLS + j) * 3 + c]);
       return percentile(v, 0.5);
     });
-    const sum = rgb[0] + rgb[1] + rgb[2] + 30;
-    return [...rgb.map((v) => (v / sum) * 3), Math.log(sum / 3) * 0.25];
   });
 }
+/** how much of a chip's height is looked at for its colour */
+const PURE = 0.4;
+
+/** ... hue first, so that a shadow is not a new colour: for comparing neighbours */
+const hueFirst = (rgb: number[]): number[] => {
+  const sum = rgb[0] + rgb[1] + rgb[2] + 30;
+  return [...rgb.map((v) => (v / sum) * 3), Math.log(sum / 3) * 0.25];
+};
 
 interface Colours {
   runs: number[];
@@ -612,8 +676,7 @@ interface Colours {
 
 /**
  * Where one colour ends and the next begins: the best cut of a stack into `runs` pieces.
- * Claude says which colours a stack has, from top to bottom; how many of each is again
- * something to be measured.
+ * For the counting only: which colours they are is worked out in lib/chipNames.
  */
 export function cutRuns(chips: number[][], runs: number): Colours {
   const n = chips.length;
@@ -656,9 +719,6 @@ export function cutRuns(chips: number[][], runs: number): Colours {
   return { runs: runs > 1 ? cuts.slice(1).map((to, i) => to - cuts[i]) : [n], far };
 }
 
-/** further apart than any two chips of one colour were in the test pictures */
-const ANOTHER = 0.42;
-
 /* ------------------------------------------------------------ one photo -- */
 
 /**
@@ -677,7 +737,7 @@ export async function measure(
       which takes a seventh of the time */
   last?: number,
   /** who has pointed at them */
-  by: Habits = CLAUDE,
+  by: Habits = EYE,
 ): Promise<Measured[]> {
   if (!spots.length) return [];
   const stacks: { patch: Patch; levels: Levels; weight: number }[] = [];
@@ -747,7 +807,8 @@ export async function measure(
     if (!found.length) return { counts: [], angle: (angle * 180) / Math.PI };
     const guess = spots[i].guess ?? found[0].n;
     const lines = found.map((c) => ladder.rungs(c.q, c.n));
-    const chips = lines.map((at) => chipColours(ladder, at));
+    const paint = found.map((c) => chipColours(ladder, ladder.aligned(c.q, c.n)));
+    const chips = paint.map((p) => p.map(hueFirst));
     const colours = chips.map((c) => cutRuns(c, spots[i].runs ?? 1));
     const spoke = lines.map((at, j) => evidence(ladder, at, found[j].s, height, guess, colours[j]));
     const marks = spoke.map((e) => e.reduce((s, v, w) => s + v * (by.weights[w] ?? 0), 0));
@@ -761,10 +822,10 @@ export async function measure(
           n: c.n,
           p: odds[j] / sum,
           runs: colours[j].runs,
-          hidden: colours[j].runs.length < 2 && colours[j].far > ANOTHER,
           rungs: lines[j].map((y) => (y - MARGIN * V) / (ladder.n - 2 * MARGIN * V)),
           evidence: spoke[j],
           chips: chips[j],
+          paint: paint[j],
         }))
         .sort((x, y) => y.p - x.p),
     };

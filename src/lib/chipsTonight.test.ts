@@ -26,18 +26,18 @@ const odds = (s: ReturnType<typeof table>) => new Map(chipsTonight(s, 0).map((c)
   const o = odds(table(5));
   const out = [...o].filter(([, p]) => p === 1).map(([v]) => v);
   ok('what a buy-in is paid out in is on the table', out.length >= 3 && out.every((v) => v <= 1000), out.join(' '));
-  ok('the next larger one may be: somebody changed up', [...o].filter(([, p]) => p === 0.3).length === 1);
-  const next = [...o].find(([, p]) => p === 0.3)![0];
+  ok('the next larger one may be: somebody changed up', [...o].filter(([, p]) => p === 0.5).length === 1);
+  const next = [...o].find(([, p]) => p === 0.5)![0];
   ok('...and it is the next one', next > Math.max(...out) && !denominations.some((d) => d.value > Math.max(...out) && d.value < next), `${next}`);
-  ok('a chip worth all the money on the table and more is not', o.get(10000)! <= 0.05);
+  ok('a chip worth all the money on the table and more is not', o.get(10000)! <= 0.15);
 }
 {
   const o = odds(table(2));
-  ok('with 40 € in play nobody holds a chip worth 50 €', o.get(5000) === 0.002 && o.get(10000) === 0.002, `${o.get(5000)}`);
+  ok('with 40 € in play nobody holds a chip worth 50 €', o.get(5000) === 0.02 && o.get(10000) === 0.02, `${o.get(5000)}`);
 }
 {
   const o = odds(table(5, 0));
-  ok('nothing entered yet: every colour stays possible', [...o.values()].every((p) => p >= 0.05));
+  ok('nothing entered yet: every colour stays possible', [...o.values()].every((p) => p >= 0.15));
 }
 
 if (failed) throw new Error(`${failed} failed`);

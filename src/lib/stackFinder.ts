@@ -44,7 +44,7 @@ export interface Sights {
   h: number;
 }
 const DEPTH = 32;
-const CELL = 4;
+export const CELL = 4;
 /** offsets in the 32: three "is it here" maps, ten measurements, fourteen kinds of thing */
 const REG = 3;
 const KIND = 13;
@@ -274,9 +274,12 @@ export function ground(stacks: Sight[], angle: number): { depth: (p: [number, nu
  * one that is cut off by the edge, a heap beside them. In stack widths squared; a chip that
  * stands on its own is about a twelfth of that from the side. Without this a player whose
  * back row is hidden would be counted short, and nobody would know.
+ *
+ * Patch by patch, with the upper left corner of every cell (`CELL` pixels wide): a tube of
+ * blue plastic looks much like chips too, and its colour is what gives it away.
  */
-export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): { area: number; at: [number, number] | null } {
-  if (!stacks.length) return { area: 0, at: null };
+export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): { area: number; cells: [number, number][] }[] {
+  if (!stacks.length) return [];
   const wide = stacks.map((s) => s.width).sort((a, b) => a - b)[stacks.length >> 1];
   /** how far up a stack's own top face can reach when it is seen from this angle */
   const lid = Math.min(0.85, Math.sin((angle * Math.PI) / 180) + 0.16);
@@ -308,9 +311,7 @@ export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): 
   }
   /* Patch by patch: what does not come down to where a back row could stand is the pot in the
      middle of the table, or belongs to somebody on the other side. */
-  let n = 0;
-  let sx = 0;
-  let sy = 0;
+  const found: { area: number; cells: [number, number][] }[] = [];
   for (let i = 0; i < loose.length; i++) {
     if (!loose[i]) continue;
     const patch = [i];
@@ -328,11 +329,7 @@ export function strayChips({ map, w, h }: Sights, stacks: Sight[], angle = 45): 
       }
     }
     if (low < least) continue;
-    n += patch.length;
-    for (const at of patch) {
-      sx += (at % w) * CELL + 2;
-      sy += Math.floor(at / w) * CELL + 2;
-    }
+    found.push({ area: (patch.length * CELL * CELL) / (wide * wide), cells: patch.map((at) => [(at % w) * CELL, Math.floor(at / w) * CELL]) });
   }
-  return { area: (n * CELL * CELL) / (wide * wide), at: n ? [sx / n, sy / n] : null };
+  return found;
 }

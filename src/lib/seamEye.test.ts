@@ -1,4 +1,4 @@
-import { cutRuns, measure, type Pixels, type Spot } from './seamEye.ts';
+import { measure, type Pixels, type Spot } from './seamEye.ts';
 
 /**
  * The phone's eye, on stacks that are drawn here: cylinders with a rounded edge, seen from
@@ -17,7 +17,7 @@ const TABLE: Rgb = [70, 52, 38];
 const R = 19.5;
 const T = 3.3;
 
-/** One photo of several stacks (bottom to top), and where Claude would say they stand. */
+/** One photo of several stacks (bottom to top), and where the network would say they stand. */
 function scene(stacks: string[][], { deg = 20, far = 320, focal = 1900, noise = 3, slip = [0, 0] as [number, number] } = {}) {
   let seed = 11;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -116,23 +116,32 @@ console.log('\nstacks from the side');
   ok(said(n) === '6,14', `from higher up, and close, where the lower chips look flatter (${said(n)})`);
 }
 {
-  // the way Claude's points are off: the upper one a little low, the lower one a little high
+  // the way the network's points are off: the upper one a little low, the lower one a little high
   const m = await counts(scene([pile('red', 7), pile('green', 11), pile('purple', 16)], { slip: [0.35, -0.2] }));
   ok(said(m) === '7,11,16', `points that are a third of a chip off (${said(m)})`);
   const dark = await counts(scene([pile('black', 8), pile('black', 13)], { noise: 9 }));
   ok(said(dark) === '8,13', `black chips in a noisy photo (${said(dark)})`);
 }
 
-console.log('\ntwo colours in one stack');
+console.log('\nseveral colours in one stack');
 {
-  const m = await counts(scene([[...pile('green', 9), ...pile('purple', 3)], [...pile('red', 4), 'black'], pile('red', 6)]));
-  ok(said(m) === '12,5,6' && m[0].counts[0].runs.join() === '3,9' && m[1].counts[0].runs.join() === '1,4', 'the border is found, from the top');
-  ok(!m[2].counts[0].hidden && !m[0].counts[0].hidden, 'a single colour is not taken for two');
-  const s = scene([[...pile('green', 9), ...pile('purple', 3)]]);
-  s.spots[0].runs = 1; // Claude has overlooked it
-  ok((await counts(s))[0].counts[0].hidden, 'a second colour nobody mentioned is reported');
-  ok(cutRuns([[1, 0], [1, 0], [0, 1]], 2).runs.join() === '2,1' && cutRuns([[1, 0]], 1).runs.join() === '1', 'cutting is done where the colours change');
-  ok(cutRuns([[1, 0]], 2).far === 0, 'a single chip cannot have two colours');
+  /** the colour a chip was painted in, judged by what was measured on it */
+  const nearest = (paint: number[]) => {
+    const share = (c: number[]) => c.map((v) => v / (c[0] + c[1] + c[2]));
+    const far = (a: number[], b: number[]) => { const [p, q] = [share(a), share(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + 0.002 * Math.abs(Math.max(...a) - Math.max(...b)); };
+    return Object.keys(COLOR).reduce((x, y) => (far(paint, COLOR[y]) < far(paint, COLOR[x]) ? y : x));
+  };
+  // from the table up, as `scene` wants it; the counts go from the top down
+  const stacks = [
+    [...pile('green', 9), ...pile('purple', 3)],
+    [...pile('red', 4), 'black'],
+    ['red', 'green', 'red', 'black', 'red', 'green', 'purple', 'red', 'green', 'red', 'black', 'black', 'green'],
+  ];
+  const m = await counts(scene(stacks, { deg: 14 }));
+  ok(said(m) === '12,5,13', `however often the colour changes (${said(m)})`);
+  const read = m.map((s) => s.counts[0].paint.map(nearest));
+  stacks.forEach((s, i) => ok(read[i].join() === [...s].reverse().join(), `every chip has its own colour (${read[i].map((c) => c[0]).join('')})`));
+  ok(m.every((s) => s.counts.every((c) => c.paint.length === c.n && c.rungs.length === c.n + 1)), 'also for the numbers that were not the likeliest');
 }
 
 console.log('\nnothing to see');

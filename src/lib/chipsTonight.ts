@@ -3,11 +3,17 @@ import { moneyToUnits } from './distribution.ts';
 import { handoutStack, startingStackOf } from './startingStack.ts';
 import type { AppState } from '../types.ts';
 
+/** everybody whose stack can be counted, in seating order */
+export const seatedPlayers = ({ ledger }: Pick<AppState, 'ledger'>) => ledger.filter((p) => !p.out && !(p.cashOut > 0));
+/** what has to be on the table, in chip points */
+export const onTheTable = ({ ledger, settings }: Pick<AppState, 'ledger' | 'settings'>) =>
+  moneyToUnits(ledger.reduce((s, p) => s + (p.buyIn || 0) - (p.cashOut || 0), 0), settings.unitValue);
+
 /** a chip nobody was handed: possible, somebody may have changed small ones into it */
-const CHANGED_UP = 0.3;
-const UNLIKELY = 0.05;
+const CHANGED_UP = 0.5;
+const UNLIKELY = 0.15;
 /** worth more than all the money on the table: only if a buy-in was never entered */
-const TOO_MUCH = 0.002;
+const TOO_MUCH = 0.02;
 
 /**
  * The chips of this set, and how likely each colour is to be on the table tonight.
@@ -37,7 +43,7 @@ export function chipsTonight(
     for (const amount of amounts) add(() => handoutStack(denominations, session, settings.unitValue, amount, level));
   }
   if (!out.size) return chips;
-  const total = moneyToUnits(ledger.reduce((s, p) => s + (p.buyIn || 0) - (p.cashOut || 0), 0), settings.unitValue);
+  const total = onTheTable({ ledger, settings });
   const largest = Math.max(...out);
   const next = Math.min(...chips.map((c) => c.value).filter((v) => v > largest));
   return chips.map((c) => ({

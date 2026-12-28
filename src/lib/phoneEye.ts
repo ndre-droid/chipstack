@@ -1,15 +1,17 @@
 import type { Seen } from './chipOdds.ts';
 import type { FoundStack, ScanColor } from './chipScan.ts';
-import { FINDER_COLORS, ground, readSights, strayChips, tintOf, withTop, type Finder, type Sight, type Sights } from './stackFinder.ts';
-import { cutRuns, EYE, measure, type Pixels } from './seamEye.ts';
+import { CELL, FINDER_COLORS, ground, readSights, strayChips, tintOf, withTop, type Finder, type Sight, type Sights } from './stackFinder.ts';
+import { EYE, measure, type Pixels } from './seamEye.ts';
 
 /**
  * One look at one player's stacks, with nothing but the phone.
  *
  *  1. The whole picture, small: where are stacks (lib/stackFinder)?
  *  2. The group in the middle, large enough to see every chip: once more, for where exactly
- *     they begin and end, and in which colours.
- *  3. The same piece in full detail: how many chips are they (lib/seamEye)?
+ *     they begin and end.
+ *  3. The same piece in full detail: how many chips are they, and what does the edge of
+ *     each one look like (lib/seamEye)? Which chips of the set that makes them is not asked
+ *     here: it takes all of them together, and more than one look (lib/chipNames).
  *
  * Nothing is remembered from one look to the next; that is lib/liveCount's job. No canvas
  * here either: `Frame` hands out pieces of the picture, from a canvas in a worker or from
@@ -31,9 +33,9 @@ export interface Taken {
   others: number;
   /** how wide a stack is, as a share of the short side of the picture */
   size: number;
-  /** chips beside or behind them that belong to no stack that can be counted, in stack
-      widths squared */
-  stray: number;
+  /** What looks like chips beside or behind them and belongs to no stack that can be counted:
+      how much of it (in stack widths squared), and its colour. */
+  stray: { area: number; paint: number[] }[];
 }
 
 /** pixels the network gets to see: about 288 × 512 */
@@ -81,28 +83,19 @@ function inFront(stacks: Sight[], angle: number): Sight[] {
   return stacks.filter((s) => depth(s.bottom) >= least);
 }
 
-const NONE = -1e9;
-/** The likeliest way through a stack: `stay` and `change` are what it costs to keep the
-    colour of the chip above or to take another one. */
-function likeliest(votes: ArrayLike<number>[], allowed: number[], odds: number[], step: (i: number) => { stay: number; change: number }): { color: number; n: number }[] {
+/**
+ * How often the colour changes from top to bottom, plus one, as far as the network can tell:
+ * every piece says what it looks like, and a change has to be worth it. It only helps with
+ * the counting. A single chip of another colour is too thin to be seen here.
+ */
+export function colourRuns(votes: ArrayLike<number>[], allowed: number[], change = 3): { color: number; n: number }[] {
   if (!votes.length || !allowed.length) return [];
-  const prior = odds.map((o) => Math.log(Math.max(1e-4, o)));
-  let best = allowed.map((k, j) => votes[0][k] + prior[j]);
+  let best = allowed.map((k) => votes[0][k]);
   const back: number[][] = [];
   for (let i = 1; i < votes.length; i++) {
-    const { stay, change } = step(i);
-    let first = 0;
-    for (let j = 1; j < best.length; j++) if (best[j] > best[first]) first = j;
-    let second = -1;
-    for (let j = 0; j < best.length; j++) if (j !== first && (second < 0 || best[j] > best[second])) second = j;
-    const from: number[] = [];
-    best = allowed.map((k, j) => {
-      const other = j === first ? second : first;
-      const same = best[j] + stay;
-      const moved = other < 0 ? NONE : best[other] + change + prior[j];
-      from.push(moved > same ? other : j);
-      return Math.max(same, moved) + votes[i][k];
-    });
+    const top = best.reduce((k, v, j) => (v > best[k] ? j : k), 0);
+    const from = best.map((v, j) => (best[top] - change > v ? top : j));
+    best = allowed.map((k, j) => best[from[j]] - (from[j] === j ? 0 : change) + votes[i][k]);
     back.push(from);
   }
   let j = best.reduce((k, v, i) => (v > best[k] ? i : k), 0);
@@ -117,59 +110,27 @@ function likeliest(votes: ArrayLike<number>[], allowed: number[], odds: number[]
   return runs;
 }
 
-/**
- * The colours of a stack from top to bottom, as long as nobody knows yet where one chip
- * ends and the next begins: every piece says what it looks like, and a change of colour has
- * to be worth it.
- */
-export const colourRuns = (votes: ArrayLike<number>[], allowed: number[], odds = allowed.map(() => 1), change = 3) =>
-  likeliest(votes, allowed, odds, () => ({ stay: 0, change: -change }));
-
-/** A visible difference between two neighbouring chips, as evidence for two colours; fitted
-    on 18,000 pairs of chips (docs/live-stacks/finder). */
-const BORDER = { base: -5, slope: 12 };
-const VOTE = 1.5;
-/**
- * The same once the chips are known one by one. The network sees colours well but not
- * sharply: a single purple chip on a black stack takes on the black of its neighbours. The
- * picture itself shows without a doubt THAT the chip on top is another one. So the pixels
- * say where a colour changes, and the network says into what.
- */
-export function chipLine(votes: ArrayLike<number>[], pixels: number[][], allowed: number[], odds = allowed.map(() => 1)) {
-  const loud = votes.map((v) => Array.from(v, (x) => x * VOTE));
-  const others = Math.log(Math.max(1, allowed.length - 1));
-  return likeliest(loud, allowed, odds, (i) => {
-    const far = Math.min(1, Math.hypot(...pixels[i].map((x, c) => x - pixels[i - 1][c])));
-    const z = BORDER.base + BORDER.slope * far;
-    return { stay: -Math.log1p(Math.exp(z)), change: -Math.log1p(Math.exp(-z)) - others };
-  });
-}
-
-/** What the colours could be instead, with how likely each line-up is. */
-function lineUps(votes: Float64Array[], allowed: number[], chance: number[]): { colors: ScanColor[]; p: number }[] {
-  let ways: { colors: number[]; p: number }[] = [{ colors: [], p: 1 }];
-  for (const v of votes) {
-    // neighbouring spots see the same thing: thirty of them are not thirty witnesses
-    const most = Math.max(...allowed.map((k) => v[k]));
-    const odds = allowed.map((k, i) => ({ k, p: chance[i] * Math.exp((v[k] - most) * 2) }));
-    const sum = odds.reduce((s, o) => s + o.p, 0);
-    ways = ways
-      .flatMap((w) => odds.filter((o) => o.k !== w.colors[w.colors.length - 1] && o.p / sum > 0.004).map((o) => ({ colors: [...w.colors, o.k], p: (w.p * o.p) / sum })))
-      .sort((a, b) => b.p - a.p)
-      .slice(0, 6);
+/** the mean colour of these cells */
+function meanOf({ data, width }: { data: ArrayLike<number>; width: number }, cells: [number, number][]): number[] {
+  const sum = [0, 0, 0];
+  for (const [x, y] of cells) {
+    for (let i = 0; i < CELL * CELL; i++) {
+      const p = ((y + Math.floor(i / CELL)) * width + x + (i % CELL)) * 4;
+      for (let c = 0; c < 3; c++) sum[c] += data[p + c];
+    }
   }
-  const all = ways.reduce((s, w) => s + w.p, 0);
-  return ways.map((w) => ({ colors: w.colors.map((k) => FINDER_COLORS[k]), p: w.p / all }));
+  return sum.map((v) => Math.round(v / Math.max(1, cells.length * CELL * CELL)));
 }
+
+/** as many numbers of chips as are worth remembering for a stack */
+const MOST = 4;
 
 export async function lookAt(
   frame: Frame,
   finder: Finder,
-  { colors, odds, focal, angle, breathe, explain }: {
+  { colors, focal, angle, breathe, explain }: {
     /** the chips of this set */
     colors: ScanColor[];
-    /** how likely each of them is to be on the table (lib/chipsTonight) */
-    odds?: number[];
     /** in pixels of the picture */
     focal: number;
     /** what the last look at the same table said: saves most of the work */
@@ -180,7 +141,7 @@ export async function lookAt(
   },
 ): Promise<Taken> {
   const { width: W, height: H } = frame;
-  const none: Taken = { stacks: [], angle: angle ?? 0, others: 0, size: 0, stray: 0 };
+  const none: Taken = { stacks: [], angle: angle ?? 0, others: 0, size: 0, stray: [] };
 
   // 1. the whole picture
   const k = Math.sqrt(LOOK / (W * H));
@@ -241,16 +202,15 @@ export async function lookAt(
       return { data: out, width: w, height: h };
     },
   };
-  const allowed = FINDER_COLORS.map((name, i) => (colors.includes(name) ? i : -1)).filter((i) => i >= 0);
-  const chance = allowed.map((k) => odds?.[colors.indexOf(FINDER_COLORS[k])] ?? 1);
-  const first = mine.map((s) => {
+  const allowed = colors.map((name) => FINDER_COLORS.indexOf(name));
+  const runs = mine.map((s) => {
     const n = Math.max(1, Math.round(s.guess));
-    return colourRuns(Array.from({ length: n }, (_, i) => tintOf(sights, s, i / n, (i + 1) / n)), allowed, chance);
+    return Math.max(1, colourRuns(Array.from({ length: n }, (_, i) => tintOf(sights, s, i / n, (i + 1) / n)), allowed).length);
   });
   const share = (p: [number, number]): [number, number] => [(p[0] / w2) * 1000, (p[1] / h2) * 1000];
   const measured = await measure(
     pixels,
-    mine.map((s, i) => ({ top: share(s.top), bottom: share(s.bottom), width: (s.width / w2) * 1000, runs: first[i].length })),
+    mine.map((s, i) => ({ top: share(s.top), bottom: share(s.bottom), width: (s.width / w2) * 1000, runs: runs[i] })),
     focal * d,
     breathe,
     angle,
@@ -267,47 +227,22 @@ export async function lookAt(
     angle: from,
     others: seen1.length - near.length + close2.length - theirs.length,
     size: wide / Math.min(W, H),
-    stray: strayChips(sights, theirs, from).area,
+    stray: strayChips(sights, theirs, from).map(({ area, cells }) => ({ area, paint: meanOf(close, cells) })),
     stacks: theirs.map((s) => {
-      const i = mine.indexOf(s);
-      const best = measured[i].counts[0];
-      // with the edges known, every chip can be asked, and then every run of one colour as a whole
-      const line = best
-        ? chipLine(best.rungs.slice(1).map((to, k) => tintOf(sights, s, Math.max(0, best.rungs[k]), Math.min(1, to))), best.chips, allowed, chance)
-        : first[i];
-      const runs = line.map((r) => r.n);
-      const all = runs.reduce((a, b) => a + b, 0);
-      let at = 0;
-      const votes = runs.map((n) => {
-        const from = best ? best.rungs[at] : at / all;
-        at += n;
-        const to = best ? best.rungs[at] : at / all;
-        return tintOf(sights, s, Math.max(0, from), Math.min(1, to));
-      });
-      const tints = lineUps(votes, allowed, chance);
-      at = 0;
-      const tones = best && runs.map((n) => {
-        const those = best.chips.slice(at, (at += n));
-        return [0, 1, 2].map((c) => Math.round((those.reduce((t, x) => t + x[c], 0) / those.length) * 1000) / 1000);
-      });
-      const names = tints[0]?.colors ?? [];
+      const { counts, angle: seen } = measured[mine.indexOf(s)];
       return {
-        rungs: best?.rungs ?? [],
-        ...(explain ? { evidence: measured[i].counts.map((c) => c.evidence) } : {}),
-        found: {
-          top: whole(s.top), bottom: whole(s.bottom), width: ((s.width / w2) * (x1 - x0) * 1000) / W,
-          colors: names, guess: best?.n ?? Math.round(s.guess), clear: true,
-        },
+        rungs: counts[0]?.rungs ?? [],
+        ...(explain ? { evidence: counts.map((c) => c.evidence) } : {}),
+        found: { top: whole(s.top), bottom: whole(s.bottom), width: ((s.width / w2) * (x1 - x0) * 1000) / W, clear: true },
         seen: {
-          colors: names,
-          tints,
-          ...(tones ? { tones } : {}),
-          guess: null,
           clear: true,
-          steep: measured[i].angle > STEEP,
-          hidden: false,
-          counts: measured[i].counts.map((c, k) => ({ n: c.n, p: Math.round(c.p * 1e4) / 1e4, runs: k ? cutRuns(c.chips, runs.length).runs : runs })),
-          looks: [],
+          steep: seen > STEEP,
+          counts: counts.slice(0, explain ? undefined : MOST).map((c) => ({
+            n: c.n,
+            p: Math.round(c.p * 1e4) / 1e4,
+            paint: c.paint.map((q) => q.map(Math.round)),
+            votes: c.rungs.slice(1).map((to, i) => Array.from(tintOf(sights, s, c.rungs[i], to)).flatMap((_, k, all) => (k < allowed.length ? [Math.round(all[allowed[k]] * 100) / 100] : []))),
+          })),
         },
       };
     }),

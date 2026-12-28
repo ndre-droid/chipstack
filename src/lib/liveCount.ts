@@ -1,6 +1,6 @@
-import { inThisLight, type Known } from './chipLight.ts';
-import type { Seen } from './chipOdds.ts';
-import type { FoundStack, Part, ScanColor } from './chipScan.ts';
+import { isClear, readPicture, type Seen } from './chipOdds.ts';
+import type { Known } from './chipNames.ts';
+import type { FoundStack, Part, ScanChip, ScanColor } from './chipScan.ts';
 import type { Taken } from './phoneEye.ts';
 
 /**
@@ -8,14 +8,17 @@ import type { Taken } from './phoneEye.ts';
  *
  * The camera stays on while somebody walks round the table with the phone, and a few times
  * a second lib/phoneEye says what it sees. One look can be wrong: a hand moved, a chip edge
- * fell between two pixels. So the stacks are followed from picture to picture, what every
- * look says about them is added up, and only when all of them have held still for long
- * enough is the player counted. Then the same stacks have to leave the picture before the
- * next player can be: nobody is counted twice.
+ * fell between two pixels. So the stacks are followed from picture to picture, and what every
+ * look says about them is added up: the numbers as probabilities, the colours as a mean of
+ * every single chip. Then all stacks together are held against one lamp (lib/chipNames).
+ *
+ * It only ever says what it sees. Nothing is written down until somebody presses the button:
+ * `steady` means that pressing it now is a good idea. After that the same stacks have to
+ * leave the picture before the next player can be counted: nobody is counted twice.
  *
  * What is NOT in the picture is the dangerous part. A stack that is cut off by the edge or
  * hidden behind another one would make a player poorer without anybody noticing, so as long
- * as there is a sign of that, nothing is taken by itself.
+ * as there is a sign of that, it says so.
  *
  * Pure: a list of looks goes in, a decision comes out. The camera and the clock are
  * somebody else's.
@@ -24,10 +27,15 @@ export interface LiveStack {
   found: FoundStack;
   /** edges of the chips in the last look, 0 = top, 1 = table */
   rungs: number[];
+  /** every chip, from top to bottom */
+  line: ScanColor[];
+  /** how sure the colour of each of them is */
+  each: number[];
+  /** the same chips, one entry per colour */
   parts: Part[];
   /** how sure the number and the colours are, all looks together */
   p: number;
-  /** ... and the colours alone, held against the chips that are known by now */
+  /** ... and the colours alone */
   hue: number;
   sure: boolean;
   /** looks it was in */
@@ -41,7 +49,7 @@ export interface Live {
       `again`: whose are these? Either the picture was somewhere else in between and there are
       the same chips once more, or it never moved and the chips are others: the next player's,
       or the last one's, who has just moved them? Only somebody at the table knows;
-      `counting`: looking; `steady`: this is the count */
+      `counting`: looking; `steady`: nothing is in the way any more, this is the count */
   state: 'empty' | 'taken' | 'again' | 'counting' | 'steady';
   /** 0–1, how far along `counting` is */
   progress: number;
@@ -66,31 +74,26 @@ interface Held extends Spot {
   last: number;
   looks: number;
   numbers: Map<number, number>;
-  runs: Map<number, number[]>;
-  tints: Map<string, number>;
-  /** what its colours look like: the sum over the looks that saw so many of them */
-  tones: Map<number, { sum: number[][]; looks: number }>;
+  /** what its chips look like, if there are so many: the sum over the looks that thought so */
+  paint: Map<number, { sum: number[][]; votes: number[][]; looks: number }>;
+  /** what it was read as the last time */
+  line: ScanColor[];
   /** pictures in which every other stack was there and this one was not */
   missed: number;
 }
 
 /** what a number gets that a look did not even consider */
 const NOWHERE = Math.log(0.002);
-const NO_TINT = Math.log(0.01);
-/** Looks at one picture after the other are not independent: ten of them count like four.
-    What the light does to a colour is the same in every one of them: ten like one and a half. */
-const weight = (looks: number) => looks ** -0.4;
-const weightOfColour = (looks: number) => looks ** -0.8;
-export const SURE = 0.9;
-/** sure enough of a colour to hold others against it */
-export const CERTAIN = 0.85;
-/** sure enough to be written down at once; below that it is worth waiting a moment longer */
+/** Looks at one picture after the other make the same mistakes: ten of them count like two.
+    (On the test tables seven looks at the same picture were right no more often than one.) */
+const weight = (looks: number) => looks ** -0.7;
+/** as sure of the number as it has to be; after a while a little less will do */
 const QUITE = 0.975;
+const ENOUGH = 0.9;
 const PATIENCE_MS = 2200;
 const PATIENCE_LOOKS = 9;
-/** A number gets clearer with every look. A colour does not: what a warm lamp does to a red
-    chip it does in every picture. So nobody is made to wait for it. The stack is taken with
-    the question open, and the money on the table answers it at the end of the round. */
+/** A number gets clearer with every look. A colour does not: what a lamp does to a chip it
+    does in every picture. So nobody is made to wait for it; the question comes after. */
 const COLOUR_MS = 1300;
 const COLOUR_LOOKS = 5;
 /** at least so many looks, and at least so long */
@@ -118,14 +121,25 @@ function add<K>(scores: Map<K, number>, looks: number, said: Map<K, number>, flo
   for (const [k, s] of scores) scores.set(k, s + Math.max(floor, said.has(k) ? Math.log(said.get(k)! + 1e-9) : floor));
 }
 
+/** how different two chips look, in shares of red, green and blue */
+const apart = (a: number[], b: number[]) => {
+  const [p, q] = [a, b].map((c) => c.map((v) => v / Math.max(1, c[0] + c[1] + c[2])));
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+};
+/** further apart than this on average, two stacks are not the same one */
+const OTHER = 0.07;
+
 const nothing = (): Live => ({ stacks: [], state: 'empty', progress: 0, stuck: false, why: null });
 
-/** what was counted: colours from top to bottom, and how many chips */
-interface Pile {
-  colors: string;
-  n: number;
-}
-const same = (a: Pile, b: Pile) => a.colors === b.colors && Math.abs(a.n - b.n) <= 1;
+/** what was counted: every chip from top to bottom */
+type Pile = ScanColor[];
+/** the same stack, or the same one misread by a chip */
+const same = (a: Pile, b: Pile) => {
+  const left = new Map<ScanColor, number>();
+  for (const c of a) left.set(c, (left.get(c) ?? 0) + 1);
+  for (const c of b) left.set(c, (left.get(c) ?? 0) - 1);
+  return Math.abs(a.length - b.length) <= 1 && [...left.values()].reduce((s, v) => s + Math.abs(v), 0) <= (a.length > 4 ? 2 : 1);
+};
 /** how many of these are among those, in the same order from left to right */
 const among = (these: Pile[], those: Pile[]) => {
   let row = new Array<number>(those.length + 1).fill(0);
@@ -149,13 +163,16 @@ export class LiveCount {
   private quiet: number | null = null;
   /** how far the picture moved with the last look, and what stands around in it */
   private moved = 0;
-  private stray: number[] = [];
+  private stray: Taken['stray'][] = [];
 
+  /** the set, and how likely each chip of it is to be on the table */
+  private readonly chips: ScanChip[];
   /** height over width of the picture: positions are thousandths of each side */
   private readonly tall: number;
   /** chips whose colour is certain, in this light */
   private readonly known: () => Known[];
-  constructor(tall = 1, known: () => Known[] = () => []) {
+  constructor(chips: ScanChip[], tall = 1, known: () => Known[] = () => []) {
+    this.chips = chips;
     this.tall = tall;
     this.known = known;
   }
@@ -198,16 +215,15 @@ export class LiveCount {
     const missing = new Set(this.held);
     now2.forEach((s, i) => {
       const old = same ? pairs.get(i) : undefined;
-      const h: Held = old ?? { x: 0, y: 0, w: 0, h: 0, found: s.found, rungs: [], steep: false, first: now, last: now, looks: 0, numbers: new Map(), runs: new Map(), tints: new Map(), tones: new Map(), missed: 0 };
+      const h: Held = old ?? { x: 0, y: 0, w: 0, h: 0, found: s.found, rungs: [], steep: false, first: now, last: now, looks: 0, numbers: new Map(), paint: new Map(), line: [], missed: 0 };
       if (old) missing.delete(old);
       else this.held.push(h);
       Object.assign(h, { x: s.x, y: s.y, w: s.w, h: s.h, found: s.found, rungs: s.rungs, steep: s.seen.steep, last: now, missed: 0 });
       if (s.seen.counts.length) add(h.numbers, h.looks, new Map(s.seen.counts.map((c) => [c.n, c.p])), NOWHERE);
-      for (const c of s.seen.counts) if (c.runs.length === s.seen.colors.length || !h.runs.has(c.n)) h.runs.set(c.n, c.runs);
-      add(h.tints, h.looks, new Map((s.seen.tints ?? [{ colors: s.seen.colors, p: 1 }]).map((c) => [c.colors.join(), c.p])), NO_TINT);
-      if (s.seen.tones) {
-        const old = h.tones.get(s.seen.tones.length);
-        h.tones.set(s.seen.tones.length, { sum: s.seen.tones.map((t, i) => t.map((v, c) => v + (old?.sum[i][c] ?? 0))), looks: (old?.looks ?? 0) + 1 });
+      for (const c of s.seen.counts) {
+        const old = h.paint.get(c.n);
+        const plus = (now: number[][], so: number[][] | undefined) => now.map((q, i) => q.map((v, k) => v + (so?.[i][k] ?? 0)));
+        h.paint.set(c.n, { sum: plus(c.paint, old?.sum), votes: plus(c.votes ?? [], old?.votes), looks: (old?.looks ?? 0) + 1 });
       }
       h.looks++;
     });
@@ -239,7 +255,7 @@ export class LiveCount {
   }
 
   private piles(): Pile[] {
-    return this.held.map((h) => ({ colors: soft(h.tints, 1)[0]?.key ?? '', n: soft(h.numbers, 1)[0]?.key ?? 0 }));
+    return this.held.map((h) => h.line);
   }
   private leave() {
     this.held = [];
@@ -249,10 +265,11 @@ export class LiveCount {
   /** Is this clearly not the stack that has stood here so far? */
   private other(h: Held, { seen }: Taken['stacks'][number]) {
     const n = soft(h.numbers, weight(h.looks))[0];
-    const c = soft(h.tints, weightOfColour(h.looks))[0];
     const n1 = seen.counts[0];
-    const c1 = seen.tints?.[0];
-    return (n?.p > 0.8 && n1?.p > 0.8 && Math.abs(n.key - n1.n) > 1) || (c?.p > 0.9 && !!c1 && c1.p > 0.9 && c.key !== c1.colors.join());
+    if (!n || !n1) return false;
+    if (n.p > 0.8 && n1.p > 0.8 && Math.abs(n.key - n1.n) > 1) return true;
+    const [was, is] = [h.paint.get(n.key), seen.counts.find((c) => c.n === n.key)];
+    return !!was && !!is && is.paint.reduce((s, q, i) => s + apart(q, was.sum[i]), 0) / is.paint.length > OTHER;
   }
 
   /** Which of the stacks followed so far is which of these? The hand has moved: try every shift. */
@@ -287,33 +304,25 @@ export class LiveCount {
   }
 
   private say(now: number): Live {
-    const colours = this.held.map((h) => {
-      const tints = soft(h.tints, weightOfColour(h.looks)).map((t) => ({ colors: (t.key ? t.key.split(',') : []) as ScanColor[], p: t.p })).slice(0, 6);
-      const seen = h.tones.get(tints[0]?.colors.length);
-      return { tints, tones: seen?.sum.map((t) => t.map((v) => v / seen.looks)) };
-    });
-    const known = this.known();
-    const stacks: LiveStack[] = this.held.map((h, me) => {
-      const numbers = soft(h.numbers, weight(h.looks));
-      const { tones } = colours[me];
-      // held against what is certain: from before, and in the same picture
-      const beside = colours.flatMap((o, i) => (i !== me && o.tones && o.tints[0].p >= CERTAIN ? o.tints[0].colors.map((color, k) => ({ color, tone: o.tones![k], p: o.tints[0].p })) : []));
-      const tints = inThisLight(colours[me].tints, tones, [...known, ...beside]);
-      const colors = tints[0]?.colors ?? [];
-      const counts = numbers.slice(0, 6).map(({ key: n, p }) => ({ n, p, runs: h.runs.get(n) ?? [n] }));
-      const best = counts[0];
-      const runs = best && best.runs.length === colors.length ? best.runs : colors.length === 1 && best ? [best.n] : null;
-      const p = (best?.p ?? 0) * (tints[0]?.p ?? 0);
+    const seen = this.held.map((h): Seen => ({
+      clear: true,
+      steep: h.steep,
+      counts: soft(h.numbers, weight(h.looks)).slice(0, 4).flatMap(({ key: n, p }) => {
+        const said = h.paint.get(n);
+        const mean = (sum: number[][]) => sum.map((q) => q.map((v) => v / said!.looks));
+        return said ? [{ n, p, paint: mean(said.sum), ...(said.votes.length ? { votes: mean(said.votes) } : {}) }] : [];
+      }),
+    }));
+    // all of them in one light
+    const { ways, named, light } = readPicture(seen, this.chips, this.known());
+    const stacks: LiveStack[] = this.held.map((h, i) => {
+      const best = ways[i].list[0];
+      h.line = best?.line ?? [];
+      const p = best ? best.count * best.colours : 0;
+      const next = Math.max(0, ...ways[i].list.slice(1).map((w) => w.count * w.colours));
       return {
-        found: { ...h.found, colors },
-        rungs: h.rungs,
-        parts: runs ? colors.map((color, i) => ({ color, n: runs[i] })) : [],
-        p: runs ? p : 0,
-        hue: tints[0]?.p ?? 0,
-        sure: !!runs && p >= SURE && h.looks >= LOOKS,
-        looks: h.looks,
-        // the colours as they were seen; what they are held against is known better at the end
-        seen: { colors: colours[me].tints[0]?.colors ?? [], tints: colours[me].tints, ...(tones ? { tones } : {}), guess: null, clear: true, steep: h.steep, hidden: false, counts, looks: [] },
+        found: h.found, rungs: h.rungs, line: h.line, each: named[i].each, parts: best?.parts ?? [], p, hue: best?.colours ?? 0,
+        sure: isClear(p, next) && h.looks >= LOOKS, looks: h.looks, seen: seen[i],
       };
     });
     if (!stacks.length) return nothing();
@@ -335,13 +344,14 @@ export class LiveCount {
     const enough = Math.min(...stacks.map((s) => Math.min(1, s.looks / LOOKS) * Math.min(1, (s.seen.counts[0]?.p ?? 0) / QUITE)));
     const cut = this.held.some((h) => h.x - h.w * (0.5 + ROOM) < 0 || h.x + h.w * (0.5 + ROOM) > 1000);
     // the middle one of the last looks: a hand that passes through the picture is not a stack
-    const beside = [...this.stray].sort((a, b) => a - b)[this.stray.length >> 1] > STRAY;
+    const loose = this.stray.map((of) => of.reduce((sum, s) => sum + (light.could(s.paint) ? s.area : 0), 0)).sort((a, b) => a - b);
+    const beside = loose[loose.length >> 1] > STRAY;
     const number = (s: LiveStack) => s.seen.counts[0]?.p ?? 0;
-    const seen = Math.min(...stacks.map((s) => s.looks));
-    const least = long > PATIENCE_MS && seen >= PATIENCE_LOOKS ? SURE : QUITE;
-    const counted = seen >= LOOKS && stacks.every((s) => s.parts.length > 0 && number(s) >= least);
-    const named = stacks.every((s) => s.p >= least) || (long > COLOUR_MS && seen >= COLOUR_LOOKS);
-    const steady = this.held.every((h) => h.missed === 0) && counted && named && !cut && !beside && this.moved < CALM && long >= HOLD_MS;
+    const looks = Math.min(...stacks.map((s) => s.looks));
+    const least = long > PATIENCE_MS && looks >= PATIENCE_LOOKS ? ENOUGH : QUITE;
+    const counted = looks >= LOOKS && stacks.every((s) => s.parts.length > 0 && number(s) >= least);
+    const clear = stacks.every((s) => s.sure) || (long > COLOUR_MS && looks >= COLOUR_LOOKS);
+    const steady = this.held.every((h) => h.missed === 0) && counted && clear && !cut && !beside && this.moved < CALM && long >= HOLD_MS;
     const worst = stacks.reduce((a, b) => (b.p < a.p ? b : a));
     return {
       stacks,

@@ -1,22 +1,16 @@
 import type { FoundStack } from './chipScan.ts';
-import type { Pixels } from './seamEye.ts';
 
 /**
- * The picture half of the photo count: getting pixels out of a photo, for the phone to
- * measure (lib/seamEye) and for Claude to look at closely, where a chip edge that was eight
- * pixels high in the photo is fifty pixels high on the strip.
+ * The pictures of a count: the photo with its stacks outlined, and every stack enlarged, where
+ * a chip edge that was eight pixels high is fifty pixels high. They are for the person who
+ * wants to check a number, not for the phone.
  *
- * Everything is cut from the full photo, never from the small copy the stacks were
- * found on — that is the whole trick. See lib/chipScan.ts for the reasoning.
+ * Everything is cut from the full photo, never from the small copy the stacks were found on.
  */
 
-/** a strip on the sheet: its height, its width, and the room the ruler takes beside it */
+/** how high and how wide a strip is at most */
 const STRIP_H = 1130;
 const STRIP_W = 186;
-const RULER = 60;
-const HEAD = 44;
-/** strips per picture: more and they get too narrow, fewer and it costs more looks */
-export const STRIPS_PER_SHEET = 4;
 /** longest side a photo is worked on at; a 50-megapixel one would not fit in memory */
 const PHOTO_MAX = 4096;
 /** chip width over chip height, 39 mm to 3.3 mm */
@@ -26,8 +20,6 @@ export interface Strip {
   canvas: HTMLCanvasElement;
   /** how much of the height is picture (a short stack is not blown up without limit) */
   used: number;
-  /** how high one chip should be on the ruler, 0–100, from the width of the stack */
-  chip: number;
   /** where on the strip (in its own pixels) the two points of the stack are */
   from: number;
   to: number;
@@ -53,34 +45,12 @@ export async function loadPhoto(file: Blob): Promise<HTMLCanvasElement & { scale
   return c;
 }
 
-/** The photo as lib/seamEye wants it: any rectangle of it, on demand. */
-export const pixelsOf = (photo: HTMLCanvasElement): Pixels => {
-  const g = photo.getContext('2d')!;
-  return { width: photo.width, height: photo.height, get: (x, y, w, h) => g.getImageData(x, y, w, h) };
-};
-
-/** A copy with at most this many pixels. */
-export function shrink(photo: HTMLCanvasElement, pixels: number): HTMLCanvasElement {
-  const k = Math.min(1, Math.sqrt(pixels / (photo.width * photo.height)));
-  const c = canvasOf(photo.width * k, photo.height * k);
-  const g = c.getContext('2d')!;
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(photo, 0, 0, c.width, c.height);
-  return c;
-}
-
-export const toJpeg = (c: HTMLCanvasElement, quality = 0.92) =>
-  new Promise<Blob>((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/jpeg', quality));
-
 /**
  * One narrow upright strip down the front of a stack.
  *
- * `offset` moves it sideways, in stack widths, so that two strips of the same stack are
- * two different pictures: a scratch or a reflection that fools one of them is not on
- * the other. The strip follows the lean of the stack, so a photo held at an angle
- * still gives level seams.
+ * It follows the lean of the stack, so a photo held at an angle still gives level seams.
  */
-export function cutStrip(photo: HTMLCanvasElement, s: FoundStack, offset: number): Strip {
+export function cutStrip(photo: HTMLCanvasElement, s: FoundStack): Strip {
   const W = photo.width;
   const H = photo.height;
   const ax = (s.top[0] / 1000) * W;
@@ -107,8 +77,8 @@ export function cutStrip(photo: HTMLCanvasElement, s: FoundStack, offset: number
   g.fillRect(0, 0, STRIP_W, STRIP_H);
   g.imageSmoothingQuality = 'high';
   const kx = STRIP_W / across;
-  const ox = ax - ux * pad - uy * (offset * width);
-  const oy = ay - uy * pad + ux * (offset * width);
+  const ox = ax - ux * pad;
+  const oy = ay - uy * pad;
   g.setTransform(
     uy * kx, ux * k, -ux * kx, uy * k,
     (-ox * uy + oy * ux) * kx + STRIP_W / 2,
@@ -122,7 +92,7 @@ export function cutStrip(photo: HTMLCanvasElement, s: FoundStack, offset: number
     g.fillStyle = '#fff';
     g.fillRect(0, used, STRIP_W, STRIP_H - used);
   }
-  return { canvas, used, chip: +(((0.95 * chip * k) / STRIP_H) * 100).toFixed(1), from: pad * k, to: (pad + length) * k };
+  return { canvas, used, from: pad * k, to: (pad + length) * k };
 }
 
 /**
@@ -163,44 +133,24 @@ function liftSeams(g: CanvasRenderingContext2D, w: number, h: number, sigma: num
   g.putImageData(image, 0, 0);
 }
 
-/** Up to four strips side by side, each with its number above and a ruler beside it. */
-export function stripSheet(strips: Strip[]): HTMLCanvasElement {
-  const w = STRIP_W + RULER;
-  const c = canvasOf(w * strips.length, STRIP_H + HEAD);
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, c.width, c.height);
-  strips.forEach((s, i) => {
-    const x = i * w + RULER - 6;
-    g.drawImage(s.canvas, x, HEAD);
-    g.fillStyle = '#000';
-    g.fillRect(x, 2, 46, 38);
-    g.fillStyle = '#fff';
-    g.font = '700 30px Arial';
-    g.textAlign = 'center';
-    g.fillText(String(i + 1), x + 23, 32);
-    g.fillStyle = '#000';
-    g.font = '600 17px Arial';
-    g.textAlign = 'right';
-    for (let p = 0; p <= 100; p += 2) {
-      const y = HEAD + (p / 100) * STRIP_H;
-      const tick = p % 10 ? 6 : 12;
-      g.fillRect(x - tick - 2, y - 1, tick, p % 10 ? 1 : 2);
-      if (p % 10 === 0) g.fillText(String(p), x - 17, Math.min(STRIP_H + 40, Math.max(60, y + 6)));
-    }
-  });
-  return c;
-}
-
-/** The photo with every stack outlined and numbered, small enough to keep. */
+/** The stacks with their surroundings, outlined and numbered, small enough to keep. */
 export function outlined(photo: HTMLCanvasElement, stacks: FoundStack[], accent = '#e8b84a', ink = '#1a1405'): string {
-  const c = shrink(photo, 900_000);
+  const [W, H] = [photo.width / 1000, photo.height / 1000];
+  const wide = Math.max(...stacks.map((s) => s.width)) * W;
+  const x0 = Math.max(0, Math.min(...stacks.map((s) => Math.min(s.top[0], s.bottom[0]) - s.width / 2)) * W - 0.6 * wide);
+  const x1 = Math.min(photo.width, Math.max(...stacks.map((s) => Math.max(s.top[0], s.bottom[0]) + s.width / 2)) * W + 0.6 * wide);
+  const y0 = Math.max(0, Math.min(...stacks.map((s) => s.top[1])) * H - 0.9 * wide);
+  const y1 = Math.min(photo.height, Math.max(...stacks.map((s) => s.bottom[1])) * H + 0.5 * wide);
+  const k = Math.min(1, Math.sqrt(900_000 / ((x1 - x0) * (y1 - y0))));
+  const c = canvasOf((x1 - x0) * k, (y1 - y0) * k);
   const g = c.getContext('2d')!;
-  const X = (v: number) => (v / 1000) * c.width;
-  const Y = (v: number) => (v / 1000) * c.height;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(photo, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
+  const X = (v: number) => (v * W - x0) * k;
+  const Y = (v: number) => (v * H - y0) * k;
   g.lineJoin = 'round';
   stacks.forEach((s, i) => {
-    const half = X(s.width) / 2;
+    const half = (s.width * W * k) / 2;
     const r = Math.max(13, c.width / 44);
     g.lineWidth = Math.max(3, c.width / 320);
     g.strokeStyle = accent;
@@ -225,12 +175,13 @@ export function outlined(photo: HTMLCanvasElement, stacks: FoundStack[], accent 
 }
 
 /**
- * The strip as the person sees it when a count has to be checked: with a tick at every
- * edge the phone has found, numbered from the bottom, so that a chip too many or too few
- * can be seen instead of counted again.
+ * The strip as the person sees it when a count has to be checked: with a tick at every edge
+ * the phone has found, and beside every chip its number, counted from the table, on the colour
+ * it was taken for. A chip too many or a red one that was read as orange can be seen instead
+ * of counted again.
  */
-export function stripPicture(s: Strip, rungs: number[] = []): string {
-  const side = rungs.length ? 40 : 0;
+export function stripPicture(s: Strip, rungs: number[] = [], colours: string[] = []): string {
+  const side = rungs.length ? 54 : 0;
   const c = canvasOf(STRIP_W + side, s.used);
   const g = c.getContext('2d')!;
   g.fillStyle = '#12201c';
@@ -245,10 +196,23 @@ export function stripPicture(s: Strip, rungs: number[] = []): string {
     if (i === chips) return;
     const high = y(rungs[i + 1]) - y(r);
     const n = chips - i;
+    const colour = colours.length === chips ? colours[i] : null;
+    if (colour) {
+      g.fillStyle = 'rgba(255, 255, 255, .85)';
+      g.fillRect(3, y(r), side - 15, high);
+      g.fillStyle = colour;
+      g.fillRect(5, y(r) + 1.5, side - 19, Math.max(2, high - 3));
+    }
     // every chip has its number while there is room for it, else every fifth
     if (high < 17 && n % 5 && n !== chips) return;
+    g.fillStyle = colour ? inkOn(colour) : '#ffd479';
     g.font = `700 ${Math.round(Math.min(20, Math.max(14, high * 0.8)))}px Arial`;
-    g.fillText(String(n), 15, y(r) + high / 2 + 6);
+    g.fillText(String(n), (side - 10) / 2, y(r) + high / 2 + 6);
   });
-  return c.toDataURL('image/jpeg', 0.82);
+  return c.toDataURL('image/jpeg', 0.86);
 }
+/** black or white, whichever can be read on this colour */
+const inkOn = (hex: string) => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150 ? '#14100a' : '#fff';
+};

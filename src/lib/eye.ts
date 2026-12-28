@@ -17,8 +17,6 @@ export interface Question {
   /** null: only get ready */
   picture: ImageBitmap | null;
   colors: ScanColor[];
-  /** how likely each of them is to be there */
-  odds?: number[];
   /** in pixels of the picture */
   focal: number;
   angle?: number;
@@ -29,7 +27,7 @@ export interface Answer {
   ms?: number;
   error?: string;
 }
-export type Look = (picture: ImageBitmap, how: Pick<Question, 'colors' | 'odds' | 'focal' | 'angle'>) => Promise<Taken & { ms: number }>;
+export type Look = (picture: ImageBitmap, how: Pick<Question, 'colors' | 'focal' | 'angle'>) => Promise<Taken & { ms: number }>;
 
 let worker: Worker | null = null;
 let last = 0;
@@ -86,9 +84,9 @@ export const wakeEye = (): Promise<void> =>
       throw e;
     }));
 
-export const look: Look = async (picture, { colors, odds, focal, angle }) => {
+export const look: Look = async (picture, { colors, focal, angle }) => {
   await wakeEye();
-  const a = await ask({ picture, colors, odds, focal, angle });
+  const a = await ask({ picture, colors, focal, angle });
   return { ...a.taken!, ms: a.ms ?? 0 };
 };
 

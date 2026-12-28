@@ -3,7 +3,9 @@
  * twice. No camera here, only what lib/phoneEye would have said.
  * Run: node --experimental-strip-types src/lib/liveCount.test.ts
  */
-import type { ScanColor } from './chipScan.ts';
+import { swatchesOf } from './chipNames.ts';
+import { scanChips, type ScanColor } from './chipScan.ts';
+import { CHIP_SET_PRESETS } from './chipSetPresets.ts';
 import { LiveCount } from './liveCount.ts';
 import type { Taken } from './phoneEye.ts';
 
@@ -13,23 +15,32 @@ const ok = (name: string, good: boolean, more = '') => {
   console.log(`${good ? '  ok ' : 'FAIL '} ${name}${good || !more ? '' : ` — ${more}`}`);
 };
 
-type Pile = { x: number; color: ScanColor; n: number; p?: number; say?: number; w?: number; tint?: number; or?: ScanColor; tone?: number[] };
+const chips = scanChips(CHIP_SET_PRESETS.find((p) => p.id === 'nash')!.chips.map((c, i) => ({ id: `d${i}`, enabled: true, ...c })));
+/** what the edge of a chip looks like in the evening light of the real photos */
+const paint = Object.fromEntries(swatchesOf(chips).map(({ color, ref }) =>
+  [color, ref.map((v, i) => Math.min(255, 255 * (v * [2, 1, 0.58][i] * 0.065) ** (1 / 2.2)))])) as Record<ScanColor, number[]>;
+
+/** `line`: every chip from top to bottom, if they are not all of one colour; `as`: what they look like */
+type Pile = { x: number; color: ScanColor; n: number; line?: ScanColor[]; p?: number; say?: number; w?: number; as?: number[] };
 /** what one look says about these stacks, seen a little off to the side */
-const look = (piles: Pile[], dx = 0, dy = 0, stray = 0): Taken => ({
+const look = (piles: Pile[], dx = 0, dy = 0, stray = 0, what = paint.orange): Taken => ({
   angle: 12,
   others: 0,
   size: 0.2,
-  stray,
-  stacks: piles.map(({ x, color, n, p = 0.97, say = n, w = 100, tint = 0.99, or = 'pink', tone }) => ({
-    rungs: Array.from({ length: say + 1 }, (_, i) => i / say),
-    found: { top: [x + dx, 600 - 20 * n + dy], bottom: [x + dx, 600 + dy], width: w, colors: [color], guess: say, clear: true },
-    seen: {
-      colors: [color], tints: [{ colors: [color], p: tint }, { colors: [or], p: 1 - tint }], ...(tone ? { tones: [tone] } : {}), guess: null, clear: true, steep: false, hidden: false, looks: [],
-      counts: [{ n: say, p, runs: [say] }, { n: say + 1, p: (1 - p) / 2, runs: [say + 1] }, { n: say - 1, p: (1 - p) / 2, runs: [say - 1] }],
-    },
-  })),
+  stray: stray ? [{ area: stray, paint: what }] : [],
+  stacks: piles.map(({ x, color, n, line, p = 0.97, say = n, w = 100, as }) => {
+    const colours = (k: number) => Array.from({ length: k }, (_, i) => as ?? paint[line?.[Math.min(i, n - 1)] ?? color]);
+    return {
+      rungs: Array.from({ length: say + 1 }, (_, i) => i / say),
+      found: { top: [x + dx, 600 - 20 * n + dy], bottom: [x + dx, 600 + dy], width: w, clear: true },
+      seen: {
+        clear: true, steep: false,
+        counts: [[say, p], [say + 1, (1 - p) / 2], [say - 1, (1 - p) / 2]].filter(([k]) => k > 0).map(([k, q]) => ({ n: k, p: q, paint: colours(k) })),
+      },
+    };
+  }),
 });
-const none: Taken = { stacks: [], angle: 0, others: 0, size: 0, stray: 0 };
+const none: Taken = { stacks: [], angle: 0, others: 0, size: 0, stray: [] };
 const mine: Pile[] = [{ x: 300, color: 'red', n: 8 }, { x: 420, color: 'green', n: 12 }];
 const yours: Pile[] = [{ x: 280, color: 'red', n: 5 }, { x: 400, color: 'black', n: 3 }, { x: 520, color: 'orange', n: 9 }];
 /** the same look again and again, every 150 ms, until it says something */
@@ -42,7 +53,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 };
 
 {
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   ok('nothing in the picture is nothing', c.feed(none, 0).state === 'empty');
   const { l, looks } = watch(c, mine, 100);
   ok('two clear stacks are counted within a second', l?.state === 'steady' && looks >= 3 && looks <= 7, `${l?.state} after ${looks}`);
@@ -50,8 +61,15 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
     JSON.stringify(l?.stacks.map((s) => s.parts)) === JSON.stringify([[{ color: 'red', n: 8 }], [{ color: 'green', n: 12 }]]), JSON.stringify(l?.stacks.map((s) => s.parts)));
 }
 {
+  // the stack from the photo: nine orange chips, three green ones and three black ones between them
+  const line = [...'KKOOGOGOGOKOOOO'].map((c) => ({ K: 'black', O: 'orange', G: 'green' } as const)[c]!);
+  const { l } = watch(new LiveCount(chips), [{ x: 400, color: 'orange', n: 15, line }], 0);
+  ok('a stack of three colours, chip by chip', l?.state === 'steady' && l.stacks[0].line.join() === line.join() && l.stacks[0].sure, l?.stacks[0].line.join());
+  ok('...and as so many of each', l?.stacks[0].parts.map((p) => p.color + p.n).join() === 'green3,orange9,black3');
+}
+{
   // one look in the middle says something else about one of them
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   let l = c.feed(look(mine), 0);
   l = c.feed(look([{ ...mine[0], say: 9, p: 0.9 }, mine[1]], 4), 150);
   ok('two looks that disagree are not a count', l.state === 'counting' && l.progress < 1);
@@ -59,24 +77,16 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
   ok('one wrong look is outvoted', l.state === 'steady' && l.stacks[0].parts[0].n === 8, JSON.stringify(l.stacks.map((s) => [s.parts, s.p])));
 }
 {
-  // a colour the light leaves open is not a count, however clear the number is
-  const c = new LiveCount();
-  const { l, looks } = watch(c, [{ x: 400, color: 'white', n: 6, tint: 0.7, or: 'yellow' }], 0, 40);
+  // six chips in a yellow light and nothing beside them: white ones, or yellow ones?
+  const open: Pile = { x: 400, color: 'white', n: 6, as: [214, 176, 104] };
+  const { l, looks } = watch(new LiveCount(chips), [open], 0, 40);
   ok('nobody waits for a colour that more looks cannot settle', l?.state === 'steady' && looks > 7 && looks < 14, `${l?.state} ${looks}`);
-  ok('...but it stays in doubt', !!l && !l.stacks[0].sure && l.stacks[0].seen.tints![0].p < 0.9, `${l?.stacks[0].p}`);
+  ok('...but it stays in doubt', !!l && !l.stacks[0].sure && l.stacks[0].hue < 0.9, `${l?.stacks[0].hue}`);
+  const known = watch(new LiveCount(chips, 1, () => [{ color: 'white', paint: [210, 172, 101] }]), [open], 0, 40);
+  ok('...until somebody has said what they are', known.l?.stacks[0].parts[0].color === 'white' && known.l.stacks[0].sure && known.looks < 8, `${known.looks} ${known.l?.stacks[0].hue}`);
 }
 {
-  // two orange stacks beside each other, one of them in worse light
-  const warm = [1.83, 0.88, 0.29];
-  const two: Pile[] = [{ x: 300, color: 'orange', n: 8, tint: 0.99, or: 'brown', tone: warm }, { x: 420, color: 'brown', n: 12, tint: 0.55, or: 'orange', tone: [1.8, 0.9, 0.31] }];
-  const { l, looks } = watch(new LiveCount(), two, 0, 40);
-  ok('a colour in doubt is held against the stack beside it', l?.state === 'steady' && looks <= 12 && l.stacks[1].parts[0].color === 'orange' && l.stacks[1].hue > 0.9, `${l?.state} ${looks} ${l?.stacks[1].hue}`);
-  ok('...and what was seen is kept as it was seen', l!.stacks[1].seen.colors[0] === 'brown');
-  const before = watch(new LiveCount(1, () => [{ color: 'orange', tone: warm }]), [two[1]], 0, 40);
-  ok('...or against what earlier rounds have shown', before.l?.stacks[0].parts[0].color === 'orange' && before.l.stacks[0].sure, JSON.stringify(before.l?.stacks[0].parts));
-}
-{
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, mine, 0);
   c.take();
   let l = c.feed(look(mine, 5), first.at + 150);
@@ -92,7 +102,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // no empty table between two players who sit close together
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, mine, 0);
   c.take();
   c.feed(look(mine, -70), first.at + 100); // the phone swings over
@@ -103,7 +113,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // the hand comes back to the same stacks at once: that was still the same player
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, mine, 0);
   c.take();
   let t = first.at + 150;
@@ -119,7 +129,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
   // the same number of stacks, just as far apart, almost as high: only the chips are others
   const flo: Pile[] = [{ x: 200, color: 'red', n: 10 }, { x: 330, color: 'cyan', n: 8 }, { x: 460, color: 'orange', n: 14 }, { x: 590, color: 'purple', n: 4 }, { x: 720, color: 'yellow', n: 2 }];
   const laura: Pile[] = [{ x: 210, color: 'red', n: 8 }, { x: 335, color: 'cyan', n: 5 }, { x: 465, color: 'green', n: 6 }, { x: 590, color: 'orange', n: 5 }, { x: 715, color: 'black', n: 18 }];
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, flo, 0);
   c.take();
   for (let i = 1; i < 4; i++) c.feed(look(flo, -80 * i), first.at + 150 * i);
@@ -133,7 +143,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
   // the same chips, but the other way round: nobody turns their stacks about while they are counted
   const row: Pile[] = [{ x: 250, color: 'cyan', n: 1 }, { x: 380, color: 'orange', n: 14 }, { x: 510, color: 'black', n: 19 }];
   const back = [2, 1, 0].map((i, k) => ({ ...row[i], x: 250 + 130 * k }));
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, row, 0);
   c.take();
   c.feed(none, first.at + 100);
@@ -143,7 +153,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // the phone has not moved, but somebody has: the last player takes chips from their stacks
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, mine, 0);
   c.take(true);
   const less: Pile[] = [{ ...mine[0], n: 3 }, { ...mine[1], n: 6 }];
@@ -156,14 +166,14 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // the neighbour has exactly the same stacks, half a table further on
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const first = watch(c, mine, 0);
   c.take();
   let l = c.feed(look(mine, 700), first.at + 150);
   for (let i = 2; i < 6; i++) l = c.feed(look(mine, 700 + i), first.at + 150 * i);
   ok('the same chips somewhere else: somebody has to say whose they are', l.state === 'again', l.state);
   // one player, one stack, and the next one has a stack too
-  const d = new LiveCount();
+  const d = new LiveCount(chips);
   const one = watch(d, [mine[0]], 0);
   d.take();
   d.feed(look([mine[0]], -90), one.at + 100);
@@ -173,7 +183,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // left out: what is in the picture is not the next one's either
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   c.feed(look(mine), 0);
   c.feed(look(mine), 150);
   c.pass();
@@ -184,7 +194,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // a hand in front of one stack for a moment
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   c.feed(look(yours), 0);
   c.feed(look(yours, 2), 150);
   let l = c.feed(look([yours[0], yours[2]], 4), 300);
@@ -193,7 +203,7 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
   ok('...and is back in it afterwards', l.state === 'steady' && l.stacks.length === 3);
 }
 {
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   let l = c.feed(look([{ ...mine[0], p: 0.5 }]), 0);
   for (let i = 1; i < 30; i++) l = c.feed(look([{ ...mine[0], p: 0.45, say: i % 2 ? 8 : 9 }]), i * 150);
   ok('a stack that says something else every time never becomes a count', l.state === 'counting' && l.stuck, `${l.state} ${l.stacks[0].p}`);
@@ -203,18 +213,22 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 
 {
   // what is not in the picture must not be forgotten
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const edge = watch(c, [{ x: 70, color: 'red', n: 8 }, { x: 200, color: 'green', n: 12 }], 0, 30, () => 0);
   ok('a stack right at the edge: there may be another one beside it', edge.l === null);
   ok('...and it says so', c.feed(look([{ x: 70, color: 'red', n: 8 }, { x: 200, color: 'green', n: 12 }]), 5000).why === 'edge');
-  const d = new LiveCount();
+  const d = new LiveCount(chips);
   let l = d.feed(look(mine, 0, 0, 0.4), 0);
   for (let i = 1; i < 25; i++) l = d.feed(look(mine, 0, 0, 0.4), i * 150);
-  ok('chips behind the stacks keep it from being taken', l.state === 'counting' && l.why === 'stray', `${l.state} ${l.why}`);
+  ok('chips behind the stacks: it says so, and does not call it steady', l.state === 'counting' && l.why === 'stray', `${l.state} ${l.why}`);
   for (let i = 25; i < 32 && l.state === 'counting'; i++) l = d.feed(look(mine), i * 150);
   ok('...until they have been moved', l.state === 'steady');
+  const tube = new LiveCount(chips);
+  l = tube.feed(look(mine), 0);
+  for (let i = 1; i < 12 && l.state === 'counting'; i++) l = tube.feed(look(mine, 0, 0, 0.4, [33, 47, 111]), i * 150);
+  ok('a blue tube behind them is not a chip of this set', l.state === 'steady', `${l.state} ${l.why}`);
   // one look with a hand in it does not matter
-  const e = new LiveCount();
+  const e = new LiveCount(chips);
   e.feed(look(mine), 0);
   e.feed(look(mine, 0, 0, 0.9), 150);
   l = e.feed(look(mine), 300);
@@ -223,15 +237,15 @@ const watch = (c: LiveCount, piles: Pile[], from: number, most = 12, shift = (i:
 }
 {
   // the phone is still on its way: other stacks may be about to come into the picture
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const { l } = watch(c, [{ x: 200, color: 'red', n: 8 }, { x: 320, color: 'green', n: 12 }], 0, 9, (i) => i * 55);
-  ok('nothing is taken while the phone moves', l === null, l?.state);
+  ok('nothing is steady while the phone moves', l === null, l?.state);
 }
 {
   // fairly sure is good enough after a while, but not at once
-  const c = new LiveCount();
+  const c = new LiveCount(chips);
   const { looks } = watch(c, [{ ...mine[0], p: 0.62 }], 0, 40);
-  ok('a number that stays fairly sure is taken later', looks > 8 && looks < 40, `${looks}`);
+  ok('a number that stays fairly sure is steady later', looks > 8 && looks < 40, `${looks}`);
 }
 
 if (failed) throw new Error(`${failed} failed`);

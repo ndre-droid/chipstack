@@ -1,10 +1,10 @@
 /**
  * The parts of the phone's eye that can be tested without a picture: which stacks belong
- * together, and where in a stack the colour changes. (The whole chain, with the network and
- * a real picture, runs in e2e/photo-count.spec.ts.)
+ * together, how often the colour changes, and what lies around them. (The whole chain, with
+ * the network and a real picture, runs in e2e/photo-count.spec.ts.)
  * Run: node --experimental-strip-types src/lib/phoneEye.test.ts
  */
-import { chipLine, colourRuns, group } from './phoneEye.ts';
+import { colourRuns, group } from './phoneEye.ts';
 import { FINDER_COLORS, ground, readSights, strayChips, unhalf, withTop, type Sight, type Sights } from './stackFinder.ts';
 
 let failed = 0;
@@ -34,21 +34,6 @@ const at = (list: Sight[]) => list.map((s) => s.bottom[0]).sort((a, b) => a - b)
   ok('one chip of another colour on top is seen', colourRuns([chip(green, 0.97), chip(red, 0.97), chip(red, 0.97)], [red, green]).length === 2);
 }
 {
-  // chip by chip: the picture says where the colour changes, the network says into what
-  const [red, green, brown] = ['red', 'green', 'brown'].map((c) => FINDER_COLORS.indexOf(c as (typeof FINDER_COLORS)[number]));
-  const chip = (of: number, p: number, other = -1) => Float64Array.from(FINDER_COLORS, (_, i) => Math.log(i === of ? p : i === other ? 1 - p - 0.02 : 0.002));
-  const [RED, GREEN] = [[0.5, 0.1, 0.08], [0.06, 0.32, 0.12]].map((c) => c.map((x) => Math.log(x)));
-  const line = (r: ReturnType<typeof chipLine>) => r.map((x) => `${x.n} ${FINDER_COLORS[x.color]}`).join(' ');
-  // the one on top is blurred into its neighbours for the network, but not in the picture
-  const top = chipLine([chip(green, 0.55, red), chip(red, 0.95), chip(red, 0.97), chip(red, 0.97)], [GREEN, RED, RED, RED], [red, green]);
-  ok('one green chip on three red ones', line(top) === '1 green 3 red', line(top));
-  const same = chipLine([chip(red, 0.9), chip(brown, 0.6, red), chip(red, 0.9), chip(red, 0.9)], [RED, RED, RED, RED], [red, brown]);
-  ok('chips that look the same are the same', line(same) === '4 red', line(same));
-  const lamp = [chip(brown, 0.55, red), chip(brown, 0.55, red), chip(brown, 0.55, red)];
-  ok('a colour nobody was given is not seen in bad light', line(chipLine(lamp, [RED, RED, RED], [red, brown], [1, 0.05])) === '3 red');
-  ok('...but where it is clear it is', line(chipLine([chip(brown, 0.97), chip(brown, 0.97), chip(brown, 0.97)], [RED, RED, RED], [red, brown], [1, 0.05])) === '3 brown');
-}
-{
   // a map with one stack in it: background everywhere, and chips where they are drawn
   const W = 40;
   const H = 40;
@@ -61,13 +46,13 @@ const at = (list: Sight[]) => list.map((s) => s.bottom[0]).sort((a, b) => a - b)
   ok('an empty table has no stacks', readSights(sights).length === 0);
   const one = [stack(80, 100, 8, 40)];
   put(15, 25, 18, 25, 2);
-  ok('the chips of a stack are its own', strayChips(sights, one).area === 0, `${strayChips(sights, one).area}`);
+  ok('the chips of a stack are its own', strayChips(sights, one).length === 0, JSON.stringify(strayChips(sights, one)));
   const low = stack(80, 100, 6, 40); // the network has begun two chips too far down
   ok('a chip edge right above a stack belongs to it', Math.abs(withTop(sights, low).top[1] - one[0].top[1]) < 1 && withTop(sights, low).guess === 8, JSON.stringify(withTop(sights, low)));
   ok('...and where there is none it stays', withTop(sights, stack(80, 100, 8.6, 40)).guess === 8.6);
   put(28, 33, 14, 24, 5);
   const more = strayChips(sights, one);
-  ok('chips beside it are not', more.area > 0.3 && more.at![0] > 110, `${more.area}`);
+  ok('chips beside it are not', more.length === 1 && more[0].area > 0.3 && more[0].cells.length === 50 && more[0].cells.every(([x]) => x >= 112), JSON.stringify(more));
 }
 {
   // three stacks in a row, one behind them, and the pot

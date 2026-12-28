@@ -87,7 +87,7 @@ function frameOf(picture: ImageBitmap): { frame: Frame; done: () => void } {
 const answer = (a: Answer) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(a);
 
 self.onmessage = async ({ data }: MessageEvent<Question>) => {
-  const { id, files, picture, colors, odds, focal, angle } = data;
+  const { id, files, picture, colors, focal, angle } = data;
   try {
     if (files) finder = await loadFinder(...files);
     if (!picture) {
@@ -97,7 +97,7 @@ self.onmessage = async ({ data }: MessageEvent<Question>) => {
     if (!finder) throw new Error('no network yet');
     const from = performance.now();
     const { frame, done } = frameOf(picture);
-    const taken = await lookAt(frame, finder, { colors, odds, focal, angle });
+    const taken = await lookAt(frame, finder, { colors, focal, angle });
     done();
     answer({ id, taken, ms: performance.now() - from });
   } catch (e) {
