@@ -31,7 +31,9 @@ export interface Flow {
 
 const held = (r?: FlowRow) => (r && !r.out ? Math.max(0, r.chips || 0) : 0);
 
-export function flowsBetween(before: FlowRow[], after: FlowRow[], unitValue: number): Flow[] {
+/** `loose`: a whole stretch of the evening lies between the two (lib/nightFilm), so what some
+ *  have lost others have won, however many they are. */
+export function flowsBetween(before: FlowRow[], after: FlowRow[], unitValue: number, loose = false): Flow[] {
   const old = new Map(before.map((r) => [r.id, r]));
   const now = new Map(after.map((r) => [r.id, r]));
   const unit = unitValue || 0.01;
@@ -69,12 +71,12 @@ export function flowsBetween(before: FlowRow[], after: FlowRow[], unitValue: num
 
   /* What nobody paid for has come from somebody else, but only if it adds up: five stacks
      counted one after the other are corrections, not a pot. */
-  const losers = [...rest].filter(([, d]) => d < 0).map(([id, d]) => ({ id, u: -d }));
-  const winners = [...rest].filter(([, d]) => d > 0).map(([id, d]) => ({ id, u: d }));
+  const losers = [...rest].filter(([, d]) => d < 0).map(([id, d]) => ({ id, u: -d })).sort((a, b) => b.u - a.u);
+  const winners = [...rest].filter(([, d]) => d > 0).map(([id, d]) => ({ id, u: d })).sort((a, b) => b.u - a.u);
   const lost = losers.reduce((s, x) => s + x.u, 0);
   const won = winners.reduce((s, x) => s + x.u, 0);
   const isPot = losers.length > 0 && winners.length > 0 && (losers.length === 1 || winners.length === 1) && Math.abs(lost - won) < 0.5;
-  if (isPot) {
+  if (isPot || loose) {
     for (const l of losers) {
       for (const w of winners) {
         const u = Math.min(l.u, w.u);

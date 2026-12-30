@@ -1,16 +1,19 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { useFmt, useT } from '../lib/i18n';
 import { moneyToUnits } from '../lib/distribution';
-import { handoutStack, startingStackOf } from '../lib/startingStack';
-import { chipsFor, pilesOf, pileSpots, type ChipCount } from '../lib/chipPiles';
+import { handoutStack } from '../lib/startingStack';
+import { chipsFor, type ChipCount } from '../lib/chipPiles';
 import { BANK, flowsBetween } from '../lib/chipFlows';
-import { chipsRound, layTable, plateOf, project, CASE_D, CASE_GAP, CASE_Y, printZ, RAIL_H, RAIL_W, TABLE_MAX, TOKEN_R, type Seat } from '../lib/tableFit';
+import { layTable, plateOf, project, CASE_D, CASE_GAP, CASE_Y, printZ, RAIL_H, RAIL_W, TABLE_MAX, TOKEN_R, type Seat } from '../lib/tableFit';
 import { netOf } from '../lib/settle';
 import { usePops } from '../lib/usePops';
+import { useLight } from '../lib/useLight';
+import { caseOrder, dealtStack, kindsOnTable, stacksRound } from '../lib/tableStacks';
 import { haptic } from '../lib/platform';
 import { useBackHandler } from '../lib/backHandler';
-import { LOOKS, lookOf } from '../table3d/looks';
+import { lookOf } from '../table3d/looks';
+import { useTableScene } from '../table3d/useTableScene';
 import type { ChipKind, TablePlayer, TableScene } from '../table3d/scene';
 import { IconChevron, IconPlus } from './Icons';
 import MoneyInput from './MoneyInput';
@@ -98,81 +101,25 @@ function LiveTable({
   const { currency, unitValue: unit } = settings;
   const isCash = settings.gameMode === 'cash';
 
-  const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<TableScene | null>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const [ready, setReady] = useState(false);
-
-  /* ---- the window ---- */
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    // a tab that is not on top has no size: the table stays as it was
-    const read = () => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      if (w > 40 && h > 40) setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   /* ---- the picture ---- */
   const light = useLight();
   const lookId = lookOf(settings.skin, light);
   const calm = settings.chipAnim === 'off' || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const lands = useRef(0);
-  const onFailRef = useRef(onFail);
-  onFailRef.current = onFail;
-  useEffect(() => {
-    let alive = true;
-    let made: TableScene | null = null;
-    const el = canvas.current;
-    if (!el) return;
-    setReady(false);
-    const lost = (e: Event) => {
-      e.preventDefault();
-      onFailRef.current();
-    };
-    el.addEventListener('webglcontextlost', lost);
-    (async () => {
-      const [{ TableScene: Scene }] = await Promise.all([
-        import('../table3d/scene'),
-        // the numbers on the cloth are drawn once: with the right font or not at all
-        document.fonts?.load(LOOKS[lookId].font.replace('{s}', '40')).catch(() => []),
-      ]);
-      if (!alive) return;
-      made = await Scene.open(el, LOOKS[lookId], {
-        // every chip that touches down is felt, as long as there are not too many at once
-        onLand: () => {
-          const now = performance.now();
-          if (now - lands.current < 45) return;
-          lands.current = now;
-          haptic(4);
-        },
-        onError: () => onFailRef.current(),
-      });
-      if (!alive) {
-        made.dispose();
-        return;
-      }
-      scene.current = made;
-      if (import.meta.env.DEV) (globalThis as unknown as { __table?: TableScene }).__table = made;
-      setReady(true);
-    })().catch(() => {
-      if (alive) onFailRef.current();
-    });
-    return () => {
-      alive = false;
-      el.removeEventListener('webglcontextlost', lost);
-      scene.current = null;
-      made?.dispose();
-    };
-  }, [lookId]);
-  useEffect(() => scene.current?.setCalm(calm), [calm, ready]);
+  const { box, canvas, scene, size, ready } = useTableScene(
+    lookId,
+    {
+      // every chip that touches down is felt, as long as there are not too many at once
+      onLand: () => {
+        const now = performance.now();
+        if (now - lands.current < 45) return;
+        lands.current = now;
+        haptic(4);
+      },
+    },
+    onFail,
+  );
+  useEffect(() => scene.current?.setCalm(calm), [calm, ready, scene]);
   useTilt(scene, ready && !calm);
 
   /* ---- who sits where ---- */
@@ -198,47 +145,24 @@ function LiveTable({
   }, [fit]);
 
   /* ---- what lies in front of them ---- */
-  const base = useMemo<ChipCount[]>(() => {
-    try {
-      const s = startingStackOf(denominations, session, unit);
-      return s.denomsUsed.map((d) => ({ value: d.value, n: s.counts[d.id] || 0 })).filter((c) => c.n > 0);
-    } catch {
-      return [];
-    }
-  }, [denominations, session, unit]);
-  const kinds = useMemo<ChipKind[]>(() => {
-    const least = base[0]?.value ?? 0;
-    const seen = new Set<number>();
-    return denominations
-      .filter((d) => d.enabled && d.value >= least && d.value > 0 && !seen.has(d.value) && seen.add(d.value))
-      .sort((a, b) => a.value - b.value)
-      .map((d) => ({ value: d.value, color: d.color, accent: d.accent }));
-  }, [denominations, base]);
-  /** the case shows what is dealt from, not every colour somebody owns */
-  const caseKinds = useMemo(() => {
-    const used = new Set(base.map((b) => b.value));
-    const inUse = kinds.filter((k) => used.has(k.value));
-    return inUse.length ? [...inUse, ...kinds.filter((k) => !used.has(k.value))] : kinds;
-  }, [kinds, base]);
+  const base = useMemo(() => dealtStack(denominations, session, unit), [denominations, session, unit]);
+  const kinds = useMemo<ChipKind[]>(() => kindsOnTable(denominations, base), [denominations, base]);
+  const caseKinds = useMemo(() => caseOrder(kinds, base), [kinds, base]);
 
   const top = ledger.reduce((m, p) => (p.out ? m : Math.max(m, p.chips || 0)), 0);
   const alone = ledger.filter((p) => !p.out && (p.chips || 0) === top).length === 1 && ledger.length > 1 && top > 0;
   const players = useMemo<TablePlayer[]>(
     () => {
-      const piles = ledger.map((p) => (p.out ? [] : pilesOf(chipsFor(p.chips || 0, base, kinds.map((k) => k.value), n > 8 ? 24 : undefined), undefined, n <= 6 ? 6 : 4)));
-      const round = ledger.map((p) => seats.get(p.id)).filter((s): s is Seat => !!s);
-      // somebody with nothing left still has a place where chips would go
-      const at = fit && round.length === n ? chipsRound(fit, round, piles.map((x) => pileSpots(Math.max(1, x.length)))) : [];
+      const stacks = stacksRound(ledger.map((p) => (p.out ? null : p.chips || 0)), base, kinds.map((k) => k.value), fit, ledger.map((p) => seats.get(p.id)));
       return ledger.map((p, i) => ({
         id: p.id,
         emoji: p.emoji || '🙂',
         out: !!p.out,
         leader: alone && !p.out && (p.chips || 0) === top,
-        piles: piles[i],
-        at: at[i] ?? { x: 0, z: 0 },
+        ...stacks[i],
       }));
     },
-    [ledger, base, kinds, alone, top, n, fit, seats],
+    [ledger, base, kinds, alone, top, fit, seats],
   );
   /** ...and that place in the window */
   const chipPx = useMemo(() => new Map(players.map((p) => [p.id, fit ? project(fit, { ...p.at, y: 0.6 }) : { x: 0, y: 0 }])), [players, fit]);
@@ -257,7 +181,7 @@ function LiveTable({
     s.setTable(players, flows, { intro: fresh });
     before.current = ledger;
     shown.current = s;
-  }, [ready, fit, seats, caseAt, players, caseKinds, ledger, unit, calm]);
+  }, [ready, fit, seats, caseAt, players, caseKinds, ledger, unit, calm, scene]);
 
   const level = session.blindLevels[Math.min(levelIdx, session.blindLevels.length - 1)];
   const next = session.blindLevels[levelIdx + 1];
@@ -273,7 +197,7 @@ function LiveTable({
   );
   useEffect(() => {
     if (ready && fit) scene.current?.setPrint(n ? print : { top: '', main: '', sub: '', foot: '' });
-  }, [ready, fit, print, n]);
+  }, [ready, fit, print, n, scene]);
 
   /* ---- the amount that leaves the case ---- */
   const [amount, setAmount] = useState<number | null>(null);
@@ -315,7 +239,7 @@ function LiveTable({
     }
   };
 
-  useEffect(() => scene.current?.highlight(over ?? (ask?.kind === 'pot' ? ask.to : null) ?? selected), [over, ask, selected, ready]);
+  useEffect(() => scene.current?.highlight(over ?? (ask?.kind === 'pot' ? ask.to : null) ?? selected), [over, ask, selected, ready, scene]);
 
   /** the chips a buy-in is handed over in, at the blinds being played */
   const dealt = (): ChipCount[] => {
@@ -354,7 +278,7 @@ function LiveTable({
   const cancelAsk = useCallback(() => {
     setAsk(null);
     scene.current?.drop(null);
-  }, []);
+  }, [scene]);
   useBackHandler(!!ask || pick || bench, () => {
     if (ask) cancelAsk();
     else if (pick) setPick(false);
@@ -749,28 +673,6 @@ function PotPanel({
       </div>
     </div>
   );
-}
-
-/** Is the app in its light dress? The attribute App.tsx writes, and the system behind "auto". */
-function useLight(): boolean {
-  const read = () => {
-    const th = document.documentElement.getAttribute('data-theme');
-    return th === 'light' || (th === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
-  };
-  const [light, setLight] = useState(read);
-  useEffect(() => {
-    const on = () => setLight(read());
-    on();
-    const mo = new MutationObserver(on);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    const mq = window.matchMedia('(prefers-color-scheme: light)');
-    mq.addEventListener?.('change', on);
-    return () => {
-      mo.disconnect();
-      mq.removeEventListener?.('change', on);
-    };
-  }, []);
-  return light;
 }
 
 /** The phone is tilted a little, and one looks a little round the piles. */

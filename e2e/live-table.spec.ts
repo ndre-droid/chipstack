@@ -14,16 +14,17 @@ const NIGHT = [
 ];
 type Row = { id: string; buyIn: number; cashOut: number; chips?: number; out?: boolean };
 
-async function sit(page: Page, ledger: object[] = NIGHT, settings: object = {}) {
-  await page.addInitScript(({ people, extra }) => {
+async function sit(page: Page, ledger: object[] = NIGHT, settings: object = {}, more: { timeline?: object[]; view?: string } = {}) {
+  await page.addInitScript(({ people, extra, timeline, view }) => {
     if (localStorage.getItem('chipstack.state.v1')) return;
     localStorage.setItem('chipstack.state.v1', JSON.stringify({
       settings: { language: 'en', gameMode: 'cash', unitValue: 0.01, currency: '€', onboardedAt: 1, ...extra },
       session: { playerCount: Math.max(2, people.length), buyIn: 10 },
       ledger: people,
+      timeline,
     }));
-    localStorage.setItem('chipstack.view', 'table');
-  }, { people: ledger, extra: settings });
+    localStorage.setItem('chipstack.view', view);
+  }, { people: ledger, extra: settings, timeline: more.timeline ?? [], view: more.view ?? 'table' });
   await page.goto('/');
 }
 /** the table is there, or this machine has nothing to draw it with */
@@ -121,6 +122,25 @@ test('letting go over nothing changes nothing, and a tap opens what the list has
   await expect(page.locator('.lt-dock .pr-row[data-pid="b"]')).toBeVisible();
 });
 
+test('the evening can be watched again, and it ends with what everybody has made of it', async ({ page }) => {
+  test.slow();
+  const t = Date.now() - 3 * 3_600_000;
+  const trail = (...c: number[]) => c.map((chips, i) => ({ at: t + (i + 1) * 1_800_000, chips, base: 1000 }));
+  await sit(page, [
+    { ...NIGHT[0], chipHistory: trail(1300, 900, 1200, 1500) },
+    { ...NIGHT[1], chipHistory: trail(900, 1300, 1000, 700) },
+    { ...NIGHT[2], chipHistory: trail(800, 800, 800, 800) },
+  ], {}, { view: 'cash' });
+  await page.getByRole('button', { name: /fast forward/ }).click();
+  const film = page.getByRole('dialog', { name: /fast forward/ });
+  test.skip(!(await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
+  await expect(film.locator('.film-stage[data-ready]')).toBeVisible({ timeout: 25_000 });
+  await expect(film.getByText('Where it stands')).toBeVisible({ timeout: 40_000 });
+  await expect(film.getByRole('listitem')).toHaveText([/Ann\+€5/, /Cem−€2/, /Ben−€3/]);
+  await film.getByRole('button', { name: 'Done' }).click();
+  await expect(film).toHaveCount(0);
+});
+
 test('whoever cashed out and bought back in is playing again, here and on the wall', async ({ page }) => {
   // their stack could not be typed, and the television went on saying that they had left
   const back = { id: 'd', name: 'Dana', emoji: '🐸', buyIn: 20, cashOut: 3.75, out: false, chips: 1000, stakeChips: 1000 };
@@ -149,12 +169,16 @@ test('a device that cannot draw it gets the list, with everything on it', async 
   await expect(page.locator('.lt')).toHaveCount(0);
 });
 
-test('a television that chokes on it shows the drawn table instead', async ({ page }) => {
-  // what a browser from 2020 does with today's three.js: it cannot even read it
-  await page.route(/three\.module-[^/]*\.js$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'class A { static { }' }));
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await sit(page);
-  await page.goto('/?screen=tv');
-  await expect(page.locator('.tvt-seat')).toHaveCount(3, { timeout: 25_000 });
-  await expect(page.locator('.tvt-live')).toHaveCount(0);
+test.describe('a television that chokes on it', () => {
+  // the service worker would fetch the good file past the route
+  test.use({ serviceWorkers: 'block' });
+  test('shows the drawn table instead', async ({ page }) => {
+    // what a browser from 2020 does with today's three.js: it cannot even read it
+    await page.route(/three\.module-[^/]*\.js$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'class A { static { }' }));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await sit(page);
+    await page.goto('/?screen=tv');
+    await expect(page.locator('.tvt-seat')).toHaveCount(3, { timeout: 25_000 });
+    await expect(page.locator('.tvt-live')).toHaveCount(0);
+  });
 });

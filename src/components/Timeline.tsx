@@ -1,17 +1,8 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
+import { EVENT_ICON, eventText } from '../lib/eventText';
 import { IconChevron } from './Icons';
-
-const ICON: Record<string, string> = {
-  join: '🪑',
-  buyin: '💶',
-  cashout: '🏁',
-  bust: '💀',
-  count: '🧮',
-  pot: '🏆',
-  level: '⏱',
-};
 
 /**
  * What happened tonight, in order.
@@ -36,26 +27,6 @@ export default function Timeline() {
       minute: '2-digit',
     });
 
-  const label = (e: (typeof state.timeline)[number]) => {
-    const name = e.name ?? '';
-    switch (e.kind) {
-      case 'join':
-        return t('timeline.join', { name, amount: money(e.amount ?? 0, cur) });
-      case 'buyin':
-        return t('timeline.buyin', { name, amount: money(e.amount ?? 0, cur) });
-      case 'cashout':
-        return t('timeline.cashout', { name, amount: money(e.amount ?? 0, cur) });
-      case 'bust':
-        return t('timeline.bust', { name });
-      case 'pot':
-        return t('timeline.pot', { name, from: e.from ?? '', amount: money((e.amount ?? 0) * unit, cur) });
-      case 'count':
-        return t('timeline.count', { amount: money((e.amount ?? 0) * unit, cur) });
-      default:
-        return name;
-    }
-  };
-
   return (
     <>
       <button className="section-label collapsible-head" onClick={() => setOpen((v) => !v)}>
@@ -71,10 +42,10 @@ export default function Timeline() {
             {[...state.timeline].reverse().map((e) => (
               <div className="tl-row" key={e.id}>
                 <span className="tl-time">{time(e.at)}</span>
-                <span className="tl-icon">{ICON[e.kind] ?? '•'}</span>
+                <span className="tl-icon">{EVENT_ICON[e.kind] ?? '•'}</span>
                 <span className="tl-txt">
                   {e.emoji ? `${e.emoji} ` : ''}
-                  {label(e)}
+                  {eventText(e, t, money, cur, unit)}
                 </span>
               </div>
             ))}

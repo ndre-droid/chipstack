@@ -8,6 +8,7 @@ import PayoutCard from '../components/PayoutCard';
 import CarryCard from '../components/CarryCard';
 import Timeline from '../components/Timeline';
 import NightAwards from '../components/NightAwards';
+import { NightFilmButton } from '../components/NightFilm';
 import Support from '../components/Support';
 import { useConfirm } from '../components/Confirm';
 import { resetLocalClock } from '../lib/localClock';
@@ -168,6 +169,8 @@ export default function CashScreen() {
               </div>
             </div>
           </Support>
+
+          <NightFilmButton />
 
           <div className="section-label">
             {t('cash.perPlayer')}

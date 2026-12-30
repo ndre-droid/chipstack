@@ -1422,6 +1422,16 @@ const dict: Record<Lang, Record<string, string>> = {
     'plan.allTypes': 'All',
     'table.playersFirst': 'Add players first.',
 
+    'film.title': 'The evening in fast forward',
+    'film.open': 'The evening in fast forward',
+    'film.span': '{from} to {to}',
+    'film.leads': '{name} in front with {amount}',
+    'film.over': 'How it ended',
+    'film.stands': 'Where it stands',
+    'film.again': 'Again',
+    'film.play': 'Play',
+    'film.pause': 'Pause',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2834,6 +2844,16 @@ const dict: Record<Lang, Record<string, string>> = {
     'plan.inStack': 'im Stack: {n}',
     'plan.allTypes': 'Alle',
     'table.playersFirst': 'Erst Spieler dazusetzen.',
+
+    'film.title': 'Der Abend im Zeitraffer',
+    'film.open': 'Abend im Zeitraffer',
+    'film.span': '{from} bis {to}',
+    'film.leads': '{name} vorn mit {amount}',
+    'film.over': 'So ging es aus',
+    'film.stands': 'So steht es',
+    'film.again': 'Nochmal',
+    'film.play': 'Abspielen',
+    'film.pause': 'Pause',
 
   },
 };

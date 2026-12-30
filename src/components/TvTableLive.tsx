@@ -1,14 +1,16 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { Denomination } from '../types';
 import { useFmt, useT } from '../lib/i18n';
 import { chipsFor, pilesOf, pileSpots, type ChipCount } from '../lib/chipPiles';
 import { flowsBetween, type FlowRow } from '../lib/chipFlows';
 import { fitTable, makeRoom, project, railPath, RAIL_H, RAIL_W, unproject, type Seat } from '../lib/tableFit';
 import { bulge, seatAngles } from '../lib/tableSeats';
-import { LOOKS, tvLookOf } from '../table3d/looks';
+import { tvLookOf } from '../table3d/looks';
+import { useTableScene } from '../table3d/useTableScene';
 import type { ChipKind, TablePlayer, TableScene } from '../table3d/scene';
 import type { TvSeat } from './TvTable';
 import { usePops } from '../lib/usePops';
+import { kindsOnTable } from '../lib/tableStacks';
 
 /**
  * The cash game's table on the wall, as the thing itself: the same 3D table the phone shows
@@ -52,64 +54,8 @@ function TvTableLive({
 }) {
   const t = useT();
   const { money } = useFmt();
-  const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<TableScene | null>(null);
-  const [size, setSize] = useState({ w: 0, h: 0, k: 1 });
-  const [ready, setReady] = useState(false);
-  const failed = useRef(onFail);
-  failed.current = onFail;
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const read = () => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      if (w < 40 || h < 40) return;
-      // the whole screen is laid out small and zoomed up: draw for what is really lit
-      const k = Math.round((el.getBoundingClientRect().width / w) * 20) / 20 || 1;
-      setSize((s) => (s.w === w && s.h === h && s.k === k ? s : { w, h, k }));
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const look = tvLookOf(skin);
-  useEffect(() => {
-    let alive = true;
-    let made: TableScene | null = null;
-    const el = canvas.current;
-    if (!el) return;
-    setReady(false);
-    const lost = (e: Event) => {
-      e.preventDefault();
-      failed.current();
-    };
-    el.addEventListener('webglcontextlost', lost);
-    import('../table3d/scene')
-      .then(({ TableScene: Scene }) => Scene.open(el, LOOKS[look], { tokens: false, onError: () => failed.current() }))
-      .then((s) => {
-        if (!alive) {
-          s.dispose();
-          return;
-        }
-        made = s;
-        scene.current = s;
-        setReady(true);
-      })
-      .catch(() => {
-        if (alive) failed.current();
-      });
-    return () => {
-      alive = false;
-      el.removeEventListener('webglcontextlost', lost);
-      scene.current = null;
-      made?.dispose();
-    };
-  }, [look]);
+  const { box, canvas, scene, size, ready } = useTableScene(look, { tokens: false }, onFail);
 
   const n = seats.length;
   const small = n > 8 ? 0.68 : n > 6 ? 0.82 : 1;
@@ -136,14 +82,7 @@ function TvTableLive({
     return { fit, seats: places };
   }, [size.w, size.h, n, plateW, plateH]);
 
-  const kinds = useMemo<ChipKind[]>(() => {
-    const least = base[0]?.value ?? 0;
-    const seen = new Set<number>();
-    return chips
-      .filter((d) => d.enabled && d.value >= least && d.value > 0 && !seen.has(d.value) && seen.add(d.value))
-      .sort((a, b) => a.value - b.value)
-      .map((d) => ({ value: d.value, color: d.color, accent: d.accent }));
-  }, [chips, base]);
+  const kinds = useMemo<ChipKind[]>(() => kindsOnTable(chips, base), [chips, base]);
 
   /** the plate's middle: on the rail, but whole */
   const plateAt = (s: Seat) => ({
@@ -192,7 +131,7 @@ function TvTableLive({
     s.setTable(players, fresh || !before.current ? [] : flowsBetween(before.current, rows, unitValue), { still: fresh });
     before.current = rows;
     shown.current = s;
-  }, [ready, laid, players, kinds, rows, seats, unitValue, quality, size]);
+  }, [ready, laid, players, kinds, rows, seats, unitValue, quality, size, scene]);
 
   const pops = usePops(rows, unitValue);
   const longest = Math.max(1, ...seats.map((s) => (money(s.stackMoney ?? s.amount, currency) + (s.net ? ` +${money(Math.abs(s.net), currency)}` : '')).length));
