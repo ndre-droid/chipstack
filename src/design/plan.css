@@ -126,7 +126,7 @@
   font-size: var(--text-label);
   line-height: 1.4;
 }
-.blind-check > :first-child:not(div) { flex: none; }
+.blind-check > .chip3d, .blind-check > svg:first-child { flex: none; } /* a chip is round, however long the sentence */
 .blind-check b { font-weight: 600; }
 .blind-check span { color: var(--color-text-muted); }
 .blind-check > svg:last-child { margin-left: auto; flex-shrink: 0; }

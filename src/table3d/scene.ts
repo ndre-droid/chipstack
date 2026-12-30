@@ -382,8 +382,8 @@ export class TableScene {
   private placeCamera() {
     const f = this.fit!;
     // tilting the phone looks a hair round the piles: a window, not a picture
-    const az = this.tilt.x * 0.09;
-    const el = f.elev + this.tilt.y * 0.06;
+    const az = this.tilt.x * 0.06;
+    const el = f.elev + this.tilt.y * 0.045;
     this.camera.position.set(f.target.x + Math.sin(az) * Math.cos(el) * f.dist, f.target.y + Math.sin(el) * f.dist, f.target.z + Math.cos(az) * Math.cos(el) * f.dist);
     this.camera.lookAt(f.target.x, f.target.y, f.target.z);
     this.camera.updateMatrixWorld();

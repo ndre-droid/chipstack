@@ -17,14 +17,50 @@ tournament. German/English. Installable PWA plus a sideloaded Android APK (Galax
 | APK | release tag `android-latest`, workflow "Build Android APK", **manual only** |
 | Live sync | Firebase project `chipstack-live`, one Firestore document per 4-digit code |
 
-## State (2026-12-28)
+## State (2026-12-30)
 - `main` is live on Pages and in the APK `android-latest`: the phone counts stacks by itself, live,
-  inside the app (25.12.).
-- Merged with his yes on 28.12. (`feature/mixed-stacks`): mixed stacks read chip by chip, in any
-  light; nothing is taken before the button is pressed; one way to take a picture instead of three.
+  inside the app (25.12.), and reads mixed stacks chip by chip in any light (28.12.).
 - He tried the version of 25.12. on the Fold with his own chips on 28.12. and sent three pictures.
   The number of chips was right in all seven stacks, the colours were not. The new version reads all
   69 chips in these pictures right; **it has not been over a real table yet**.
+- **`feature/live-table` (30.12.) is NOT merged and waits for his yes**: the table one can touch, on
+  the phone and on the TV, the evening in fast forward, and a few repairs (below). Tested in a
+  browser that draws in software; nobody has had it on the Fold, the LG or the Xbox.
+
+## The table one can touch (`feature/live-table`)
+He asked to have the whole app looked at again and made fun to use. What was wrong was not the
+looks: the thing that happens most at the table took the most taps. On the folded phone a rebuy
+was ⋯ → Rebuy → OK, a pot between two players was two stacks typed by hand.
+
+**One gesture for everything: chips are pushed to where they go.** Case → player is a buy-in,
+player → player a pot, player → case a cash-out, resting on a face and pulling changes seats, a tap
+opens what the list has always had. The list is one tap away (`Settings.rosterView`, per device)
+and takes over by itself with more than ten players or without WebGL.
+
+| What | Where |
+|---|---|
+| The table on the phone: fingers, plates, questions | `components/LiveTable.tsx`, `design/live-table.css` |
+| The same on the TV (cash game without a clock) | `components/TvTableLive.tsx`; switch "3D table" under TV → Effects |
+| The evening in fast forward (Cash tab) | `components/NightFilm.tsx`, `lib/nightFilm.ts` (pure, tested) |
+| The picture: three.js, chips, felt, light | `table3d/scene.ts`, `parts.ts`, `textures.ts`, `looks.ts`; opened by `useTableScene.ts` |
+| Where everything is, in table units and in pixels (pure, tested) | `lib/tableFit.ts` |
+| Who gave chips to whom, from the ledger before and after (pure, tested) | `lib/chipFlows.ts` |
+| How a chip flies, lands and wobbles (pure, tested) | `lib/chipMotion.ts` |
+| An amount as piles of real chips (pure, tested) | `lib/chipPiles.ts`, `lib/tableStacks.ts` |
+
+Good to know:
+- Nothing decides about money in there: every gesture ends in the handlers of `PlayerRoster`, a pot
+  in `LEDGER_POT`. A pot is not a count, so `countedAt` stays. Somebody who has lost everything holds
+  **0, which is not the same as `undefined`** (not counted).
+- Nothing new is sent to the TV: it works out from the ledger before and after what has travelled.
+- It draws only while something moves. The phone follows the hand for nine seconds after a touch and
+  then sleeps; a TV browser (`lite`) gets one picture per change.
+- Letters and everything a finger hits are HTML, placed by the same numbers as the picture. Only the
+  blinds are printed on the cloth.
+- **webOS 22 cannot read today's three.js** (`static {}` blocks, Chromium 94+): the import fails and
+  the drawn table (`TvTable`) stands in, as before. That was already so for the 3D chips.
+- Has left the table = `hasLeft` (`lib/left.ts`), nothing else. Money taken off used to count as
+  leaving, so whoever cashed out and bought back in could not be counted and was "out" on the TV.
 
 ## Counting stacks with the camera
 Built and thrown away twice (OpenCV 31.07., Gemini 01.–02.08., deleted 15.08.2026), asked for
@@ -160,6 +196,8 @@ npm run test:e2e       # Playwright, needs a browser
 | Text | `lib/i18n.ts` (every key in both languages) |
 
 ## Open
+0. `feature/live-table`: his yes, then the Fold (does it run smoothly, does the case get in the way of
+   scrolling?), the LG and the Xbox.
 1. Look at `main` on the LG and on the Fold.
 2. Live count: his next evening with the mixed stacks. The line under the list says how many of the
    proved stacks the phone had right with HIS chips. "Share this picture" in a player's stacks

@@ -120,7 +120,7 @@ function LiveTable({
     onFail,
   );
   useEffect(() => scene.current?.setCalm(calm), [calm, ready, scene]);
-  useTilt(scene, ready && !calm);
+  useTilt(box, scene, ready && !calm);
 
   /* ---- who sits where ---- */
   const n = ledger.length;
@@ -675,11 +675,20 @@ function PotPanel({
   );
 }
 
-/** The phone is tilted a little, and one looks a little round the piles. */
-function useTilt(scene: { current: TableScene | null }, on: boolean) {
+/** how long after the last touch the table still follows the hand */
+const TILT_MS = 9000;
+
+/** The phone is tilted a little, and one looks a little round the piles.
+ *
+ *  Only for a moment after a touch, and only while the table is on the screen: a hand is never
+ *  still, so following it all evening would mean drawing all evening. */
+function useTilt(box: { current: HTMLElement | null }, scene: { current: TableScene | null }, on: boolean) {
   useEffect(() => {
-    if (!on || typeof DeviceOrientationEvent === 'undefined') return;
+    const el = box.current;
+    if (!on || !el || typeof DeviceOrientationEvent === 'undefined') return;
     let rest: { b: number; g: number } | null = null;
+    let seen = false;
+    let nap: number | null = null;
     const turn = (e: DeviceOrientationEvent) => {
       if (e.beta === null || e.gamma === null) return;
       // however it is held right now is straight ahead, and it creeps along with the hand
@@ -689,9 +698,34 @@ function useTilt(scene: { current: TableScene | null }, on: boolean) {
       const clamp = (v: number) => Math.max(-1, Math.min(1, v / 14));
       scene.current?.lean(clamp(e.gamma - rest.g), clamp(e.beta - rest.b));
     };
-    window.addEventListener('deviceorientation', turn);
-    return () => window.removeEventListener('deviceorientation', turn);
-  }, [on, scene]);
+    const sleep = () => {
+      window.removeEventListener('deviceorientation', turn);
+      if (nap) window.clearTimeout(nap);
+      nap = null;
+      rest = null;
+    };
+    const wake = () => {
+      if (!seen || document.hidden) return;
+      if (nap) window.clearTimeout(nap);
+      else window.addEventListener('deviceorientation', turn);
+      nap = window.setTimeout(() => {
+        sleep();
+        scene.current?.lean(0, 0);
+      }, TILT_MS);
+    };
+    const io = new IntersectionObserver(([x]) => {
+      seen = x.isIntersecting;
+      if (seen) wake();
+      else sleep();
+    });
+    io.observe(el);
+    window.addEventListener('pointerdown', wake, { passive: true });
+    return () => {
+      sleep();
+      io.disconnect();
+      window.removeEventListener('pointerdown', wake);
+    };
+  }, [on, box, scene]);
 }
 
 export default memo(LiveTable);
