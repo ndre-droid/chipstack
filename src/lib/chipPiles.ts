@@ -134,8 +134,9 @@ export function pilesOf(chips: ChipCount[], maxPile = MAX_PILE, maxPiles = 6): C
 }
 
 /** Where the piles of one player stand, in chip radii: x to the right, z towards the eye.
- *  Two rows, the first ones (tall) behind. */
-export function pileSpots(k: number, gap = 2.12): { x: number; z: number }[] {
+ *  Two rows, the first ones (tall) behind; `flat` puts them all in one. */
+export function pileSpots(k: number, flat = false, gap = 2.12): { x: number; z: number }[] {
+  if (flat) return Array.from({ length: k }, (_, i) => ({ x: (i - (k - 1) / 2) * gap, z: 0 }));
   const rows = k <= 3 ? [Math.min(2, k), k - Math.min(2, k)] : [Math.ceil(k / 2), Math.floor(k / 2)];
   const out: { x: number; z: number }[] = [];
   const deep = rows[1] > 0;

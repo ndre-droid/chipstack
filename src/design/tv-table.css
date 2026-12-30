@@ -108,14 +108,20 @@
 /* ---- the table as the thing itself (components/TvTableLive) ---- */
 .tvt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms ease-out; }
 .tvt-live[data-ready] .tvt-gl { opacity: 1; }
-.tvt-live .tvt-print { z-index: 1; width: 46%; }
+.tvt-live .tvt-print { z-index: 1; width: 40%; flex-flow: row wrap; justify-content: center; align-items: center; }
+.tvt-live .tvt-print .tv-level, .tvt-live .tvt-print .tv-blinds, .tvt-live .tvt-print .tv-next { flex: 0 0 100%; }
 .tvt-live .tvt-print .tv-level { font-size: calc(2.2 * var(--tv-vmin) * var(--tv-fs-level, 1)); }
-/* as big as the cloth between the chips allows: `--tvt-room` is measured (TvTableLive) */
-.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(11 * var(--tv-vmin), 0.31 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); margin: 0; }
-.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds[data-long] { font-size: calc(min(8.6 * var(--tv-vmin), 0.27 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); }
-.tv .tv-clock-static .tvt-live[data-ends] .tvt-print .tv-blinds { font-size: calc(min(8.8 * var(--tv-vmin), 0.29 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); }
-.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(7.4 * var(--tv-vmin), 0.23 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); }
-.tvt-live .tvt-pot { margin-top: calc(0.6 * var(--tv-vmin)); }
+/* The blinds as big as the cloth between the chips allows: `--tvt-room` is measured
+   (TvTableLive), the other lines take about 16 vmin of it. The money and the time share one
+   of them where they fit. */
+.tvt-live .tvt-print { --tvt-big: calc(var(--tvt-room, 40vh) - 16.5 * var(--tv-vmin)); }
+.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(14 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); margin: 0; }
+.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds[data-long] { font-size: calc(min(10.6 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
+.tv .tv-clock-static .tvt-live[data-ends] .tvt-print .tv-blinds { font-size: calc(min(10 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
+.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(9.4 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
+.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-live[data-ends] .tvt-print .tv-blinds { font-size: calc(min(7.2 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
+.tvt-live .tvt-pot { margin: calc(0.7 * var(--tv-vmin)) calc(1.1 * var(--tv-vmin)) 0; font-size: calc(2.9 * var(--tv-vmin)); }
+.tvt-live .tvt-print .tv-timeline { margin: calc(0.7 * var(--tv-vmin)) calc(1.1 * var(--tv-vmin)) 0; }
 /* a phone held sideways: only what the round needs */
 .tvt-live .tvt-print[data-tight] .tv-level, .tvt-live .tvt-print[data-tight] .tv-timeline { display: none; }
 .tvt-live .tvt-print .tv-next, .tvt-live .tvt-print .tv-timeline { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }

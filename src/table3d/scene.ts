@@ -27,8 +27,8 @@ export interface TablePlayer {
   out: boolean;
   leader: boolean;
   piles: ChipCount[];
-  /** the middle of their chips */
-  at: { x: number; z: number };
+  /** the middle of their chips; `flat`: in one row, where there is width and no depth */
+  at: { x: number; z: number; flat?: boolean };
 }
 
 export interface ChipKind {
@@ -129,7 +129,7 @@ export class TableScene {
   private fit: TableFit | null = null;
   private seats = new Map<string, Seat>();
   /** where everybody's chips stand */
-  private spots = new Map<string, { x: number; z: number }>();
+  private spots = new Map<string, TablePlayer['at']>();
   private caseAt: CaseSpot = { x: 0, half: 7 };
 
   private furniture = new THREE.Group();
@@ -802,7 +802,7 @@ export class TableScene {
   private slotPose(id: string, pile: number, level: number, piles: number): Pose | null {
     const s = this.spots.get(id);
     if (!s || pile < 0) return null;
-    const spot = pileSpots(piles)[pile];
+    const spot = pileSpots(piles, s.flat)[pile];
     if (!spot) return null;
     const j = (k: number) => ((Math.sin((pile * 7 + level * 13 + k) * 78.233) * 43758.5453) % 1) * 0.055;
     return pose(s.x + spot.x + j(1), level * THICK, s.z + spot.z + j(2), (((level * 53 + pile * 17) % 28) - 14) * 0.017);

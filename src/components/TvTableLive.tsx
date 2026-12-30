@@ -98,7 +98,10 @@ function TvTableLive({
       const r = held.get(s.id);
       return !r || r.out ? [] : pilesOf(chipsFor(r.chips || 0, base, kinds.map((k) => k.value)), undefined, n <= 6 ? 6 : 4);
     });
-    const spots = piles.map((p) => pileSpots(Math.max(1, p.length)));
+    /* Whoever sits in the middle of a long side has their chips in one row: the blinds stand
+       between those two, and they are what has to be read from the sofa. */
+    const flat = laid.seats.map((s) => Math.abs(plateAt(s).x - size.w / 2) < size.w * 0.17);
+    const spots = piles.map((p, i) => pileSpots(Math.max(1, p.length), flat[i]));
     /* The chips go in front of the player: inwards from the plate until they clear it, as it
        is SEEN, whatever the angle does to it. */
     const wish = laid.seats.map((s, i) => {
@@ -113,7 +116,7 @@ function TvTableLive({
       return unproject(fit, x, y, 0);
     });
     const at = makeRoom(fit, spots, wish);
-    return seats.map((s, i) => ({ id: s.id, emoji: s.emoji, out: s.out, leader: s.id === leaderId, piles: piles[i], at: at[i] }));
+    return seats.map((s, i) => ({ id: s.id, emoji: s.emoji, out: s.out, leader: s.id === leaderId, piles: piles[i], at: { ...at[i], flat: flat[i] } }));
   }, [laid, seats, held, base, kinds, n, leaderId, plateW, plateH, size.w, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const before = useRef<FlowRow[] | null>(null);
@@ -145,7 +148,7 @@ function TvTableLive({
     players.forEach((p) => {
       const c = project(fit, { ...p.at, y: 0 });
       if (Math.abs(c.x - size.w / 2) > size.w * 0.17) return;
-      const half = (Math.max(...pileSpots(Math.max(1, p.piles.length)).map((o) => Math.abs(o.z))) + 1) * fit.px * 0.82;
+      const half = (Math.max(...pileSpots(Math.max(1, p.piles.length), p.at.flat).map((o) => Math.abs(o.z))) + 1) * fit.px * 0.82;
       const tall = Math.max(0, ...p.piles.map((x) => x.n)) * 0.1744 * fit.px * 0.58;
       if (c.y < size.h / 2) from = Math.max(from, c.y + half);
       else to = Math.min(to, c.y - half - tall);
