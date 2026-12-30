@@ -132,9 +132,11 @@ export default function NightFilm({ onClose }: { onClose: () => void }) {
   const said = frame.events.filter((e) => e.kind !== 'count');
   const line = said.slice(-2);
   const speaks = line.length > 0;
+  /** half the table sitting down at once is one sentence, not four */
+  const crowd = said.length > 1 && said.every((e) => e.kind === 'join');
   useEffect(() => {
     if (!playing || !ready || ended) return;
-    const wait = at === 0 ? 1700 : STEP_MS + (speaks ? READ_MS : 0) + (at === last ? 900 : 0);
+    const wait = at === 0 ? 1700 : at === last && !flows.length ? 600 : STEP_MS + (speaks ? READ_MS : 0);
     const h = window.setTimeout(() => {
       if (at < last) setAt(at + 1);
       else {
@@ -144,7 +146,7 @@ export default function NightFilm({ onClose }: { onClose: () => void }) {
       }
     }, wait);
     return () => window.clearTimeout(h);
-  }, [playing, ready, at, last, speaks, ended]);
+  }, [playing, ready, at, last, speaks, ended, flows]);
   const play = () => {
     if (ended || at === last) {
       setEnded(false);
@@ -215,7 +217,9 @@ export default function NightFilm({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="film-foot">
           <div className="film-line" key={at} role="status">
-            {speaks
+            {crowd ? (
+              <span><i aria-hidden>{EVENT_ICON.join}</i>{t('film.joins', { names: said.map((e) => e.name).join(', ') })}</span>
+            ) : speaks
               ? line.map((e) => <span key={e.id}><i aria-hidden>{EVENT_ICON[e.kind]}</i>{eventText(e, t, money, currency, unit)}</span>)
               : <span>{lead ? t('film.leads', { name: lead.name || 'Player', amount: money(top * unit, currency) }) : ' '}</span>}
           </div>

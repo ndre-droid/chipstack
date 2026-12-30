@@ -113,6 +113,8 @@ export interface SceneEvents {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** picked up means nearer to the eye: what a finger holds is this much bigger */
+const IN_HAND = 1.32;
 
 export class TableScene {
   private renderer: THREE.WebGLRenderer;
@@ -1127,17 +1129,19 @@ export class TableScene {
     const h = this.held;
     if (!h) return false;
     const v = h.vel[order];
-    const goal = order === 0 ? h.goal : { x: h.chips[order - 1].at.x, y: h.goal.y + order * THICK, z: h.chips[order - 1].at.z };
-    const rate = order === 0 ? 34 : 46;
+    /* The stack stays in the hand: the lowest chip is a thirtieth of a second behind the
+       finger, the top one twice that, so a quick hand bends it and does not lose it. */
+    const goal = { x: h.goal.x, y: h.goal.y + order * THICK * IN_HAND, z: h.goal.z };
+    const rate = 60 - Math.min(order, 14) * 2.1;
     [c.at.x, v.x] = follow(c.at.x, v.x, goal.x, rate, dt);
-    [c.at.y, v.y] = follow(c.at.y, v.y, goal.y, 20, dt);
+    [c.at.y, v.y] = follow(c.at.y, v.y, goal.y, 26, dt);
     [c.at.z, v.z] = follow(c.at.z, v.z, goal.z, rate, dt);
     const speed = Math.hypot(v.x, v.z);
     c.at.lean = Math.min(0.5, speed * 0.009);
     if (speed > 0.5) c.at.dir = Math.atan2(v.z, v.x);
-    c.at.scale += (1 - c.at.scale) * (1 - Math.exp(-dt * 16));
+    c.at.scale += (IN_HAND - c.at.scale) * (1 - Math.exp(-dt * 16));
     c.at.yaw += (order * 0.09 - c.at.yaw) * (1 - Math.exp(-dt * 10));
-    return speed > 0.02 || Math.abs(c.at.x - goal.x) + Math.abs(c.at.y - goal.y) + Math.abs(c.at.z - goal.z) > 0.01 || c.at.scale < 0.995;
+    return speed > 0.02 || Math.abs(c.at.x - goal.x) + Math.abs(c.at.y - goal.y) + Math.abs(c.at.z - goal.z) > 0.01 || Math.abs(c.at.scale - IN_HAND) > 0.005;
   }
 
   private m4 = new THREE.Matrix4();

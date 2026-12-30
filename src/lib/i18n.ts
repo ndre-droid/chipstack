@@ -1432,6 +1432,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'film.play': 'Play',
     'film.pause': 'Pause',
 
+    'film.joins': '{names} sit down',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2854,6 +2856,8 @@ const dict: Record<Lang, Record<string, string>> = {
     'film.again': 'Nochmal',
     'film.play': 'Abspielen',
     'film.pause': 'Pause',
+
+    'film.joins': '{names} setzen sich',
 
   },
 };
