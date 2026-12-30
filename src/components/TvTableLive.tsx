@@ -182,8 +182,9 @@ function TvTableLive({
                 <span className="tvt-who">
                   <span className="tvt-name">{s.name}</span>
                   <span className="tvt-stack">
-                    {money(s.stackMoney ?? s.amount, currency)}
-                    {s.net !== null && Math.abs(s.net) > 0.004 && (
+                    {/* whoever has left has no stack any more, only a result */}
+                    {!s.out && money(s.stackMoney ?? s.amount, currency)}
+                    {s.net !== null && (s.out || Math.abs(s.net) > 0.004) && (
                       <small className={s.net >= 0 ? 'pos' : 'neg'}>
                         {s.net >= 0 ? '+' : '−'}{money(Math.abs(s.net), currency)}
                       </small>

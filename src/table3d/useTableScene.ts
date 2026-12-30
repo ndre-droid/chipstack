@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { aboutToDraw, diedDrawing, drawnWell } from '../lib/drawGuard';
 import { LOOKS, type LookId } from './looks';
 import type { SceneOptions, TableScene } from './scene';
 
@@ -7,7 +8,8 @@ import type { SceneOptions, TableScene } from './scene';
  *
  * three.js is fetched on first use, so there is always a moment without it (`ready`), and
  * there are devices without the means to draw it at all: `onFail` is told once, whether it
- * would not load, would not start or gave up half way, and the caller shows something else.
+ * would not load, would not start, gave up half way or has brought the browser down before,
+ * and the caller shows something else.
  */
 export function useTableScene(lookId: LookId, options: Omit<SceneOptions, 'onError'>, onFail: () => void) {
   const box = useRef<HTMLDivElement>(null);
@@ -52,14 +54,26 @@ export function useTableScene(lookId: LookId, options: Omit<SceneOptions, 'onErr
       give();
     };
     el.addEventListener('webglcontextlost', lost);
+    // see lib/drawGuard: leaving in good order is not dying
+    let proof: number | null = null;
+    const well = () => {
+      if (proof) window.clearTimeout(proof);
+      drawnWell();
+    };
+    const stands = () => {
+      if (!proof) proof = window.setTimeout(drawnWell, 3000);
+    };
+    window.addEventListener('pagehide', well);
     (async () => {
+      if (diedDrawing()) throw new Error('drawing has killed this browser before');
       const [{ TableScene: Scene }] = await Promise.all([
         import('./scene'),
         // the numbers on the cloth are drawn once: with the right font or not at all
         document.fonts?.load(LOOKS[lookId].font.replace('{s}', '40')).catch(() => []),
       ]);
       if (!alive) return;
-      made = await Scene.open(el, LOOKS[lookId], { tokens: opts.current.tokens, onLand: () => opts.current.onLand?.(), onRest: () => opts.current.onRest?.(), onError: give });
+      aboutToDraw();
+      made = await Scene.open(el, LOOKS[lookId], { tokens: opts.current.tokens, onLand: () => opts.current.onLand?.(), onRest: () => { stands(); opts.current.onRest?.(); }, onError: give });
       if (!alive) {
         made.dispose();
         return;
@@ -70,6 +84,8 @@ export function useTableScene(lookId: LookId, options: Omit<SceneOptions, 'onErr
     })().catch(give);
     return () => {
       alive = false;
+      well();
+      window.removeEventListener('pagehide', well);
       el.removeEventListener('webglcontextlost', lost);
       scene.current = null;
       made?.dispose();

@@ -19,10 +19,14 @@
    `swap` on purpose. These are decorative next to a name that is already
    readable; blocking the first paint of a roster on a 220 KB download to avoid
    one frame of the system emoji would be the wrong trade. Anything outside the
-   subset simply falls through to the rest of the stack, as it always did. */
+   subset simply falls through to the rest of the stack, as it always did.
+
+   `tech()` keeps browsers away that cannot draw it. The glyphs are COLRv1 (Chromium 98): a
+   television on webOS 22 loaded the font, found every face in it and drew nothing, so most
+   players were an empty circle on the wall. Without the font it uses its own emoji. */
 @font-face {
   font-family: 'ChipStack Emoji';
-  src: url('../assets/chipstack-emoji.woff2') format('woff2');
+  src: url('../assets/chipstack-emoji.woff2') format('woff2') tech(color-COLRv1);
   font-display: swap;
   font-style: normal;
   font-weight: 400;

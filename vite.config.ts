@@ -18,6 +18,15 @@ const buildId = (() => {
   }
 })();
 
+/* The oldest browser this has to run in is the television's: webOS 22 is Chromium 87. With
+   the default target today's three.js kept its `static {}` blocks (Chromium 94), so that TV
+   could not even read the file, and every chip on the wall was a flat drawing. */
+const TV_TARGET = 'chrome87';
+/* The stylesheets stay as they were: told about Chromium 87, the minifier folds
+   `text-decoration-thickness` into the shorthand, which exactly that browser cannot read.
+   What the TV needs there is written by hand and by postcss-tv-compat. */
+const CSS_TARGET = ['chrome111', 'edge111', 'firefox114', 'safari16.4'];
+
 // SINGLE_FILE=1 bundles the whole app into one self-contained index.html
 // (used to publish the interactive preview — no service worker there).
 // The normal build is a real installable PWA (manifest + offline SW).
@@ -103,8 +112,10 @@ export default defineConfig({
   ],
   define: { __BUILD_ID__: JSON.stringify(buildId) },
   build: single
-    ? { outDir: 'dist-single' }
+    ? { outDir: 'dist-single', target: TV_TARGET, cssTarget: CSS_TARGET }
     : {
+        target: TV_TARGET,
+        cssTarget: CSS_TARGET,
         rollupOptions: {
           output: {
             /* Give the Firebase SDK a chunk named after itself. Nothing here changes

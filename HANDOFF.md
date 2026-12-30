@@ -57,8 +57,15 @@ Good to know:
   then sleeps; a TV browser (`lite`) gets one picture per change.
 - Letters and everything a finger hits are HTML, placed by the same numbers as the picture. Only the
   blinds are printed on the cloth.
-- **webOS 22 cannot read today's three.js** (`static {}` blocks, Chromium 94+): the import fails and
-  the drawn table (`TvTable`) stands in, as before. That was already so for the 3D chips.
+- **The LG draws it too** (webOS 22 = Chromium 87, webOS 24 = 108; both checked with the real browser
+  of that age, in software). Until now it could not: `static {}` in three.js stopped it, so every chip
+  there was a flat drawing, and the app's emoji font (COLRv1, Chromium 98+) left most avatars
+  **blank**. Hence `TV_TARGET` / `CSS_TARGET` in `vite.config.ts` and `tech()` on the font.
+- Whoever cannot draw it gets the list, or the drawn table (`TvTable`) on the TV. `lib/drawGuard.ts`:
+  a browser that has died twice while drawing is not asked again that night.
+- An old Chromium to test the TV with comes out of an npm package: `chrome-aws-lambda@5.4.0` (87),
+  `@sparticuz/chromium@108.0.3`; unpack `bin/*.br`, drive it with `puppeteer-core@5.4.1`, WebGL with
+  `--use-gl=swiftshader` and the two `.so` files in a folder `swiftshader/` beside it.
 - Has left the table = `hasLeft` (`lib/left.ts`), nothing else. Money taken off used to count as
   leaving, so whoever cashed out and bought back in could not be counted and was "out" on the TV.
 
@@ -164,8 +171,8 @@ npm run test:e2e       # Playwright, needs a browser
 - After a deploy the service worker still shows the old build once — reload twice before judging.
 
 ## Traps
-- **The TV is Chromium 87** (webOS 22): no container query units, no `:has()`, no `color-mix`
-  in anything the TV needs. `useFitRows` and data attributes do that job.
+- **The TV may be Chromium 87** (webOS 22): no container query units, no `:has()`, no `:is()`, no
+  `color-mix` in anything the TV needs. `useFitRows` and data attributes do that job.
 - TV font sizes are written by a fitter in `TvMode.tsx`. Anything that changes a row's height
   while it measures can bring the old endless loop back. The e2e test "every name is whole and
   the list comes to rest" catches the cut names; the loop itself only showed up on a *paired*

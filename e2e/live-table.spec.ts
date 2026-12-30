@@ -169,6 +169,13 @@ test('a device that cannot draw it gets the list, with everything on it', async 
   await expect(page.locator('.lt')).toHaveCount(0);
 });
 
+test('a browser that has died of it twice is not asked a third time', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('chipstack.drawGuard', JSON.stringify({ n: 2, at: Date.now() })));
+  await sit(page);
+  await expect(page.locator('main.is-active').getByRole('button', { name: 'Edit name' })).toHaveCount(3, { timeout: 15_000 });
+  await expect(page.locator('.lt')).toHaveCount(0);
+});
+
 test.describe('a television that chokes on it', () => {
   // the service worker would fetch the good file past the route
   test.use({ serviceWorkers: 'block' });
