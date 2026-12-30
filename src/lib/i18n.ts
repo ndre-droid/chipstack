@@ -1380,6 +1380,48 @@ const dict: Record<Lang, Record<string, string>> = {
     'people.buyInEach': 'Buy-in each',
 
 
+    'table3d.view': 'Show the players',
+    'table3d.asTable': 'Round the table',
+    'table3d.asList': 'As a list',
+    'table3d.hint': 'Just drag the chips',
+    'table3d.raise': 'Raise blinds',
+    'table3d.bank': 'One buy-in out of the case',
+    'table3d.bankAria': 'Buy-in from the case: {amount}. Change the amount',
+    'table3d.toPlayer': '{amount} to {name}',
+    'table3d.leaves': '{name} cashes out',
+    'table3d.leaveAsk': '{name} is leaving?',
+    'table3d.leaveYes': 'Cash out {amount}',
+    'table3d.all': 'All · {amount}',
+    'table3d.other': 'Another amount',
+    'table3d.swap': '{a} ⇄ {b}',
+    'table3d.handover': 'Hand {name} {amount}:',
+    'pot.broke': '{amount} from {from} to {to}. {who} has nothing left.',
+    'pot.again': 'Rebuy {amount}',
+    'timeline.pot': '{name} won {amount} from {from}',
+
+    'table3d.pool': '{amount} on the table',
+
+    'table3d.who': 'Who is playing?',
+    'table3d.new': 'New',
+    'table3d.buyInOf': 'Buy-in {amount}',
+    'table3d.buyInTonight': 'Tonight\'s buy-in',
+    'table3d.joins': 'Who joins, with {amount}?',
+
+    'tv.fx.table3d': '3D table',
+    'tv.fx.table3dDesc': 'Cash game without a clock: rebuys and pots cross the table',
+
+    'plan.laterNote': 'Rebuys at higher blinds use fewer little chips and more high-value chips.',
+    'plan.cuReach': 'blinds reach {blinds}',
+    'plan.cuRetire': 'Retire the {v}s',
+    'plan.cuTrade': 'trade every {n} × {v} for one {to}',
+    'plan.cuExchange': 'exchange for {to} chips',
+    'plan.cuRace': 'race {n} odd',
+    'plan.cuShort': 'You own only {n} × {to}, may fall short.',
+    'plan.cuRaceNote': 'The race: deal one card per leftover chip; the highest card rounds up to the next chip.',
+    'plan.inStack': 'in stack: {n}',
+    'plan.allTypes': 'All',
+    'table.playersFirst': 'Add players first.',
+
   },
   de: {
     'nav.plan': 'Plan',
@@ -2750,6 +2792,48 @@ const dict: Record<Lang, Record<string, string>> = {
 
     'people.buyInEach': 'Buy-in pro Person',
 
+
+    'table3d.view': 'Spieler zeigen',
+    'table3d.asTable': 'Am Tisch',
+    'table3d.asList': 'Als Liste',
+    'table3d.hint': 'Einfach Chips ziehen',
+    'table3d.raise': 'Blinds hoch',
+    'table3d.bank': 'Ein Buy-in aus dem Koffer',
+    'table3d.bankAria': 'Buy-in aus dem Koffer: {amount}. Betrag ändern',
+    'table3d.toPlayer': '{amount} an {name}',
+    'table3d.leaves': '{name} zahlt aus',
+    'table3d.leaveAsk': '{name} geht?',
+    'table3d.leaveYes': '{amount} auszahlen',
+    'table3d.all': 'Alles · {amount}',
+    'table3d.other': 'Anderer Betrag',
+    'table3d.swap': '{a} ⇄ {b}',
+    'table3d.handover': 'Gib {name} {amount}:',
+    'pot.broke': '{amount} von {from} an {to}. {who} ist blank.',
+    'pot.again': 'Rebuy {amount}',
+    'timeline.pot': '{name} gewinnt {amount} von {from}',
+
+    'table3d.pool': '{amount} auf dem Tisch',
+
+    'table3d.who': 'Wer spielt heute?',
+    'table3d.new': 'Neu',
+    'table3d.buyInOf': 'Buy-in {amount}',
+    'table3d.buyInTonight': 'Buy-in für heute',
+    'table3d.joins': 'Wer kommt dazu, mit {amount}?',
+
+    'tv.fx.table3d': '3D-Tisch',
+    'tv.fx.table3dDesc': 'Cash Game ohne Uhr: Rebuys und Pötte wandern über den Tisch',
+
+    'plan.laterNote': 'Bei höheren Blinds besteht ein Rebuy aus weniger kleinen und mehr großen Chips.',
+    'plan.cuReach': 'wenn die Blinds bei {blinds} sind',
+    'plan.cuRetire': 'Die {v}er rausnehmen',
+    'plan.cuTrade': 'je {n} × {v} gegen einen {to}er',
+    'plan.cuExchange': 'gegen {to}er tauschen',
+    'plan.cuRace': '{n} übrig: ausspielen',
+    'plan.cuShort': 'Du hast nur {n} × {to}, das kann knapp werden.',
+    'plan.cuRaceNote': 'Übrige Chips ausspielen: eine Karte pro Chip, die höchste Karte bekommt den nächstgrößeren.',
+    'plan.inStack': 'im Stack: {n}',
+    'plan.allTypes': 'Alle',
+    'table.playersFirst': 'Erst Spieler dazusetzen.',
 
   },
 };

@@ -19,6 +19,7 @@ import { DEFAULT_TV_TEXT_SCALE, isDefaultTvLayout, normalizeTvLayout, normalizeT
 /** Settings that make up the big screen's arrangement (see `tvLayoutAt`). */
 const ARRANGEMENT_KEYS = ['tvLayout', 'tvShowStats', 'tvStatTiles', 'tvShowPlayers', 'tvShowLegend', 'tvShowPayouts', 'tvShowBustOrder', 'tvMusicPos'] as const;
 import { breakEven, pushTrail } from './lib/chipTrail';
+import { hasLeft } from './lib/left';
 import { STATE_KEY } from './lib/stateKey';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -258,6 +259,11 @@ type Action =
       down stack by stack (components/PhotoRound) is still one point in every trail and one
       line in the story. */
   | { type: 'LEDGER_SET_CHIPS_MANY'; entries: { id: string; chips?: number }[]; since?: number }
+  /** chips pushed from one player to another (dragged on the table view): both stacks
+      move by the same amount, so the table stays right without anybody counting */
+  | { type: 'LEDGER_POT'; from: string; to: string; units: number }
+  /** two players change places */
+  | { type: 'LEDGER_SWAP_SEATS'; a: string; b: string }
   | { type: 'LEDGER_RESTORE'; ledger: LedgerPlayer[] }
   | { type: 'COUNTING_SET'; progress: CountingProgress | null }
   | { type: 'NOW_PLAYING_SET'; np: NowPlaying | null }
@@ -345,6 +351,12 @@ function withTimeline(prev: AppState, next: AppState, action: Action): AppState 
       countedPlayers++;
       countedTotal += p.chips || 0;
     }
+  }
+
+  if (action.type === 'LEDGER_POT') {
+    const winner = next.ledger.find((p) => p.id === action.to);
+    const loser = next.ledger.find((p) => p.id === action.from);
+    if (winner && loser) ev({ kind: 'pot', name: winner.name || 'Player', emoji: winner.emoji, from: loser.name || 'Player', fromEmoji: loser.emoji, amount: action.units });
   }
 
   // a counting round is ONE line in the story, not one per player
@@ -790,7 +802,7 @@ function baseReducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         ledger: state.ledger.map((p) => {
-          if (p.out || (p.cashOut || 0) > 0) return p;
+          if (hasLeft(p)) return p;
           const counted = byId.has(p.id);
           const chips = counted ? byId.get(p.id) : p.chips;
           return {
@@ -802,6 +814,38 @@ function baseReducer(state: AppState, action: Action): AppState {
           };
         }),
       };
+    }
+    case 'LEDGER_POT': {
+      const loser = state.ledger.find((p) => p.id === action.from);
+      const winner = state.ledger.find((p) => p.id === action.to);
+      const units = Math.min(action.units, loser?.chips || 0);
+      if (!loser || !winner || loser === winner || !(units > 0)) return state;
+      const at = Date.now();
+      /* A pot is not a count: nobody has looked at the piles, so `countedAt` stays as it
+         is. The trail gets its point on every row, as with a count, so the lines stay
+         comparable. */
+      return {
+        ...state,
+        ledger: state.ledger.map((p) => {
+          if (hasLeft(p)) return p;
+          const left = Math.round(((p.chips || 0) + (p.id === loser.id ? -units : p.id === winner.id ? units : 0)) * 1000) / 1000;
+          // zero is known, not unknown: whoever has lost everything holds 0, not "not counted"
+          const chips = p.id === loser.id || p.id === winner.id ? Math.max(0, left) : p.chips;
+          return {
+            ...p,
+            chips,
+            chipHistory: pushTrail(p.chipHistory, { at, chips: chips ?? 0, base: breakEven(p, state.settings.unitValue || 0.01) }),
+          };
+        }),
+      };
+    }
+    case 'LEDGER_SWAP_SEATS': {
+      const i = state.ledger.findIndex((p) => p.id === action.a);
+      const j = state.ledger.findIndex((p) => p.id === action.b);
+      if (i < 0 || j < 0 || i === j) return state;
+      const ledger = [...state.ledger];
+      [ledger[i], ledger[j]] = [ledger[j], ledger[i]];
+      return { ...state, ledger };
     }
     case 'LEDGER_RESTORE':
       // Undo, for anything that touched the money: the ledger exactly as it stood
@@ -1050,6 +1094,7 @@ function migrate(raw: string | null): AppState {
   if (typeof settings.tvShowPlayers !== 'boolean') settings.tvShowPlayers = true;
   if (!['seat', 'chips', 'profit'].includes(settings.tvRosterSort)) settings.tvRosterSort = 'seat';
   if (!['seat', 'chips', 'profit'].includes(settings.rosterSort)) settings.rosterSort = 'seat';
+  if (settings.rosterView !== 'list' && settings.rosterView !== 'table') delete settings.rosterView;
   /* When the setup wizard was last completed, or null for never. It used to be a
      gate — a null meant "show the wizard" — so anything unrecognised was coerced
      to 0 to keep an existing install from being greeted by it. The wizard is a

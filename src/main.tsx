@@ -31,6 +31,7 @@ import './design/plan.css';
 import './design/sheet.css'; // the counting sheet, by hand and with the camera
 import './design/features.css'; // stage 2: Chips, Table, Cash, Settings, sheets
 import './design/photo.css'; // counting stacks from a photo
+import './design/live-table.css'; // the players round the table, on the phone
 import './design/tv.css'; // phase 2: the big screen
 import './design/tv-table.css'; // the cash game's table view
 import './design/tv-motion.css'; // the big screen's choreography (ring, level-up, ambient, scenes)

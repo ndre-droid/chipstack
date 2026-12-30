@@ -104,3 +104,33 @@
 .tv-grid[data-mode='auto'][data-table] > .tv-side:not(.tv-right) { display: none; }
 .tv-grid[data-table] .tv-cell-clock { overflow: visible; }
 .tv-grid[data-table] .tv-cell-clock::before { display: none; }
+
+/* ---- the table as the thing itself (components/TvTableLive) ---- */
+.tvt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms ease-out; }
+.tvt-live[data-ready] .tvt-gl { opacity: 1; }
+.tvt-live .tvt-print { z-index: 1; width: 46%; }
+.tvt-live .tvt-print .tv-level { font-size: calc(2.2 * var(--tv-vmin) * var(--tv-fs-level, 1)); }
+/* as big as the cloth between the chips allows: `--tvt-room` is measured (TvTableLive) */
+.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(11 * var(--tv-vmin), 0.31 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); margin: 0; }
+.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds[data-long] { font-size: calc(min(8.6 * var(--tv-vmin), 0.27 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); }
+.tv .tv-clock-static .tvt-live[data-ends] .tvt-print .tv-blinds { font-size: calc(min(8.8 * var(--tv-vmin), 0.29 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); }
+.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(7.4 * var(--tv-vmin), 0.23 * var(--tvt-room, 30vh)) * var(--tv-fs-blinds, 1)); }
+.tvt-live .tvt-pot { margin-top: calc(0.6 * var(--tv-vmin)); }
+/* a phone held sideways: only what the round needs */
+.tvt-live .tvt-print[data-tight] .tv-level, .tvt-live .tvt-print[data-tight] .tv-timeline { display: none; }
+.tvt-live .tvt-print .tv-next, .tvt-live .tvt-print .tv-timeline { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.tvt-pop {
+  position: absolute; right: 0.9em; bottom: -0.75em; z-index: 3; padding: 0.02em 0.6em 0.08em; border-radius: 999px;
+  font-family: var(--tv-num); font-weight: 700; font-size: 1.35em; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
+  background: #1f8a55; color: #fff; box-shadow: 0 0.25em 0.7em rgba(0, 0, 0, 0.45);
+  animation: tvt-pop 2600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.tvt-pop[data-low] { bottom: auto; top: -0.75em; }
+.tvt-pop.neg { background: #b23a2a; }
+@keyframes tvt-pop {
+  0% { opacity: 0; transform: scale(0.7); }
+  9% { opacity: 1; transform: scale(1.08); }
+  15% { transform: scale(1); }
+  84% { opacity: 1; }
+  100% { opacity: 0; transform: scale(0.96); }
+}

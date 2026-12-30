@@ -1663,6 +1663,11 @@ html[data-tv-full], html[data-tv-full] body { background: var(--felt-950); overf
 .tv-legend[data-cols] .tv-legend-row { border-top: 1px solid var(--tv-line); }
 .tv-legend[data-cols] .tv-legend-v { font-size: calc(var(--row) * 0.46); }
 .tv-legend[data-cols] .tv-legend-m { font-size: calc(var(--row) * 0.38); }
+/* Orbitron is half as wide again: at the same size the two numbers of a row ran into each other */
+.tv[data-tv-skin='scifi'] .tv-legend-v { font-size: calc(var(--row) * 0.27); }
+.tv[data-tv-skin='scifi'] .tv-legend-m { font-size: calc(var(--row) * 0.21); }
+.tv[data-tv-skin='scifi'] .tv-legend[data-cols] .tv-legend-v { font-size: calc(var(--row) * 0.32); }
+.tv[data-tv-skin='scifi'] .tv-legend[data-cols] .tv-legend-m { font-size: calc(var(--row) * 0.26); }
 
 /* --- the clock face, one size up ----------------------------------------------- */
 /* no cqw here: webOS 22 does not know the unit and would drop the whole line. The dial

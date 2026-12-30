@@ -1,5 +1,6 @@
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
+import { hasLeft } from '../lib/left';
 
 /**
  * The buy-in was changed after people already sat down. Their rows still carry the
@@ -19,7 +20,7 @@ export default function BuyInSync() {
   const { buyIn } = state.session;
   const cur = state.settings.currency;
   if (!(buyIn > 0)) return null;
-  const inPlay = state.ledger.filter((p) => !p.out && !(p.cashOut > 0) && (p.buyIn || 0) > 0);
+  const inPlay = state.ledger.filter((p) => !hasLeft(p) && (p.buyIn || 0) > 0);
   /* The old opening buy-in is the amount most seats are on. Anyone else at the
      table bought more (a rebuy) or less — their own money, never rewritten here. */
   const tally = new Map<number, number>();

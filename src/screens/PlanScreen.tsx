@@ -466,7 +466,7 @@ export default function PlanScreen() {
                         ))}
                       </div>
                       <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '6px 8px 0' }}>
-                        Rebuys at higher blinds use fewer little chips and more high-value chips.
+                        {t('plan.laterNote')}
                       </p>
                     </>
                   )}
@@ -479,8 +479,8 @@ export default function PlanScreen() {
                       {colorUps.map((e) => (
                 <div className="card colorup-card" key={e.blind.id}>
                   <div className="colorup-head">
-                    <span className="lvl">Level {e.levelIndex + 1}</span>
-                    <span className="blinds">blinds reach {e.blind.smallBlind}/{e.blind.bigBlind}</span>
+                    <span className="lvl">{t('plan.stageLevel', { n: e.levelIndex + 1 })}</span>
+                    <span className="blinds">{t('plan.cuReach', { blinds: `${e.blind.smallBlind}/${e.blind.bigBlind}` })}</span>
                   </div>
                   {e.retirements.map((r) => {
                     const fromD = denominations.find((d) => d.id === r.fromId);
@@ -493,18 +493,18 @@ export default function PlanScreen() {
                           {toD && <Chip value={toD.value} color={toD.color} accent={toD.accent} size={30} shape={toD.shape} />}
                         </div>
                         <div className="retire-text">
-                          <b>Retire the {r.fromValue}s</b>
+                          <b>{t('plan.cuRetire', { v: r.fromValue })}</b>
                           <span>
                             {r.ratioClean
-                              ? `trade every ${r.ratio} × ${r.fromValue} for one ${r.toValue}`
-                              : `exchange for ${r.toValue} chips`}
+                              ? t('plan.cuTrade', { n: r.ratio, v: r.fromValue, to: r.toValue })
+                              : t('plan.cuExchange', { to: r.toValue })}
                           </span>
                           <div className="retire-nums">
                             {r.tableCount} × {r.fromValue} → <b>{r.bigOut} × {r.toValue}</b>
-                            {r.raceChips > 0 && <span className="race-tag">race {r.raceChips} odd</span>}
+                            {r.raceChips > 0 && <span className="race-tag">{t('plan.cuRace', { n: r.raceChips })}</span>}
                           </div>
                           {!r.feasible && r.toId && (
-                            <div className="race-warn">You own only {r.bankHave} × {r.toValue} — may fall short.</div>
+                            <div className="race-warn">{t('plan.cuShort', { n: r.bankHave, to: r.toValue })}</div>
                           )}
                         </div>
                       </div>
@@ -513,7 +513,7 @@ export default function PlanScreen() {
                 </div>
                       ))}
                       <p className="faint" style={{ fontSize: 'var(--text-caption)', textAlign: 'center', margin: '6px 8px 0', lineHeight: 1.5 }}>
-                        The race: deal one card per leftover chip; the highest card rounds up to the next chip.
+                        {t('plan.cuRaceNote')}
                       </p>
                     </>
                   )}
@@ -781,7 +781,7 @@ export default function PlanScreen() {
                 >
                   −
                 </button>
-                <span className="val" style={{ fontSize: 'var(--text-body)', minWidth: 46 }}>{maxDenoms === 0 ? 'All' : maxDenoms}</span>
+                <span className="val" style={{ fontSize: 'var(--text-body)', minWidth: 46 }}>{maxDenoms === 0 ? t('plan.allTypes') : maxDenoms}</span>
                 <button
                   onClick={() =>
                     dispatch({
@@ -816,7 +816,7 @@ export default function PlanScreen() {
                       <Chip value={d.value} color={d.color} accent={d.accent} size={26} shape={d.shape} />
                       <div className="limit-name">
                         <b>{d.value}</b>
-                        <small>in stack: {inStack}</small>
+                        <small>{t('plan.inStack', { n: inStack })}</small>
                       </div>
                       <div className="spacer" />
                       <div className="limit-ctl">

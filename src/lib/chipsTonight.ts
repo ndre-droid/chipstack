@@ -1,10 +1,11 @@
 import { scanChips, type ScanChip } from './chipScan.ts';
 import { moneyToUnits } from './distribution.ts';
 import { handoutStack, startingStackOf } from './startingStack.ts';
+import { hasLeft } from './left.ts';
 import type { AppState } from '../types.ts';
 
 /** everybody whose stack can be counted, in seating order */
-export const seatedPlayers = ({ ledger }: Pick<AppState, 'ledger'>) => ledger.filter((p) => !p.out && !(p.cashOut > 0));
+export const seatedPlayers = ({ ledger }: Pick<AppState, 'ledger'>) => ledger.filter((p) => !hasLeft(p));
 /** what has to be on the table, in chip points */
 export const onTheTable = ({ ledger, settings }: Pick<AppState, 'ledger' | 'settings'>) =>
   moneyToUnits(ledger.reduce((s, p) => s + (p.buyIn || 0) - (p.cashOut || 0), 0), settings.unitValue);

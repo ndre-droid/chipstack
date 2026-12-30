@@ -25,8 +25,8 @@ export type Appearance = 'system' | 'light' | 'dark';
 export type AccentId = 'amber' | 'gold' | 'emerald' | 'cyan' | 'cobalt' | 'violet' | 'crimson' | 'coral';
 export type TvFxId =
   | 'levelUp' | 'sweep' | 'particles' | 'chips' | 'leader' | 'halo'
-  | 'scifi' | 'newPlayer' | 'breakScene' | 'burnIn' | 'panelSwap';
-export const TV_FX_IDS: TvFxId[] = ['levelUp', 'sweep', 'particles', 'chips', 'leader', 'halo', 'scifi', 'newPlayer', 'breakScene', 'burnIn', 'panelSwap'];
+  | 'scifi' | 'newPlayer' | 'breakScene' | 'burnIn' | 'panelSwap' | 'table3d';
+export const TV_FX_IDS: TvFxId[] = ['levelUp', 'sweep', 'particles', 'chips', 'leader', 'halo', 'scifi', 'newPlayer', 'breakScene', 'burnIn', 'panelSwap', 'table3d'];
 export interface TvFxSettings {
   mode: 'auto' | 'full' | 'lite';
   off: TvFxId[];
@@ -122,6 +122,9 @@ export interface Settings {
    *  sorting your own list to find somebody should not reshuffle the big screen
    *  in front of the whole table. Per-device, never synced. */
   rosterSort: 'seat' | 'chips' | 'profit';
+  /** The players on the phone: round the table, with their chips in front of them
+   *  (components/LiveTable), or as the list. Unset = the table. Per-device. */
+  rosterView?: 'table' | 'list';
   tvShowPayouts: boolean;   // show the prize-pool payout split on the TV
   /** what the TV's chip-legend panel shows: chip values, the poker hand ranking, or both in turn */
   /** right-hand panel: chips, hands in their place, alternating, or both side by side */
@@ -464,10 +467,13 @@ export interface LeagueGame {
 export interface TimelineEvent {
   id: string;
   at: number;
-  kind: 'join' | 'buyin' | 'cashout' | 'bust' | 'count' | 'level';
+  kind: 'join' | 'buyin' | 'cashout' | 'bust' | 'count' | 'level' | 'pot';
   name?: string;
   emoji?: string;
-  /** money for buyin/cashout, chip-units for count, level number for level */
+  /** a pot: who it came from (`name` is who won it) */
+  from?: string;
+  fromEmoji?: string;
+  /** money for buyin/cashout, chip-units for count and pot, level number for level */
   amount?: number;
 }
 

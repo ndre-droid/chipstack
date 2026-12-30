@@ -15,6 +15,7 @@
  * reads the trail.
  */
 import type { LedgerPlayer } from '../types';
+import { hasLeft } from './left.ts';
 
 /**
  * How long a stack figure stays believable. Twenty-five minutes is a couple of
@@ -27,9 +28,7 @@ import type { LedgerPlayer } from '../types';
 export const STALE_MS = 25 * 60_000;
 
 /** A player who has left the table has no age — their stack stopped moving. */
-function gone(p: LedgerPlayer): boolean {
-  return !!p.out || (p.cashOut || 0) > 0;
-}
+const gone = hasLeft;
 
 /**
  * What one roster row should say about its own age.

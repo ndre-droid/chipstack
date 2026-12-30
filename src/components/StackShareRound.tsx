@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconClose } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
+import { hasLeft } from '../lib/left';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
 import { moneyToUnits } from '../lib/distribution';
@@ -49,7 +50,7 @@ export default function StackShareRound({
   // the list but their buy-in is not — those chips are on the table in front of the
   // survivors, which is precisely what the split hands out.
   const players = useMemo(
-    () => ledger.filter((p) => !p.out && !(p.cashOut > 0)),
+    () => ledger.filter((p) => !hasLeft(p)),
     [ledger],
   );
   const order = useMemo(() => players.map((p) => p.id), [players]);

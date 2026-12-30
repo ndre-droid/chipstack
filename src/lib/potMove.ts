@@ -1,4 +1,5 @@
 import type { LedgerPlayer } from '../types.ts';
+import { hasLeft } from './left.ts';
 
 /**
  * A big pot, and only the winner's stack has been counted.
@@ -22,7 +23,7 @@ type Seat = Pick<LedgerPlayer, 'id' | 'chips' | 'out' | 'cashOut'>;
 /** Who can it have been? Somebody who is still playing and had that much in front of them. */
 export function potPartners<P extends Seat>(ledger: P[], move: PotMove): P[] {
   if (!move.units) return [];
-  return ledger.filter((p) => p.id !== move.id && !p.out && !((p.cashOut || 0) > 0) && (p.chips || 0) > 0 && (p.chips || 0) >= move.units);
+  return ledger.filter((p) => p.id !== move.id && !hasLeft(p) && (p.chips || 0) > 0 && (p.chips || 0) >= move.units);
 }
 
 /** what the other one is left with */

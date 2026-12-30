@@ -471,6 +471,7 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
           ['levelUp', '🎬', t('tv.fx.levelUp'), null],
           ['sweep', '🔦', t('tv.fx.sweep'), null],
           ['particles', '✨', t('tv.fx.particles'), t('tv.fx.particlesDesc')],
+          ['table3d', '♠️', t('tv.fx.table3d'), t('tv.fx.table3dDesc')],
           ['chips', '🪙', t('tv.fx.chips'), null],
           ['panelSwap', '🔁', t('tv.fx.panelSwap'), null],
           ['leader', '👑', t('tv.fx.leader'), null],

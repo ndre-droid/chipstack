@@ -28,7 +28,7 @@ async function seat(page: Page, ledger: object[]) {
   await page.addInitScript((people) => {
     if (localStorage.getItem('chipstack.state.v1')) return;
     localStorage.setItem('chipstack.state.v1', JSON.stringify({
-      settings: { language: 'en', gameMode: 'cash', unitValue: 0.01, currency: '€', onboardedAt: 1 },
+      settings: { language: 'en', gameMode: 'cash', unitValue: 0.01, currency: '€', onboardedAt: 1, rosterView: 'list' },
       session: { playerCount: people.length, buyIn: 100 },
       ledger: people,
     }));

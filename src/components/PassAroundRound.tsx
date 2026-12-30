@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconClose } from './Icons';
 import { useBackHandler } from '../lib/backHandler';
+import { hasLeft } from '../lib/left';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
 import { moneyToUnits } from '../lib/distribution';
@@ -43,7 +44,7 @@ export default function PassAroundRound({
   const { ledger, settings } = state;
   const { unitValue, currency } = settings;
 
-  const players = useMemo(() => ledger.filter((p) => !p.out && !(p.cashOut > 0)), [ledger]);
+  const players = useMemo(() => ledger.filter((p) => !hasLeft(p)), [ledger]);
   const order = useMemo(() => players.map((p) => p.id), [players]);
 
   const total = moneyToUnits(

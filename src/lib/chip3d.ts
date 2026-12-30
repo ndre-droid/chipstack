@@ -183,6 +183,12 @@ async function load(): Promise<Loaded> {
   return loading;
 }
 
+/** The chip itself, for the table view (table3d/scene.ts), which has chips in the air and
+ *  therefore draws them live instead of from pictures. The same download, once. */
+export async function loadChipModel(): Promise<THREE.Object3D> {
+  return (await load()).chip;
+}
+
 function getRenderer(three: typeof THREE): THREE.WebGLRenderer {
   if (!renderer) {
     renderer = new three.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });

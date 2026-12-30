@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { morph, morphBack } from '../lib/morph';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store';
@@ -22,6 +22,8 @@ import Section from '../components/Section';
 const TvBroadcast = lazyChunk('tvBroadcast', () => import('../components/TvBroadcast'));
 import { lazyChunk } from '../lib/lazyChunk';
 import PlayerRoster from '../components/PlayerRoster';
+import { TABLE_MAX } from '../lib/tableFit';
+import { chip3dSupported } from '../lib/chip3d';
 import BlindStepper from '../components/BlindStepper';
 import { Toggle } from '../components/Toggle';
 import MoneyInput from '../components/MoneyInput';
@@ -217,6 +219,14 @@ export default function TableScreen() {
     send(clockGoLevel(clock, clamped - clock.levelIdx, maxIdx));
   };
 
+  /* Blinds by hand from the table view. Kept stable for the same reason as the callback
+     above it: the roster is memoised, and a new closure every second would undo that. */
+  const goRef = useRef(goLevel);
+  goRef.current = goLevel;
+  const atRef = useRef(levelIdx);
+  atRef.current = levelIdx;
+  const stepBlinds = useCallback((d: number) => goRef.current(atRef.current + d), []);
+
   const setMins = (v: number) => {
     const n = Math.max(1, Math.min(180, v));
     dispatch({ type: 'UPDATE_SETTINGS', patch: { minutesPerLevel: n } });
@@ -246,6 +256,40 @@ export default function TableScreen() {
      three cards of setup. Play/pause is right here too, so putting the blinds up
      never means hunting for the clock card. */
   const showSticky = !manualBlinds && (!isCash || state.settings.cashUseTimer);
+
+  /* The players round the table want every pixel of an open Fold. The side column is there
+     for the clock; without one it held a single folded line, and the table was drawn small
+     beside a strip of nothing. The list has a phone's width either way and keeps it. */
+  const [noTable, setNoTable] = useState(false);
+  const tableView = !noTable && state.settings.rosterView !== 'list' && state.ledger.length <= TABLE_MAX && chip3dSupported();
+  const dropTable = useCallback(() => setNoTable(true), []);
+  const columnStack = showSticky || !tableView;
+  const page: Record<string, React.ReactNode> = {
+    /* Connect to the TV — type the code the TV shows, right here on the Table tab */
+    tv: <ConnectToTv />,
+    /* The stack everyone gets for the buy-in. On a landscape Fold it joins the clock in the
+       side column, so the page opens on the players. */
+    stack: columnStack ? (
+      <Support name="stack" wideOnly>
+        <StartingStack levelIdx={levelIdx} />
+      </Support>
+    ) : (
+      <StartingStack levelIdx={levelIdx} />
+    ),
+    /* Anybody who scanned the code on the TV and typed their own name. */
+    join: <JoinRequests />,
+    /* Everyone at the table: joining, rebuys, stack counts, cash-outs. */
+    roster: (
+      <PlayerRoster
+        levelIdx={levelIdx}
+        countRequest={countReq}
+        onCountClosed={backToBigScreen}
+        onLevel={manualBlinds ? stepBlinds : undefined}
+        noTable={noTable}
+        onNoTable={dropTable}
+      />
+    ),
+  };
 
   return (
     <div className={`table-screen${showSticky ? ' has-clockbar' : ''}`}>
@@ -323,24 +367,14 @@ export default function TableScreen() {
       )}
 
       <>
-            {/* Connect to the TV — type the code the TV shows, right here on the Table tab */}
-            <ConnectToTv />
-
-            {/* The stack everyone gets for the buy-in. On a landscape Fold it joins
-                the clock in the side column, so the page opens on the players. */}
-            <Support name="stack" wideOnly>
-              <StartingStack levelIdx={levelIdx} />
-            </Support>
-
-            {/* Anybody who scanned the code on the TV and typed their own name. */}
-            <JoinRequests />
-
-            {/* Everyone at the table: joining, rebuys, stack counts, cash-outs — one card. */}
-            <PlayerRoster
-              levelIdx={levelIdx}
-              countRequest={countReq}
-              onCountClosed={backToBigScreen}
-            />
+            {/* The players come first: whoever opens this tab wants the table, before the
+                night to sit people down and during it for everything else. What everyone
+                gets and the way to a television stand below; a TV that IS connected is one
+                line of status and stays on top. Keyed, so moving them moves them and
+                nothing half typed is lost. */}
+            {(isHost ? ['tv', 'join', 'roster', 'stack'] : ['join', 'roster', 'stack', 'tv']).map((part) => (
+              <Fragment key={part}>{page[part]}</Fragment>
+            ))}
             {/* Side pots and colouring up — the two calculations the table argues about. */}
             <button className="btn btn-ghost btn-block btn-sm tools-btn" onClick={() => setTools(true)}>
               🃏 {t('tools.open')}
@@ -436,7 +470,8 @@ export default function TableScreen() {
               </Section>
             )}
 
-            {manualBlinds && <BlindStepper levels={blindLevels} levelIdx={levelIdx} onStep={(d) => goLevel(levelIdx + d)} />}
+            {/* on the cloth they stand where they are read: once is enough */}
+            {manualBlinds && !(tableView && state.ledger.length > 0) && <BlindStepper levels={blindLevels} levelIdx={levelIdx} onStep={(d) => goLevel(levelIdx + d)} />}
 
             {/* Hosting a Live Session: this panel drives the TV's clock, blinds and moments. */}
             <RemoteControl clock={host.clock} send={host.send} />
@@ -768,7 +803,7 @@ const DealerAndSeats = memo(function DealerAndSeats() {
       {showSeats && (
         <div className="card">
           {ledger.length === 0 ? (
-            <div className="empty">Add players first (Dealer button above).</div>
+            <div className="empty">{t('table.playersFirst')}</div>
           ) : (
             <>
               <button className="btn btn-ghost btn-block btn-sm" onClick={drawSeats}>

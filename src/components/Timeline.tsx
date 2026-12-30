@@ -9,6 +9,7 @@ const ICON: Record<string, string> = {
   cashout: '🏁',
   bust: '💀',
   count: '🧮',
+  pot: '🏆',
   level: '⏱',
 };
 
@@ -46,6 +47,8 @@ export default function Timeline() {
         return t('timeline.cashout', { name, amount: money(e.amount ?? 0, cur) });
       case 'bust':
         return t('timeline.bust', { name });
+      case 'pot':
+        return t('timeline.pot', { name, from: e.from ?? '', amount: money((e.amount ?? 0) * unit, cur) });
       case 'count':
         return t('timeline.count', { amount: money((e.amount ?? 0) * unit, cur) });
       default:

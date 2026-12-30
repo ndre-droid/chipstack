@@ -1,8 +1,9 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { morph, morphBack } from '../lib/morph';
+import { hasLeft } from '../lib/left';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
-import { IconCamera, IconCheck, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
+import { IconCamera, IconCheck, IconClose, IconList, IconMore, IconPlus, IconReset, IconSeats, IconSort, IconTrash } from './Icons';
 import { EmojiPicker } from './EmojiPicker';
 import CountStack from './CountStack';
 import CountRound from './CountRound';
@@ -22,6 +23,9 @@ import PeoplePicker from './PeoplePicker';
 import { dropOldShots, isBusy, useShots } from '../lib/scanSession';
 import { ageLabel, oldestCountedAt, rowAgeOf, STALE_MS } from '../lib/countAge';
 import type { LedgerSnapshot } from '../types';
+import LiveTable from './LiveTable';
+import { TABLE_MAX } from '../lib/tableFit';
+import { chip3dSupported } from '../lib/chip3d';
 
 /** how old the newest count may get before the roster nudges you to count again */
 /** how long the undo offer stays up after a counting round */
@@ -55,10 +59,18 @@ function PlayerRoster({
   levelIdx,
   countRequest = 0,
   onCountClosed,
+  onLevel,
+  noTable = false,
+  onNoTable,
 }: {
   levelIdx?: number;
   countRequest?: number;
   onCountClosed?: () => void;
+  /** raise or lower the blinds from the table view; absent when a clock does it */
+  onLevel?: (delta: number) => void;
+  /** this device has tried to draw the table and could not: the list it is */
+  noTable?: boolean;
+  onNoTable?: () => void;
 }) {
   const { state, dispatch } = useStore();
   const t = useT();
@@ -80,7 +92,7 @@ function PlayerRoster({
   /* A photo out of the gallery takes a moment, and the sheet may be closed meanwhile (see
      lib/scanSession): the list says how far it has got. */
   const shots = useShots();
-  const photographed = ledger.filter((p) => shots[p.id] && !p.out && !(p.cashOut > 0));
+  const photographed = ledger.filter((p) => shots[p.id] && !hasLeft(p));
   const beingCounted = photographed.filter((p) => isBusy(shots[p.id])).length;
   /** …and whether this one was asked for from outside, so the answer goes back */
   const asked = useRef(false);
@@ -102,12 +114,33 @@ function PlayerRoster({
   const [nameId, setNameId] = useState<string | null>(null);
   const [handout, setHandout] = useState<Handout | null>(null);
   // a stack typed for a player who held nothing: buy-in, or only a correction?
+  useEffect(() => {
+    if (!handout || settings.rosterView === 'list') return;
+    const h = window.setTimeout(() => setHandout(null), 14_000);
+    return () => window.clearTimeout(h);
+  }, [handout, settings.rosterView]);
   const [restake, setRestake] = useState<{ id: string; amount: number } | null>(null);
   const [tableMenu, setTableMenu] = useState(false);
   const [pickPeople, setPickPeople] = useState(false);
   const confirm = useConfirm();
+  /* Round the table, or as a list. The table needs a graphics chip, and room: with more
+     people than fit round it the list takes over by itself. */
+  const canTable = !noTable && chip3dSupported() && ledger.length <= TABLE_MAX;
+  const asTable = canTable && settings.rosterView !== 'list';
+  const setView = (v: 'table' | 'list') => dispatch({ type: 'UPDATE_SETTINGS', patch: { rosterView: v } });
+  /** whoever has been tapped at the table: their row opens underneath */
+  const [chosen, setChosen] = useState<string | null>(null);
+  const choose = useCallback((id: string | null) => {
+    setChosen(id);
+    setStackId(null);
+    setPrompt(null);
+    setMenuId(null);
+    setNameId(null);
+    setEmojiId(null);
+  }, []);
+  const chosenPlayer = asTable ? ledger.find((p) => p.id === chosen) : undefined;
   // What the ledger looked like before the last money change, plus what to call it.
-  const [undo, setUndo] = useState<{ ledger: LedgerSnapshot; label: string; move?: PotMove } | null>(null);
+  const [undo, setUndo] = useState<{ ledger: LedgerSnapshot; label: string; move?: PotMove; broke?: { id: string; by: string } } | null>(null);
   const undoTimer = useRef<number | null>(null);
   // re-render on a slow tick so "counted 20 min ago" doesn't go stale on screen
   const [, setTick] = useState(0);
@@ -117,10 +150,10 @@ function PlayerRoster({
   }, []);
   useEffect(() => () => { if (undoTimer.current) window.clearTimeout(undoTimer.current); }, []);
 
-  const offerUndo = (ledgerBefore: LedgerSnapshot, label = t('roster.countSaved'), move?: PotMove) => {
-    setUndo({ ledger: ledgerBefore, label, move });
+  const offerUndo = (ledgerBefore: LedgerSnapshot, label = t('roster.countSaved'), move?: PotMove, broke?: { id: string; by: string }) => {
+    setUndo({ ledger: ledgerBefore, label, move, broke });
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(() => setUndo(null), move ? ASK_MS : UNDO_MS);
+    undoTimer.current = window.setTimeout(() => setUndo(null), move || broke ? ASK_MS : UNDO_MS);
   };
   /** one stack was counted: who can the difference have come from, or gone to? */
   const move = undo?.move;
@@ -215,7 +248,7 @@ function PlayerRoster({
      anywhere near leaving the app. The sheets (counting round, player sheet) register
      themselves, so they are not listed here. */
   useBackHandler(
-    !!(restake || handout || koPickId || tableMenu || emojiId || stackId || prompt || menuId || nameId),
+    !!(restake || handout || koPickId || tableMenu || emojiId || stackId || prompt || menuId || nameId || chosenPlayer),
     () => {
       if (restake) setRestake(null);
       else if (handout) setHandout(null);
@@ -225,7 +258,8 @@ function PlayerRoster({
       else if (stackId) setStackId(null);
       else if (prompt) setPrompt(null);
       else if (menuId) setMenuId(null);
-      else setNameId(null);
+      else if (nameId) setNameId(null);
+      else setChosen(null);
     },
   );
 
@@ -301,482 +335,642 @@ function PlayerRoster({
     setStackId(null);
   };
 
+  /** Chips pushed across the table: the loser's go to the winner, and both stacks are right
+   *  without anybody having counted. Whoever has nothing left is asked about at once. */
+  const pushPot = (from: string, to: string, units: number) => {
+    const a = ledger.find((p) => p.id === from);
+    const b = ledger.find((p) => p.id === to);
+    if (!a || !b) return;
+    dispatch({ type: 'LEDGER_POT', from, to, units });
+    haptic([10, 40, 16]);
+    const broke = (a.chips || 0) - units < 0.5;
+    offerUndo(
+      ledger,
+      t(broke ? 'pot.broke' : 'pot.done', { amount: money(units * unitValue, currency), from: a.name || 'Player', to: b.name || 'Player', who: a.name || 'Player' }),
+      undefined,
+      broke ? { id: from, by: to } : undefined,
+    );
+  };
+  /** out of the game, and the bounty goes to whoever has just taken the last chips */
+  const leaveBroke = (id: string, by: string) => {
+    const p = ledger.find((x) => x.id === id);
+    const before = undo?.ledger ?? ledger;
+    dispatch({ type: 'LEDGER_UPDATE', id, patch: { out: true, outAt: Date.now(), chips: undefined } });
+    if (bountyMode) {
+      const w = ledger.find((x) => x.id === by);
+      if (w) dispatch({ type: 'LEDGER_UPDATE', id: by, patch: { knockouts: (w.knockouts || 0) + 1 } });
+    }
+    haptic([14, 60, 14]);
+    offerUndo(before, t('roster.undoBust', { name: p?.name || '' }));
+  };
+
+  /** One player: what is said about them and what can be done with them. A row of the list,
+   *  and the card that opens under the table for whoever has been tapped there. */
+  const row = (p: (typeof ledger)[number], dock = false) => {
+    const gone = !!p.out;
+    const cashedOut = (p.cashOut || 0) > 0;
+    /* Passive by design: a row says how old its own stack figure is only
+       once that figure has gone stale, so a table counted a moment ago
+       carries no age text at all and the ages surface one at a time as
+       the night goes on. Nothing here is tappable — counting a player is
+       already one tap on the stack itself. */
+    const rowAge = rowAgeOf(p, now);
+    const rowAgeText = (() => {
+      if (rowAge === 'hidden') return null;
+      if (rowAge === 'never') return t('roster.rowNeverCounted');
+      const a = ageLabel(rowAge);
+      return t(a.unit === 'h' ? 'roster.rowAgeH' : 'roster.rowAgeMin', { n: a.n });
+    })();
+    const net = (p.cashOut || 0) - (p.buyIn || 0);
+    return (
+      <div className={`pr-row ${gone ? 'is-out' : ''}`} key={p.id} data-pid={p.id}>
+        <div className="pr-top">
+          <button
+            type="button"
+            className="pr-emoji"
+            onClick={() => setEmojiId(emojiId === p.id ? null : p.id)}
+            aria-label={t('roster.avatar')}
+          >
+            {p.emoji || '🙂'}
+          </button>
+          {nameId === p.id ? (
+            <input
+              className="ledger-name pr-name"
+              value={p.name}
+              placeholder={t('roster.name')}
+              autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+              onBlur={() => setNameId(null)}
+              onKeyDown={(e) => {
+                // close on the key itself as well as on blur: an Android soft
+                // keyboard's "done" does not always blur the field
+                if (e.key === 'Enter' || e.key === 'Escape') {
+                  e.currentTarget.blur();
+                  setNameId(null);
+                }
+              }}
+              onChange={(e) => dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { name: e.target.value } })}
+            />
+          ) : (
+            <button
+              type="button"
+              // the chip leader is marked ON the name (weight + accent), not with a
+              // crown beside it: that shifted the name sideways and read as just
+              // another player emoji
+              className={`pr-name-btn${leaderId === p.id && contested ? ' leader' : ''}`}
+              onClick={() => setNameId(p.id)}
+              aria-label={t('roster.editName')}
+              title={leaderId === p.id && contested ? t('roster.leader') : undefined}
+            >
+              {p.name || t('roster.name')}
+            </button>
+          )}
+          {bountyMode && (p.knockouts || 0) > 0 && <span className="pr-ko">🎯{p.knockouts}</span>}
+          {dock ? (
+            <button type="button" className="icon-btn pr-more" onClick={() => choose(null)} aria-label={t('count.close')}>
+              <IconClose size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`icon-btn pr-more ${menuId === p.id ? 'active' : ''}`}
+              onClick={() => { setMenuId(menuId === p.id ? null : p.id); setPrompt(null); }}
+              aria-label={t('roster.more')}
+            >
+              <IconMore size={18} />
+            </button>
+          )}
+        </div>
+
+        {emojiId === p.id && (
+          <EmojiPicker
+            value={p.emoji}
+            onPick={(emoji) => {
+              dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { emoji } });
+              setEmojiId(null);
+            }}
+          />
+        )}
+
+        <div className="pr-stats">
+          <span className="pr-in">
+            <span className="pr-k">{t('roster.boughtIn')}</span> {money(p.buyIn || 0, currency)}
+            {cashedOut && <> · <span className="pr-k">{t('roster.out')}</span> {money(p.cashOut, currency)}</>}
+          </span>
+          {gone ? (
+            <span className="pr-stack is-result">
+              <b className={net >= 0 ? 'pos' : 'neg'}>{net >= 0 ? '+' : ''}{money(net, currency)}</b>
+              {!cashedOut && <span className="pr-k">{t('roster.busted')}</span>}
+            </span>
+          ) : (
+            <>
+              {settings.showTrend !== false && (p.chipHistory?.length ?? 0) > 1 && (
+                <Sparkline
+                  className="pr-spark"
+                  points={netTrail(p.chipHistory, p.chips, breakEven(p, unitValue))}
+                  baseline={0}
+                />
+              )}
+              {/* the stack and what it means, one target: tap to correct it */}
+              <button
+                className={`pr-stack ${stackId === p.id ? 'active' : ''}`}
+                onClick={() => { setStackId(stackId === p.id ? null : p.id); setPrompt(null); setMenuId(null); }}
+                title={t('roster.stackEditHint')}
+              >
+                <b>{p.chips || p.chips === 0 ? money(p.chips * unitValue, currency) : '—'}</b>
+                {(p.chips || 0) > 0 || p.chips === 0 ? (
+                  <span className={`pr-net ${netNow(p) >= 0 ? 'pos' : 'neg'}`}>
+                    {netNow(p) >= 0 ? '+' : ''}{money(netNow(p), currency)}
+                  </span>
+                ) : (
+                  <span className="pr-k">{t('roster.stack')}</span>
+                )}
+              </button>
+              <button
+                className="btn btn-ghost btn-sm pr-rebuy"
+                onClick={() => buyIn(p.id, session.buyIn)}
+                title={t('roster.rebuy')}
+              >
+                +{money(session.buyIn, currency)}
+              </button>
+            </>
+          )}
+        </div>
+
+        {rowAgeText && <div className="pr-row-age">{rowAgeText}</div>}
+
+        {(dock ? stackId !== p.id && !prompt && restake?.id !== p.id : menuId === p.id) && (
+          <div className="pr-menu">
+            <button className="btn btn-ghost btn-sm" onClick={(e) => morph(() => { setEditId(p.id); closeRow(); }, e.currentTarget.closest('.pr-row'), 'player-card')}>
+              ✏️ {t('roster.edit')}
+            </button>
+            {/* Somebody who wandered in and got typed by hand — keep them
+                so next week they are one tap in the picker. */}
+            {!p.personId && (p.name || '').trim() && (
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  dispatch({ type: 'PERSON_SAVE', person: { name: p.name, emoji: p.emoji } });
+                  closeRow();
+                }}
+              >
+                ⭐ {t('roster.saveToPeople')}
+              </button>
+            )}
+            <button
+              className={`btn btn-sm ${prompt?.id === p.id && prompt.kind === 'rebuy' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setPrompt(prompt?.id === p.id && prompt.kind === 'rebuy' ? null : { id: p.id, kind: 'rebuy' })}
+            >
+              {gone ? t('roster.buyBackIn') : t('roster.addBuyIn')}
+            </button>
+            {!gone && (
+              <button
+                className={`btn btn-sm ${prompt?.id === p.id && prompt.kind === 'cashout' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setPrompt(prompt?.id === p.id && prompt.kind === 'cashout' ? null : { id: p.id, kind: 'cashout' })}
+              >
+                {t('roster.cashOut')}
+              </button>
+            )}
+            {!isCash && !gone && (
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { out: true, outAt: Date.now(), chips: undefined } });
+                  offerUndo(ledger, t('roster.undoBust', { name: p.name || '' }));
+                  haptic([14, 60, 14]);
+                  setKoPickId(bountyMode ? p.id : null);
+                  setMenuId(null);
+                }}
+              >
+                {t('roster.markOut')}
+              </button>
+            )}
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                dispatch({ type: 'LEDGER_RESET_PLAYER', id: p.id });
+                closeRow();
+              }}
+            >
+              <IconReset size={16} /> {t('roster.resetPlayer')}
+            </button>
+            <div className="spacer" />
+            <button
+              className="icon-btn danger"
+             
+              onClick={() => removePlayer(p.id)}
+              aria-label={t('roster.remove')}
+            >
+              <IconTrash size={14} />
+            </button>
+          </div>
+        )}
+
+        {stackId === p.id && (
+          <StackPrompt
+            label={t('roster.stackOf', { name: p.name || 'Player' })}
+            currency={currency}
+            value={p.chips ? Math.round(p.chips * unitValue * 100) / 100 : 0}
+            buyInLabel={t('count.buyInQuick')}
+            buyIn={Math.max(0, (p.buyIn || 0) - (p.cashOut || 0)) || session.buyIn}
+            quick={quickAmounts}
+            confirmLabel={t('count.save')}
+            byColourLabel={t('roster.byColour')}
+            rulerLabel={t('roster.measure')}
+            onByColour={() => { setStackId(null); setCount({ id: p.id, ruler: false }); }}
+            onRuler={() => { setStackId(null); setCount({ id: p.id, ruler: true }); }}
+            onCancel={() => setStackId(null)}
+            onConfirm={(v) => setStackMoney(p.id, v)}
+          />
+        )}
+
+        {restake?.id === p.id && (
+          <div className="pr-restake">
+            <div className="pr-restake-q">
+              {t('roster.restakeAsk', {
+                name: p.name || 'Player',
+                amount: money(restake.amount, currency),
+              })}
+            </div>
+            <div className="pr-restake-btns">
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  const { id, amount } = restake;
+                  setRestake(null);
+                  buyIn(id, amount);
+                }}
+              >
+                {t('roster.restakeBuyIn', { amount: money(restake.amount, currency) })}
+              </button>
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  const { id, amount } = restake;
+                  setRestake(null);
+                  setStackMoney(id, amount, true);
+                }}
+              >
+                {t('roster.restakeCorrect')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {prompt?.id === p.id && (
+          <AmountPrompt
+            label={
+              prompt.kind === 'cashout'
+                ? t('roster.cashOutPrompt', { name: p.name || 'Player' })
+                : t('roster.buyInPrompt', { name: p.name || 'Player' })
+            }
+            currency={currency}
+            defaultValue={
+              prompt.kind === 'cashout'
+                ? p.chips
+                  ? Math.round(p.chips * unitValue * 100) / 100
+                  : p.buyIn || 0
+                : session.buyIn
+            }
+            confirmLabel={t('roster.confirm')}
+            quick={quickAmounts}
+            onCancel={() => setPrompt(null)}
+            onConfirm={(v) => (prompt.kind === 'cashout' ? cashOut(p.id, v) : buyIn(p.id, v))}
+          />
+        )}
+
+        {handout?.id === p.id && (
+          <div className="pr-handout">
+            <div className="pr-handout-h">
+              {t('roster.handOver', { amount: money(handout.amount, currency) })}
+              <button className="btn btn-ghost btn-sm" onClick={() => setHandout(null)}>{t('roster.gotIt')}</button>
+            </div>
+            <div className="pr-handout-chips">
+              {handout.denoms.map((d) => (
+                <span className="pr-handout-chip" key={d.value}>
+                  <span className="cr-swatch" style={{ background: d.color, borderColor: d.accent }} />
+                  {d.n}× {d.value}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {koPickId === p.id && (
+          <div className="ko-pick">
+            <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('table.koPrompt', { name: p.name || 'Player' })}</div>
+            <div className="ko-pick-grid">
+              {ledger.filter((o) => o.id !== p.id && !o.out).map((o) => (
+                <button
+                  key={o.id}
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    dispatch({ type: 'LEDGER_UPDATE', id: o.id, patch: { knockouts: (o.knockouts || 0) + 1 } });
+                    setKoPickId(null);
+                  }}
+                >
+                  {o.emoji ? `${o.emoji} ` : ''}{o.name || 'Player'}
+                </button>
+              ))}
+              <button className="btn btn-ghost btn-sm ko-skip" onClick={() => setKoPickId(null)}>{t('table.koSkip')}</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /* The pieces both views are made of. */
+  const emptyStart = (
+    <>
+      <div className="empty" style={{ paddingBottom: 12 }}>{t('roster.empty')}</div>
+      {/* One tap for the usual crowd — the fastest possible start to a night. */}
+      {state.lastLineup.length > 0 && (
+        <button className="btn btn-primary btn-block" onClick={() => dispatch({ type: 'LEDGER_SEAT_LINEUP' })}>
+          {t('roster.lastLineup')}
+          <span className="pr-lineup-names">{state.lastLineup.map((l) => l.name).join(' · ')}</span>
+        </button>
+      )}
+      <button
+        className={`btn btn-block ${state.lastLineup.length ? 'btn-ghost mt8' : 'btn-primary'}`}
+        onClick={addPlayer}
+      >
+        <IconPlus size={16} /> {t('roster.addPlayers')}
+      </button>
+      <button
+        className="btn btn-ghost btn-block btn-sm mt8"
+        onClick={() => dispatch({ type: 'LEDGER_ADD_MANY', n: session.playerCount })}
+      >
+        {t('roster.startWith', { n: session.playerCount })}
+      </button>
+    </>
+  );
+  const photoBar = photographed.length > 0 && !round && (
+    <button className="ph-strip-bar" onClick={() => { setByPhoto(true); setRound(true); }}>
+      {beingCounted ? <IconCamera size={20} /> : <IconCheck size={20} />}
+      <span role="status">
+        {beingCounted
+          ? t('scan.stripBusy', { done: photographed.length - beingCounted, total: photographed.length })
+          : t('scan.stripDone')}
+      </span>
+      <em>{t('scan.look')}</em>
+    </button>
+  );
+  const under = (
+    <>
+      <div className="pr-actions">
+        <button className="btn btn-ghost btn-sm" onClick={addPlayer}>
+          <IconPlus size={15} /> {t('roster.addPlayer')}
+        </button>
+        {/* Never the primary button any more. Walking the table is an event that
+            stops the game, so the screen asking for it is the reason it never
+            happens; the round stays available and stops being the suggestion. */}
+        <button className="btn btn-sm btn-ghost" onClick={() => { setByPhoto(false); setRound(true); }}>
+          🧮 {t('roster.countRound')}
+        </button>
+        <button
+          className={`icon-btn ${tableMenu ? 'active' : ''}`}
+          style={{ flex: 'none' }}
+          onClick={() => setTableMenu((v) => !v)}
+          aria-label={t('roster.tableActions')}
+        >
+          <IconReset size={18} />
+        </button>
+      </div>
+
+      {tableMenu && (
+        <div className="pr-table-menu">
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              dispatch({ type: 'LEDGER_SET_ALL_CHIPS', chips: moneyToUnits(session.buyIn, unitValue) });
+              setTableMenu(false);
+            }}
+          >
+            {t('roster.allToBuyIn', { amount: money(session.buyIn, currency) })}
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              dispatch({ type: 'LEDGER_CLEAR_CHIPS' });
+              setTableMenu(false);
+            }}
+          >
+            {t('roster.clearStacks')}
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              confirm.ask({
+                text: t('roster.resetTableConfirm'),
+                confirmLabel: t('roster.resetTable'),
+                onYes: () => dispatch({ type: 'LEDGER_RESET_ALL' }),
+              });
+              setTableMenu(false);
+            }}
+          >
+            <IconReset size={16} /> {t('roster.resetTable')}
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              dispatch({ type: 'UPDATE_SETTINGS', patch: { showTrend: settings.showTrend === false } });
+              setTableMenu(false);
+            }}
+          >
+            {settings.showTrend !== false ? '✓ ' : ''}{t('roster.trendLine')}
+          </button>
+          <button
+            className="btn btn-ghost btn-sm danger-text"
+            onClick={() => {
+              confirm.ask({
+                text: t('roster.newNightConfirm'),
+                confirmLabel: t('roster.newNight'),
+                danger: true,
+                amount: {
+                  label: t('newNight.buyIn'),
+                  initial: 10,
+                  currency: currency,
+                  quick: [5, 10, 20, 50],
+                },
+                onYes: (buyIn) => {
+                  dispatch({ type: 'LEDGER_CLEAR', buyIn });
+                  resetLocalClock(settings.minutesPerLevel);
+                },
+              });
+              setTableMenu(false);
+            }}
+          >
+            {t('roster.newNight')}
+          </button>
+        </div>
+      )}
+
+      <div className={`pr-age ${stale ? 'is-stale' : ''}`}>{tableAgeText}</div>
+
+      <div className="pr-totals">
+        <span>{isCash ? t('table.onTablePool') : t('table.poolTotal')} <b>{money(pool, currency)}</b></span>
+        {/* In a tournament the pool is everything bought in, but a cash-out means less
+            than that is still in front of the players — spell the basis out. */}
+        {anyCounted && Math.abs(pool - onTable) > 0.005 && (
+          <span>{t('roster.onTable')} <b>{money(onTable, currency)}</b></span>
+        )}
+        {anyCounted && (
+          <>
+            <span>{t('roster.counted')} <b>{money(counted, currency)}</b></span>
+            <span className={Math.abs(diff) < 0.005 ? 'faint' : diff > 0 ? 'pos' : 'neg'}>
+              {diff > 0 ? '+' : ''}{money(diff, currency)}
+            </span>
+          </>
+        )}
+      </div>
+    </>
+  );
+  /** the chips to push across after a buy-in at the table: said once, then out of the way */
+  const handoutFor = handout && ledger.find((p) => p.id === handout.id);
+
+  const undoButton = undo && (
+    <button
+      className="btn btn-ghost btn-sm"
+      onClick={() => {
+        dispatch({ type: 'LEDGER_RESTORE', ledger: undo.ledger });
+        setHandout(null);
+        setUndo(null);
+      }}
+    >
+      {t('roster.undo')}
+    </button>
+  );
+  /** what has just happened, who else it concerns, and the way back */
+  const undoLine = undo && (
+    <>
+      <span>
+        {move && mover && partners.length
+          ? t(move.units > 0 ? 'pot.from' : 'pot.to', { name: mover.name || 'Player', amount: money(Math.abs(move.units) * unitValue, currency) })
+          : undo.label}
+      </span>
+      {move && mover && partners.length > 0 && (
+        <div className="pot-who">
+          {partners.map((p) => (
+            <button
+              key={p.id}
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                const chips = afterPot(p, move);
+                dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: p.id, chips: chips > 0 ? chips : undefined }], since: move.since });
+                const [from, to] = move.units > 0 ? [p, mover] : [mover, p];
+                offerUndo(undo.ledger, t('pot.done', { amount: money(Math.abs(move.units) * unitValue, currency), from: from.name || 'Player', to: to.name || 'Player' }));
+              }}
+            >
+              {p.emoji ? `${p.emoji} ` : ''}{p.name || 'Player'}
+            </button>
+          ))}
+          <button className="btn btn-ghost btn-sm pot-skip" onClick={() => offerUndo(undo.ledger, undo.label)}>{t('pot.skip')}</button>
+        </div>
+      )}
+      {undo.broke && (
+        <div className="pot-who">
+          <button className="btn btn-primary btn-sm" onClick={() => buyIn(undo.broke!.id, session.buyIn)}>
+            {t('pot.again', { amount: money(session.buyIn, currency) })}
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => leaveBroke(undo.broke!.id, undo.broke!.by)}>{t('roster.markOut')}</button>
+        </div>
+      )}
+      {undoButton}
+    </>
+  );
+
   return (
     <>
-      <div className="section-label">
+      <div className="section-label pr-head">
         {t('roster.title')}
+        {canTable && (
+          <span className="pr-view" role="group" aria-label={t('table3d.view')}>
+            <button type="button" className={asTable ? 'on' : ''} aria-pressed={asTable} aria-label={t('table3d.asTable')} title={t('table3d.asTable')} onClick={() => setView('table')}>
+              <IconSeats size={20} />
+            </button>
+            <button type="button" className={asTable ? '' : 'on'} aria-pressed={!asTable} aria-label={t('table3d.asList')} title={t('table3d.asList')} onClick={() => setView('list')}>
+              <IconList size={20} />
+            </button>
+          </span>
+        )}
         {/* Up here and not among the buttons under the list: with five at the table those
             are off the screen, and this is the one that is wanted in the middle of a game. */}
         {ledger.length > 0 ? (
           <button className="pr-cam" onClick={photoRound} aria-label={t('scan.title')}>
             <IconCamera size={18} /> {t('scan.short')}
           </button>
-        ) : (
+        ) : asTable ? null : (
           <span className="hint">{t('roster.hint')}</span>
         )}
-        {ledger.length > 3 && (
+        {ledger.length > 3 && !asTable && (
           <button className="pr-sort hint" onClick={cycleSort} aria-label={t('roster.sort')}>
             <IconSort size={14} /> {sortLabel}
           </button>
         )}
       </div>
 
-      <div className="card">
-        {ledger.length === 0 ? (
-          <>
-            <div className="empty" style={{ paddingBottom: 12 }}>{t('roster.empty')}</div>
-            {/* One tap for the usual crowd — the fastest possible start to a night. */}
-            {state.lastLineup.length > 0 && (
-              <button className="btn btn-primary btn-block" onClick={() => dispatch({ type: 'LEDGER_SEAT_LINEUP' })}>
-                {t('roster.lastLineup')}
-                <span className="pr-lineup-names">{state.lastLineup.map((l) => l.name).join(' · ')}</span>
-              </button>
-            )}
-            <button
-              className={`btn btn-block ${state.lastLineup.length ? 'btn-ghost mt8' : 'btn-primary'}`}
-              onClick={addPlayer}
-            >
-              <IconPlus size={16} /> {t('roster.addPlayers')}
-            </button>
-            <button
-              className="btn btn-ghost btn-block btn-sm mt8"
-              onClick={() => dispatch({ type: 'LEDGER_ADD_MANY', n: session.playerCount })}
-            >
-              {t('roster.startWith', { n: session.playerCount })}
-            </button>
-          </>
-        ) : (
-          <>
-            {photographed.length > 0 && !round && (
-              <button className="ph-strip-bar" onClick={() => { setByPhoto(true); setRound(true); }}>
-                {beingCounted ? <IconCamera size={20} /> : <IconCheck size={20} />}
-                <span role="status">
-                  {beingCounted
-                    ? t('scan.stripBusy', { done: photographed.length - beingCounted, total: photographed.length })
-                    : t('scan.stripDone')}
-                </span>
-                <em>{t('scan.look')}</em>
-              </button>
-            )}
-            <div className="pr-list">
-              {shown.map((p) => {
-                const gone = !!p.out;
-                const cashedOut = (p.cashOut || 0) > 0;
-                /* Passive by design: a row says how old its own stack figure is only
-                   once that figure has gone stale, so a table counted a moment ago
-                   carries no age text at all and the ages surface one at a time as
-                   the night goes on. Nothing here is tappable — counting a player is
-                   already one tap on the stack itself. */
-                const rowAge = rowAgeOf(p, now);
-                const rowAgeText = (() => {
-                  if (rowAge === 'hidden') return null;
-                  if (rowAge === 'never') return t('roster.rowNeverCounted');
-                  const a = ageLabel(rowAge);
-                  return t(a.unit === 'h' ? 'roster.rowAgeH' : 'roster.rowAgeMin', { n: a.n });
-                })();
-                const net = (p.cashOut || 0) - (p.buyIn || 0);
-                return (
-                  <div className={`pr-row ${gone ? 'is-out' : ''}`} key={p.id} data-pid={p.id}>
-                    <div className="pr-top">
-                      <button
-                        type="button"
-                        className="pr-emoji"
-                        onClick={() => setEmojiId(emojiId === p.id ? null : p.id)}
-                        aria-label={t('roster.avatar')}
-                      >
-                        {p.emoji || '🙂'}
-                      </button>
-                      {nameId === p.id ? (
-                        <input
-                          className="ledger-name pr-name"
-                          value={p.name}
-                          placeholder={t('roster.name')}
-                          autoFocus
-                          onFocus={(e) => e.currentTarget.select()}
-                          onBlur={() => setNameId(null)}
-                          onKeyDown={(e) => {
-                            // close on the key itself as well as on blur: an Android soft
-                            // keyboard's "done" does not always blur the field
-                            if (e.key === 'Enter' || e.key === 'Escape') {
-                              e.currentTarget.blur();
-                              setNameId(null);
-                            }
-                          }}
-                          onChange={(e) => dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { name: e.target.value } })}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          // the chip leader is marked ON the name (weight + accent), not with a
-                          // crown beside it: that shifted the name sideways and read as just
-                          // another player emoji
-                          className={`pr-name-btn${leaderId === p.id && contested ? ' leader' : ''}`}
-                          onClick={() => setNameId(p.id)}
-                          aria-label={t('roster.editName')}
-                          title={leaderId === p.id && contested ? t('roster.leader') : undefined}
-                        >
-                          {p.name || t('roster.name')}
-                        </button>
-                      )}
-                      {bountyMode && (p.knockouts || 0) > 0 && <span className="pr-ko">🎯{p.knockouts}</span>}
-                      <button
-                        type="button"
-                        className={`icon-btn pr-more ${menuId === p.id ? 'active' : ''}`}
-                        onClick={() => { setMenuId(menuId === p.id ? null : p.id); setPrompt(null); }}
-                        aria-label={t('roster.more')}
-                      >
-                        <IconMore size={18} />
-                      </button>
-                    </div>
-
-                    {emojiId === p.id && (
-                      <EmojiPicker
-                        value={p.emoji}
-                        onPick={(emoji) => {
-                          dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { emoji } });
-                          setEmojiId(null);
-                        }}
-                      />
-                    )}
-
-                    <div className="pr-stats">
-                      <span className="pr-in">
-                        <span className="pr-k">{t('roster.boughtIn')}</span> {money(p.buyIn || 0, currency)}
-                        {cashedOut && <> · <span className="pr-k">{t('roster.out')}</span> {money(p.cashOut, currency)}</>}
-                      </span>
-                      {gone ? (
-                        <span className="pr-stack is-result">
-                          <b className={net >= 0 ? 'pos' : 'neg'}>{net >= 0 ? '+' : ''}{money(net, currency)}</b>
-                          {!cashedOut && <span className="pr-k">{t('roster.busted')}</span>}
-                        </span>
-                      ) : (
-                        <>
-                          {settings.showTrend !== false && (p.chipHistory?.length ?? 0) > 1 && (
-                            <Sparkline
-                              className="pr-spark"
-                              points={netTrail(p.chipHistory, p.chips, breakEven(p, unitValue))}
-                              baseline={0}
-                            />
-                          )}
-                          {/* the stack and what it means, one target: tap to correct it */}
-                          <button
-                            className={`pr-stack ${stackId === p.id ? 'active' : ''}`}
-                            onClick={() => { setStackId(stackId === p.id ? null : p.id); setPrompt(null); setMenuId(null); }}
-                            title={t('roster.stackEditHint')}
-                          >
-                            <b>{p.chips ? money(p.chips * unitValue, currency) : '—'}</b>
-                            {(p.chips || 0) > 0 ? (
-                              <span className={`pr-net ${netNow(p) >= 0 ? 'pos' : 'neg'}`}>
-                                {netNow(p) >= 0 ? '+' : ''}{money(netNow(p), currency)}
-                              </span>
-                            ) : (
-                              <span className="pr-k">{t('roster.stack')}</span>
-                            )}
-                          </button>
-                          <button
-                            className="btn btn-ghost btn-sm pr-rebuy"
-                            onClick={() => buyIn(p.id, session.buyIn)}
-                            title={t('roster.rebuy')}
-                          >
-                            +{money(session.buyIn, currency)}
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    {rowAgeText && <div className="pr-row-age">{rowAgeText}</div>}
-
-                    {menuId === p.id && (
-                      <div className="pr-menu">
-                        <button className="btn btn-ghost btn-sm" onClick={(e) => morph(() => { setEditId(p.id); closeRow(); }, e.currentTarget.closest('.pr-row'), 'player-card')}>
-                          ✏️ {t('roster.edit')}
-                        </button>
-                        {/* Somebody who wandered in and got typed by hand — keep them
-                            so next week they are one tap in the picker. */}
-                        {!p.personId && (p.name || '').trim() && (
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => {
-                              dispatch({ type: 'PERSON_SAVE', person: { name: p.name, emoji: p.emoji } });
-                              closeRow();
-                            }}
-                          >
-                            ⭐ {t('roster.saveToPeople')}
-                          </button>
-                        )}
-                        <button
-                          className={`btn btn-sm ${prompt?.id === p.id && prompt.kind === 'rebuy' ? 'btn-primary' : 'btn-ghost'}`}
-                          onClick={() => setPrompt(prompt?.id === p.id && prompt.kind === 'rebuy' ? null : { id: p.id, kind: 'rebuy' })}
-                        >
-                          {gone ? t('roster.buyBackIn') : t('roster.addBuyIn')}
-                        </button>
-                        {!gone && (
-                          <button
-                            className={`btn btn-sm ${prompt?.id === p.id && prompt.kind === 'cashout' ? 'btn-primary' : 'btn-ghost'}`}
-                            onClick={() => setPrompt(prompt?.id === p.id && prompt.kind === 'cashout' ? null : { id: p.id, kind: 'cashout' })}
-                          >
-                            {t('roster.cashOut')}
-                          </button>
-                        )}
-                        {!isCash && !gone && (
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => {
-                              dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { out: true, outAt: Date.now(), chips: undefined } });
-                              offerUndo(ledger, t('roster.undoBust', { name: p.name || '' }));
-                              haptic([14, 60, 14]);
-                              setKoPickId(bountyMode ? p.id : null);
-                              setMenuId(null);
-                            }}
-                          >
-                            {t('roster.markOut')}
-                          </button>
-                        )}
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            dispatch({ type: 'LEDGER_RESET_PLAYER', id: p.id });
-                            closeRow();
-                          }}
-                        >
-                          <IconReset size={16} /> {t('roster.resetPlayer')}
-                        </button>
-                        <div className="spacer" />
-                        <button
-                          className="icon-btn danger"
-                         
-                          onClick={() => removePlayer(p.id)}
-                          aria-label={t('roster.remove')}
-                        >
-                          <IconTrash size={14} />
-                        </button>
-                      </div>
-                    )}
-
-                    {stackId === p.id && (
-                      <StackPrompt
-                        label={t('roster.stackOf', { name: p.name || 'Player' })}
-                        currency={currency}
-                        value={p.chips ? Math.round(p.chips * unitValue * 100) / 100 : 0}
-                        buyInLabel={t('count.buyInQuick')}
-                        buyIn={Math.max(0, (p.buyIn || 0) - (p.cashOut || 0)) || session.buyIn}
-                        quick={quickAmounts}
-                        confirmLabel={t('count.save')}
-                        byColourLabel={t('roster.byColour')}
-                        rulerLabel={t('roster.measure')}
-                        onByColour={() => { setStackId(null); setCount({ id: p.id, ruler: false }); }}
-                        onRuler={() => { setStackId(null); setCount({ id: p.id, ruler: true }); }}
-                        onCancel={() => setStackId(null)}
-                        onConfirm={(v) => setStackMoney(p.id, v)}
-                      />
-                    )}
-
-                    {restake?.id === p.id && (
-                      <div className="pr-restake">
-                        <div className="pr-restake-q">
-                          {t('roster.restakeAsk', {
-                            name: p.name || 'Player',
-                            amount: money(restake.amount, currency),
-                          })}
-                        </div>
-                        <div className="pr-restake-btns">
-                          <button
-                            className="btn btn-primary btn-sm"
-                            onClick={() => {
-                              const { id, amount } = restake;
-                              setRestake(null);
-                              buyIn(id, amount);
-                            }}
-                          >
-                            {t('roster.restakeBuyIn', { amount: money(restake.amount, currency) })}
-                          </button>
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => {
-                              const { id, amount } = restake;
-                              setRestake(null);
-                              setStackMoney(id, amount, true);
-                            }}
-                          >
-                            {t('roster.restakeCorrect')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {prompt?.id === p.id && (
-                      <AmountPrompt
-                        label={
-                          prompt.kind === 'cashout'
-                            ? t('roster.cashOutPrompt', { name: p.name || 'Player' })
-                            : t('roster.buyInPrompt', { name: p.name || 'Player' })
-                        }
-                        currency={currency}
-                        defaultValue={
-                          prompt.kind === 'cashout'
-                            ? p.chips
-                              ? Math.round(p.chips * unitValue * 100) / 100
-                              : p.buyIn || 0
-                            : session.buyIn
-                        }
-                        confirmLabel={t('roster.confirm')}
-                        quick={quickAmounts}
-                        onCancel={() => setPrompt(null)}
-                        onConfirm={(v) => (prompt.kind === 'cashout' ? cashOut(p.id, v) : buyIn(p.id, v))}
-                      />
-                    )}
-
-                    {handout?.id === p.id && (
-                      <div className="pr-handout">
-                        <div className="pr-handout-h">
-                          {t('roster.handOver', { amount: money(handout.amount, currency) })}
-                          <button className="btn btn-ghost btn-sm" onClick={() => setHandout(null)}>{t('roster.gotIt')}</button>
-                        </div>
-                        <div className="pr-handout-chips">
+      {asTable ? (
+        <div className="lt-wrap">
+          {ledger.length > 0 && photoBar}
+          <LiveTable
+            selected={chosenPlayer?.id ?? null}
+            onSelect={choose}
+            onBuyIn={buyIn}
+            onPot={pushPot}
+            onCashOut={cashOut}
+            onSwap={(a, b) => {
+              dispatch({ type: 'LEDGER_SWAP_SEATS', a, b });
+              haptic([8, 30, 8]);
+            }}
+            onSeat={(id, buyInFor) => dispatch({ type: 'LEDGER_SEAT_PEOPLE', ids: [id], buyIn: buyInFor })}
+            onSeatLineup={() => dispatch({ type: 'LEDGER_SEAT_LINEUP' })}
+            onBuyInChange={(v) => dispatch({ type: 'UPDATE_SESSION', patch: { buyIn: v } })}
+            onPeople={addPlayer}
+            onFail={() => onNoTable?.()}
+            levelIdx={levelIdx ?? 0}
+            onLevel={onLevel}
+            dock={chosenPlayer ? <div className="pr-list">{row(chosenPlayer, true)}</div> : null}
+            note={
+              undo || handoutFor ? (
+                <div className={`lt-note-in${undo?.broke || partners.length ? ' is-asking' : ''}`}>
+                  {handout && handoutFor && !undo?.broke ? (
+                    <>
+                      <span className="lt-handout">
+                        {t('table3d.handover', { name: handoutFor.name || 'Player', amount: money(handout.amount, currency) })}
+                        <span className="lt-handout-chips">
                           {handout.denoms.map((d) => (
-                            <span className="pr-handout-chip" key={d.value}>
+                            <i key={d.value}>
                               <span className="cr-swatch" style={{ background: d.color, borderColor: d.accent }} />
-                              {d.n}× {d.value}
-                            </span>
+                              {d.n}×{d.value}
+                            </i>
                           ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {koPickId === p.id && (
-                      <div className="ko-pick">
-                        <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('table.koPrompt', { name: p.name || 'Player' })}</div>
-                        <div className="ko-pick-grid">
-                          {ledger.filter((o) => o.id !== p.id && !o.out).map((o) => (
-                            <button
-                              key={o.id}
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => {
-                                dispatch({ type: 'LEDGER_UPDATE', id: o.id, patch: { knockouts: (o.knockouts || 0) + 1 } });
-                                setKoPickId(null);
-                              }}
-                            >
-                              {o.emoji ? `${o.emoji} ` : ''}{o.name || 'Player'}
-                            </button>
-                          ))}
-                          <button className="btn btn-ghost btn-sm ko-skip" onClick={() => setKoPickId(null)}>{t('table.koSkip')}</button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="pr-actions">
-              <button className="btn btn-ghost btn-sm" onClick={addPlayer}>
-                <IconPlus size={15} /> {t('roster.addPlayer')}
-              </button>
-              {/* Never the primary button any more. Walking the table is an event that
-                  stops the game, so the screen asking for it is the reason it never
-                  happens; the round stays available and stops being the suggestion. */}
-              <button className="btn btn-sm btn-ghost" onClick={() => { setByPhoto(false); setRound(true); }}>
-                🧮 {t('roster.countRound')}
-              </button>
-              <button
-                className={`icon-btn ${tableMenu ? 'active' : ''}`}
-                style={{ flex: 'none' }}
-                onClick={() => setTableMenu((v) => !v)}
-                aria-label={t('roster.tableActions')}
-              >
-                <IconReset size={18} />
-              </button>
-            </div>
-
-            {tableMenu && (
-              <div className="pr-table-menu">
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    dispatch({ type: 'LEDGER_SET_ALL_CHIPS', chips: moneyToUnits(session.buyIn, unitValue) });
-                    setTableMenu(false);
-                  }}
-                >
-                  {t('roster.allToBuyIn', { amount: money(session.buyIn, currency) })}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    dispatch({ type: 'LEDGER_CLEAR_CHIPS' });
-                    setTableMenu(false);
-                  }}
-                >
-                  {t('roster.clearStacks')}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    confirm.ask({
-                      text: t('roster.resetTableConfirm'),
-                      confirmLabel: t('roster.resetTable'),
-                      onYes: () => dispatch({ type: 'LEDGER_RESET_ALL' }),
-                    });
-                    setTableMenu(false);
-                  }}
-                >
-                  <IconReset size={16} /> {t('roster.resetTable')}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    dispatch({ type: 'UPDATE_SETTINGS', patch: { showTrend: settings.showTrend === false } });
-                    setTableMenu(false);
-                  }}
-                >
-                  {settings.showTrend !== false ? '✓ ' : ''}{t('roster.trendLine')}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm danger-text"
-                  onClick={() => {
-                    confirm.ask({
-                      text: t('roster.newNightConfirm'),
-                      confirmLabel: t('roster.newNight'),
-                      danger: true,
-                      amount: {
-                        label: t('newNight.buyIn'),
-                        initial: 10,
-                        currency: currency,
-                        quick: [5, 10, 20, 50],
-                      },
-                      onYes: (buyIn) => {
-                        dispatch({ type: 'LEDGER_CLEAR', buyIn });
-                        resetLocalClock(settings.minutesPerLevel);
-                      },
-                    });
-                    setTableMenu(false);
-                  }}
-                >
-                  {t('roster.newNight')}
-                </button>
-              </div>
-            )}
-
-            <div className={`pr-age ${stale ? 'is-stale' : ''}`}>{tableAgeText}</div>
-
-            <div className="pr-totals">
-              <span>{isCash ? t('table.onTablePool') : t('table.poolTotal')} <b>{money(pool, currency)}</b></span>
-              {/* In a tournament the pool is everything bought in, but a cash-out means less
-                  than that is still in front of the players — spell the basis out. */}
-              {anyCounted && Math.abs(pool - onTable) > 0.005 && (
-                <span>{t('roster.onTable')} <b>{money(onTable, currency)}</b></span>
-              )}
-              {anyCounted && (
-                <>
-                  <span>{t('roster.counted')} <b>{money(counted, currency)}</b></span>
-                  <span className={Math.abs(diff) < 0.005 ? 'faint' : diff > 0 ? 'pos' : 'neg'}>
-                    {diff > 0 ? '+' : ''}{money(diff, currency)}
-                  </span>
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </div>
+                        </span>
+                      </span>
+                      {undo ? undoButton : <button className="btn btn-ghost btn-sm" onClick={() => setHandout(null)}>{t('roster.gotIt')}</button>}
+                    </>
+                  ) : (
+                    undoLine
+                  )}
+                </div>
+              ) : null
+            }
+          />
+          {ledger.length > 0 && <div className="lt-under">{under}</div>}
+        </div>
+      ) : (
+        <div className="card">
+          {ledger.length === 0 ? (
+            emptyStart
+          ) : (
+            <>
+              {photoBar}
+              <div className="pr-list">{shown.map((p) => row(p))}</div>
+              {under}
+            </>
+          )}
+        </div>
+      )}
 
       {confirm.node}
       {round && (
@@ -812,42 +1006,8 @@ function PlayerRoster({
         />
       )}
 
-      {undo && (
-        <div className={`snackbar ${partners.length ? 'is-asking' : ''}`} role="status">
-          <span>
-            {move && mover && partners.length
-              ? t(move.units > 0 ? 'pot.from' : 'pot.to', { name: mover.name || 'Player', amount: money(Math.abs(move.units) * unitValue, currency) })
-              : undo.label}
-          </span>
-          {move && mover && partners.length > 0 && (
-            <div className="pot-who">
-              {partners.map((p) => (
-                <button
-                  key={p.id}
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    const chips = afterPot(p, move);
-                    dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: p.id, chips: chips > 0 ? chips : undefined }], since: move.since });
-                    const [from, to] = move.units > 0 ? [p, mover] : [mover, p];
-                    offerUndo(undo.ledger, t('pot.done', { amount: money(Math.abs(move.units) * unitValue, currency), from: from.name || 'Player', to: to.name || 'Player' }));
-                  }}
-                >
-                  {p.emoji ? `${p.emoji} ` : ''}{p.name || 'Player'}
-                </button>
-              ))}
-              <button className="btn btn-ghost btn-sm pot-skip" onClick={() => offerUndo(undo.ledger, undo.label)}>{t('pot.skip')}</button>
-            </div>
-          )}
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              dispatch({ type: 'LEDGER_RESTORE', ledger: undo.ledger });
-              setUndo(null);
-            }}
-          >
-            {t('roster.undo')}
-          </button>
-        </div>
+      {undo && !asTable && (
+        <div className={`snackbar ${partners.length || undo.broke ? 'is-asking' : ''}`} role="status">{undoLine}</div>
       )}
     </>
   );

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useStore } from '../store';
 import type { Denomination, TvFxId } from '../types';
@@ -8,7 +8,9 @@ import TvSaver, { useBurnInShift } from '../components/TvSaver';
 import Chip from '../components/Chip';
 import TvHands from '../components/TvHands';
 import TvTable from '../components/TvTable';
+import TvTableLive from '../components/TvTableLive';
 import { breakEven, netTrail } from '../lib/chipTrail';
+import { hasLeft } from '../lib/left';
 import NowPlayingIsland from '../components/NowPlayingIsland';
 import { spotifyDisconnect, spotifyLoginPossible, startSpotifyLogin } from '../lib/spotify';
 import { useSpotifyConnected, useSpotifyNowPlaying } from '../lib/useSpotifyNowPlaying';
@@ -68,7 +70,7 @@ import TvLevelUp from '../components/TvLevelUp';
 import TvAmbient from '../components/TvAmbient';
 import TvFx, { usePulse } from '../components/TvFx';
 import TvFps, { fpsWanted } from '../components/TvFps';
-import { setChipRenderBoost } from '../lib/chip3d';
+import { chip3dSupported, setChipRenderBoost } from '../lib/chip3d';
 
 // The app is intentionally SILENT: on the TV, any sound the browser makes hijacks
 // the user's Sonos (the TV grabs the speaker group from their phone). So all cues
@@ -1759,9 +1761,10 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     () =>
       ledger.length
         ? ledger.map((p) => {
-            const left = !!p.out || (p.cashOut || 0) > 0;
+            const left = hasLeft(p);
             const chips = p.chips || 0;
-            const stackMoney = !left && chips > 0 ? chips * unitValue : null;
+            // a stack of 0 is a stack (somebody has just lost it all), none at all is unknown
+            const stackMoney = !left && (chips > 0 || p.chips === 0) ? chips * unitValue : null;
             const net = left
               ? (p.cashOut || 0) > 0
                 ? (p.cashOut || 0) - (p.buyIn || 0)
@@ -2000,6 +2003,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   // The starting stack, mirrored from the host: the exact same helper the phone
   // uses, fed by the synced `session` — including the excluded chips and any
   // hand-tuned counts, which used to be phone-local and never reached the TV.
+  /** what everybody was dealt: the piles on the 3D table start from it */
+  const [noLiveTable, setNoLiveTable] = useState(false);
+  const dropLiveTable = useCallback(() => setNoLiveTable(true), []);
   const startStack = useMemo(
     () => startingStackOf(denominations, state.session, unitValue),
     [denominations, state.session, unitValue],
@@ -2030,6 +2036,10 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     }
   }, [isCash, showTimer, levelIdx, denominations, blindLevels, playerCount, startStack]);
 
+  const dealtBase = useMemo(
+    () => startStack.denomsUsed.map((d) => ({ value: d.value, n: startStack.counts[d.id] || 0 })).filter((c) => c.n > 0),
+    [startStack],
+  );
   /* The chips that can actually be on the table: what the starting stack is made of,
      what a rebuy is handed out in at these blinds, and what the small ones are being
      coloured up into. The board used to list the whole box — a 5000 worth 50 € on a
@@ -2773,8 +2783,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
             );
             if (tableView) {
               const pot = roster.reduce((a, r) => a + (r.out ? 0 : r.amount), 0);
-              return (
-                <TvTable seats={roster} leaderId={chipLeaderId} chips={chipsInPlay} currency={currency}>
+              const print = (
+                <>
                   {levelEl}
                   {blindsEl}
                   <div className="tv-next">
@@ -2785,7 +2795,27 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                     <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
                     {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
                   </div>
-                </TvTable>
+                </>
+              );
+              /* In 3D, with the chips really travelling, wherever a graphics chip can draw
+                 it; the drawn table everywhere else, and when it is switched off. */
+              return fxOn('table3d') && !noLiveTable && chip3dSupported() ? (
+                <TvTableLive
+                  seats={roster}
+                  rows={ledger}
+                  leaderId={chipLeaderId}
+                  chips={denominations}
+                  base={dealtBase}
+                  currency={currency}
+                  unitValue={unitValue}
+                  skin={effTvSkin}
+                  quality={gpu === 'full' ? 'full' : 'still'}
+                  onFail={dropLiveTable}
+                >
+                  {print}
+                </TvTableLive>
+              ) : (
+                <TvTable seats={roster} leaderId={chipLeaderId} chips={chipsInPlay} currency={currency}>{print}</TvTable>
               );
             }
             if (!showTimer) return <>{levelEl}{blindsEl}</>;

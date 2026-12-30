@@ -1995,7 +1995,8 @@ input[type='color'] { cursor: pointer; }
 }
 .denom-open .chevron { margin-left: auto; }
 .denom-open:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: var(--rad-8); }
-.denom-row.is-compact { padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); }
+.denom-row.is-compact { padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-2); grid-template-areas: 'open toggle'; }
+.denom-toggle { display: grid; }
 .denom-row.is-compact .denom-value { font-size: var(--text-body); }
 
 /* ---- Roster: one row per player, on every screen ----
