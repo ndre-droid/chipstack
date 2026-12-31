@@ -150,6 +150,22 @@ test('chips pushed from one player to another are a pot: no cent appears or disa
   await expect.poll(async () => (await row(page, 'b')).buyIn).toBe(20);
 });
 
+test('the note is about what has happened last, and so is its Undo', async ({ page }) => {
+  // after a buy-in it went on saying what to hand out, and its Undo took back the pot after it
+  test.slow();
+  await sit(page);
+  await table(page);
+  await pull(page, 'bank', 'b');
+  await expect(page.getByText(/Hand Ben €10/)).toBeVisible();
+  await pull(page, 'a', 'c');
+  await page.getByRole('group', { name: 'Ann → Cem' }).getByRole('button', { name: '€2', exact: true }).click();
+  await expect(page.locator('.lt-note')).toContainText('€2 from Ann to Cem');
+  await expect(page.getByText(/Hand Ben €10/)).toHaveCount(0);
+  await page.locator('.lt-note').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await row(page, 'c')).chips).toBe(800);
+  expect((await row(page, 'b')).buyIn, 'the buy-in stands').toBe(20);
+});
+
 test('chips back into the case are a cash-out, after a question', async ({ page }) => {
   test.slow();
   await sit(page);

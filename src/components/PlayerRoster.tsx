@@ -156,6 +156,8 @@ function PlayerRoster({
 
   const offerUndo = (ledgerBefore: LedgerSnapshot, label = t('roster.countSaved'), move?: PotMove, broke?: { id: string; by: string }) => {
     setUndo({ ledger: ledgerBefore, label, move, broke });
+    // at the table there is one line for what has happened last, and that is what "Undo" is about
+    if (asTable) setHandout(null);
     if (undoTimer.current) window.clearTimeout(undoTimer.current);
     undoTimer.current = window.setTimeout(() => setUndo(null), move || broke ? ASK_MS : UNDO_MS);
   };

@@ -2018,6 +2018,8 @@ input[type='color'] { cursor: pointer; }
 .pr-row .pr-name-btn, .pr-row .pr-top > input { grid-column: 2; grid-row: 1; align-self: end; min-height: 0; padding: 0; justify-self: start; max-width: 100%; font-size: var(--text-body); line-height: 1.25; }
 .pr-row .pr-name-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .pr-row .pr-in { grid-column: 2; grid-row: 2; align-self: start; font-size: var(--text-caption); line-height: 1.35; color: var(--color-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* bought in and paid out is more than a line beside the result, and lay on top of it */
+.pr-row.is-out .pr-in { white-space: normal; }
 .pr-row .pr-ko { grid-column: 3; grid-row: 1; font-size: var(--text-caption); }
 .pr-row .pr-spark { grid-column: 3; grid-row: 1 / span 2; }
 .pr-row .pr-stack {
