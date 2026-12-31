@@ -257,11 +257,15 @@ export default function TableScreen() {
      never means hunting for the clock card. */
   const showSticky = !manualBlinds && (!isCash || state.settings.cashUseTimer);
 
-  /* The players round the table want every pixel of an open Fold. The side column is there
-     for the clock; without one it held a single folded line, and the table was drawn small
-     beside a strip of nothing. The list has a phone's width either way and keeps it. */
+  /* The table one can touch, if it is switched on (Settings.liveTable). Then the players come
+     first: whoever opens this tab wants the table, before the night to sit people down and
+     during it for everything else. Off, this tab is what it always was, in the old order.
+
+     It wants every pixel of an open Fold, too. The side column is there for the clock;
+     without one it held a single folded line, and the table was drawn small beside a strip of
+     nothing. The list has a phone's width either way and keeps it. */
   const [noTable, setNoTable] = useState(false);
-  const tableView = !noTable && state.settings.rosterView !== 'list' && state.ledger.length <= TABLE_MAX && chip3dSupported();
+  const tableView = !noTable && !!state.settings.liveTable && state.ledger.length <= TABLE_MAX && chip3dSupported();
   const dropTable = useCallback(() => setNoTable(true), []);
   const columnStack = showSticky || !tableView;
   const page: Record<string, React.ReactNode> = {
@@ -292,7 +296,7 @@ export default function TableScreen() {
   };
 
   return (
-    <div className={`table-screen${showSticky ? ' has-clockbar' : ''}`}>
+    <div className={`table-screen${showSticky ? ' has-clockbar' : ''}`} data-hosting={isHost ? '' : undefined}>
       {/* The clock. On a phone it is a strip stuck to the top of the page, which is
           the most a 412px column can give it. On a window with a side column it
           moves there and stands up: the level and the blinds, the time at the size
@@ -367,12 +371,10 @@ export default function TableScreen() {
       )}
 
       <>
-            {/* The players come first: whoever opens this tab wants the table, before the
-                night to sit people down and during it for everything else. What everyone
-                gets and the way to a television stand below; a TV that IS connected is one
-                line of status and stays on top. Keyed, so moving them moves them and
-                nothing half typed is lost. */}
-            {(isHost ? ['tv', 'join', 'roster', 'stack'] : ['join', 'roster', 'stack', 'tv']).map((part) => (
+            {/* With the table on: a TV that IS connected is one line of status and stays on
+                top, the way to one stands below. Keyed, so moving them moves them and nothing
+                half typed is lost. */}
+            {(!tableView ? ['tv', 'stack', 'join', 'roster'] : isHost ? ['tv', 'join', 'roster', 'stack'] : ['join', 'roster', 'stack', 'tv']).map((part) => (
               <Fragment key={part}>{page[part]}</Fragment>
             ))}
             {/* Side pots and colouring up — the two calculations the table argues about. */}

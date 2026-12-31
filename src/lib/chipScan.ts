@@ -96,6 +96,16 @@ export function unitsOf(parts: Part[], chips: ScanChip[]): number {
   return parts.reduce((sum, p) => sum + Math.max(0, p.n) * (worth.get(p.color) ?? 0), 0);
 }
 
+/** The same by value, small ones first: what the 3D table draws (lib/chipPiles). */
+export function valuesOf(parts: Part[], chips: ScanChip[]): { value: number; n: number }[] {
+  const n = new Map<number, number>();
+  for (const p of parts) {
+    const value = chips.find((c) => c.color === p.color)?.value;
+    if (value && p.n > 0) n.set(value, (n.get(value) ?? 0) + p.n);
+  }
+  return [...n].map(([value, k]) => ({ value, n: k })).sort((a, b) => a.value - b.value);
+}
+
 /** The chips of a stack as one entry per colour, in the order of `chips` (the set). */
 export function tally(line: ScanColor[], chips: ScanChip[]): Part[] {
   const sum = new Map<ScanColor, number>();

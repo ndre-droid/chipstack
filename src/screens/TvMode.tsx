@@ -8,7 +8,9 @@ import TvSaver, { useBurnInShift } from '../components/TvSaver';
 import Chip from '../components/Chip';
 import TvHands from '../components/TvHands';
 import TvTable from '../components/TvTable';
-import TvTableLive from '../components/TvTableLive';
+import { tablePrint } from '../lib/tablePrint';
+import TvTableLive, { type WallPrint } from '../components/TvTableLive';
+import { wallHolds } from '../lib/tableWall';
 import { breakEven, netTrail } from '../lib/chipTrail';
 import { hasLeft } from '../lib/left';
 import NowPlayingIsland from '../components/NowPlayingIsland';
@@ -565,7 +567,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   const t = useT();
   const { money, num } = useFmt();
   const { blindLevels } = state.session;
-  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvSeats, tvShowBustOrder, tvShowNames, tvShowStats, tvStatTiles, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
+  const { minutesPerLevel, currency, unitValue, skin, tvSkin, accents, tvQuips, tvCustomQuips, tvShowPlayers, tvRosterSort, tvShowPayouts, tvHands, tvSeats, liveTable, tvShowBustOrder, tvShowNames, tvShowStats, tvStatTiles, tvShowLegend, breakMinutes, breakEvery, tvBackground, tvBackgroundFocus, tvBackgroundTone, tvBackgroundVideo, deviceIsTv, liveSessionCode, liveSessionRole, gameMode, cashUseTimer, tvShowStartStack, tvStartStackHidden, tableFromMirror, bountyMode, bountyAmount, customAccent, tvPenalties, tvHouseRules, showTrend, language } = state.settings;
 
   /* Display size. Per-device and deliberately NOT part of LiveData: the laptop
      acting as the big screen needs its own zoom, and a phone must not shrink it.
@@ -903,6 +905,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 tvShowPayouts: data.tvShowPayouts,
                 tvHands: data.tvHands ?? 'off',
                 tvSeats: data.tvSeats ?? 'table',
+                liveTable: data.liveTable ?? false,
                 tvShowBustOrder: data.tvShowBustOrder,
                 tvShowNames: data.tvShowNames ?? true,
                 tvShowStats: data.tvShowStats ?? true,
@@ -1273,7 +1276,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      tuned around what each panel needs and what a short window does to it. The grid
      takes over the moment there is an arrangement to honour (or while one is being
      made), because THEN the placement is the user's answer, not a guess. */
-  const placed = arranging || state.settings.tvLayout !== null;
+  /* The phone shows the table one can touch (Settings.liveTable): then so does the wall, and it
+     is the same picture, whatever is being played and however the panels of the usual view
+     have been arranged. Only what was taken off the wall stays off it. */
+  const [noLiveTable, setNoLiveTable] = useState(false);
+  const dropLiveTable = useCallback(() => setNoLiveTable(true), []);
+  const liveWall = !!liveTable && !arranging && tvShowPlayers && wallHolds(state.ledger.length) && fxOn('table3d') && !noLiveTable && chip3dSupported();
+  const placed = arranging || (state.settings.tvLayout !== null && !liveWall);
 
   /* Arranging on the phone (the Fold's inner screen is nearly square) for a 16:9
      TV: while arranging, the grid is framed at the TV's shape, so what is dragged
@@ -2003,9 +2012,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
   // The starting stack, mirrored from the host: the exact same helper the phone
   // uses, fed by the synced `session` — including the excluded chips and any
   // hand-tuned counts, which used to be phone-local and never reached the TV.
-  /** what everybody was dealt: the piles on the 3D table start from it */
-  const [noLiveTable, setNoLiveTable] = useState(false);
-  const dropLiveTable = useCallback(() => setNoLiveTable(true), []);
   const startStack = useMemo(
     () => startingStackOf(denominations, state.session, unitValue),
     [denominations, state.session, unitValue],
@@ -2036,10 +2042,6 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     }
   }, [isCash, showTimer, levelIdx, denominations, blindLevels, playerCount, startStack]);
 
-  const dealtBase = useMemo(
-    () => startStack.denomsUsed.map((d) => ({ value: d.value, n: startStack.counts[d.id] || 0 })).filter((c) => c.n > 0),
-    [startStack],
-  );
   /* The chips that can actually be on the table: what the starting stack is made of,
      what a rebuy is handed out in at these blinds, and what the small ones are being
      coloured up into. The board used to list the whole box — a 5000 worth 50 € on a
@@ -2058,11 +2060,14 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
     return rows.length ? rows : legend;
   }, [startStack, castStack, colorUpNow, legend, legendBase, denominations, state.session, unitValue, levelIdx]);
   /* …and each as big as the panel allows: fewer chips, bigger chips. When the hand
-     ranking or the payouts stand in the same column the chips get their share of it. */
-  const legendShare = handsMode === 'both' && showTimer ? 0.42 : !isCash && tvShowPayouts ? 0.62 : 1;
+     ranking or the payouts stand in the same column the chips get their share of it
+     (with both of them there it is a quarter: at 0.42 the chips lay on one another). */
+  const payoutsToo = !isCash && tvShowPayouts;
+  const legendShare = handsMode === 'both' && (showTimer || liveWall) ? (payoutsToo ? 0.26 : 0.42) : payoutsToo ? 0.62 : 1;
   /* seven rows in 42 % of a column were 14 px type on a 65" wall — two columns of four
-     are twice as big and still read top to bottom */
-  const legendCols: 1 | 2 = handsMode === 'both' && showTimer && chipsInPlay.length > 4 ? 2 : 1;
+     are twice as big and still read top to bottom (beside the 3D table the panel is too
+     narrow for two) */
+  const legendCols: 1 | 2 = handsMode === 'both' && showTimer && !liveWall && chipsInPlay.length > 4 ? 2 : 1;
   const legendRowPx = Math.min(
     0.135 * Math.min(canvasW, canvasH) / tvScale,
     (0.76 * legendShare * viewportH) / tvScale / Math.max(1, Math.ceil(chipsInPlay.length / legendCols)),
@@ -2405,9 +2410,9 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
      board used to stand behind the code all the same — four invented seats, 40 € of
      prize money and a full clock — with the code laid across two of its panels. */
   const waiting = firebaseConfigured && isTv && !paired && !!liveSessionCode && !hasOwnTable;
-  const handsCenter = handsMode === 'both' && !showTimer && !placed;
+  const handsCenter = handsMode === 'both' && !showTimer && !placed && !liveWall;
   /** a cash game without a clock: the players sit round a table instead of in a list */
-  const tableView = isCash && !showTimer && !placed && !handsCenter && tvShowPlayers && tvSeats !== 'list' && roster.length >= 2 && roster.length <= 10;
+  const tableView = !liveWall && isCash && !showTimer && !placed && !handsCenter && tvShowPlayers && tvSeats !== 'list' && roster.length >= 2 && roster.length <= 10;
   /* the stats panel is only "up" while it has at least one tile to show */
   const bountyTile = tiles.bounty && bountyMode && !isCash && bountyPool > 0;
   const statsShown = tvShowStats !== false && (tiles.pot || tiles.players || tiles.avg || bountyTile);
@@ -2600,7 +2605,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
       })()}
       {connectToast && <div className="tv-toast">📱 {t('tv.phoneConnected')}</div>}
       {/* A counting round is running on the phone — show the table how far it got. */}
-      {counting && (
+      {counting && !liveWall && (
         <div className="tv-counting">
           🧮 {t('tv.counting')}
           <b>{counting.emoji && <span className="tv-emoji">{counting.emoji}</span>}{counting.name}</b>
@@ -2686,7 +2691,8 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
         data-left-empty={!statsShown && !(tvShowPlayers && roster.length > 0) && !bustPanel ? '' : undefined}
         data-right-empty={tvShowLegend === false && !(handsMode === 'both' && !handsCenter) && !payoutsPanel ? '' : undefined}
         data-hands-center={handsCenter ? '' : undefined}
-        data-table={tableView ? '' : undefined}
+        data-table={tableView || liveWall ? '' : undefined}
+        data-live={liveWall ? '' : undefined}
         data-share={handsMode === 'both' && !handsCenter ? '' : undefined}
         data-arranging={arranging ? '' : undefined}
       >
@@ -2781,6 +2787,48 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                 {(!onBreak || !showTimer) && level?.ante ? <span className="tv-ante"> · ante {level.ante}</span> : null}
               </div>
             );
+            if (liveWall) {
+              /* The words are the phone's (LiveTable); with a clock the time joins them, and
+                 what the side column would say stands beside the case. */
+              const words: WallPrint = {
+                ...tablePrint(t, blindLevels, levelIdx, showTimer),
+                ...(onBreak && showTimer ? { top: t('tv.break'), blinds: t('tv.backSoon') } : {}),
+                foot: poolMoney <= 0 || showTimer ? '' : t('table3d.pool', { amount: money(poolMoney, currency) }),
+                clock: !showTimer ? undefined : {
+                  time: fmtClock(seconds),
+                  share: Math.max(0, Math.min(1, pct / 100)),
+                  tone: onBreak ? 'break' : running && seconds <= 30 ? 'urgent' : running && seconds <= 60 ? 'warn' : 'run',
+                },
+                counting: counting ? {
+                  step: `${t('tv.counting')} ${counting.index}/${counting.total}`,
+                  name: counting.name,
+                  amount: counting.amount !== undefined ? money(counting.amount, currency) : '',
+                } : undefined,
+                aside: [
+                  ...(showTimer && poolMoney > 0 ? [isCash ? t('table3d.pool', { amount: money(poolMoney, currency) }) : `${money(poolMoney, currency)} ${t('tv.prizePool')}`] : []),
+                  ...(!isCash ? [`${playersLeft}/${ledger.length} ${t('tv.playersLeft')}`, `Ø ${num(avgStack)} · ${avgBB} BB`] : []),
+                  ...(elapsedTxt ? [t('tv.elapsed', { t: elapsedTxt })] : []),
+                  ...(etaMs && levelsAfter > 0 ? [t('tv.endsAround', { t: hhmm(etaMs) })] : []),
+                  `🕘 ${hhmm(nowMs)}`,
+                ],
+              };
+              return (
+                <TvTableLive
+                  ledger={ledger}
+                  denominations={denominations}
+                  session={state.session}
+                  currency={currency}
+                  unitValue={unitValue}
+                  skin={effTvSkin}
+                  least={isCash ? 0 : legendBase}
+                  quality={fxSet.mode === 'lite' ? 'still' : gpu === 'full' ? 'full' : 'auto'}
+                  code={isTv ? liveSessionCode : null}
+                  scale={state.settings.tvTextScale}
+                  print={words}
+                  onFail={dropLiveTable}
+                />
+              );
+            }
             if (tableView) {
               const pot = roster.reduce((a, r) => a + (r.out ? 0 : r.amount), 0);
               const print = (
@@ -2797,26 +2845,7 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
                   </div>
                 </>
               );
-              /* In 3D, with the chips really travelling, wherever a graphics chip can draw
-                 it; the drawn table everywhere else, and when it is switched off. */
-              return fxOn('table3d') && !noLiveTable && chip3dSupported() ? (
-                <TvTableLive
-                  seats={roster}
-                  rows={ledger}
-                  leaderId={chipLeaderId}
-                  chips={denominations}
-                  base={dealtBase}
-                  currency={currency}
-                  unitValue={unitValue}
-                  skin={effTvSkin}
-                  quality={gpu === 'full' ? 'full' : 'still'}
-                  onFail={dropLiveTable}
-                >
-                  {print}
-                </TvTableLive>
-              ) : (
-                <TvTable seats={roster} leaderId={chipLeaderId} chips={chipsInPlay} currency={currency}>{print}</TvTable>
-              );
+              return <TvTable seats={roster} leaderId={chipLeaderId} chips={chipsInPlay} currency={currency}>{print}</TvTable>;
             }
             if (!showTimer) return <>{levelEl}{blindsEl}</>;
             /* With a clock: level, blinds, countdown and "next" sit inside the ring,
@@ -2892,13 +2921,13 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               )}
             </>
           )}
-          {!showTimer && !tableView && (
+          {!showTimer && !tableView && !liveWall && (
             <div className="tv-timeline">
               <span className="tv-wall">🕘 {hhmm(nowMs)}</span>
               {elapsedTxt && <span>{t('tv.elapsed', { t: elapsedTxt })}</span>}
             </div>
           )}
-          {!showTimer && !tableView && (
+          {!showTimer && !tableView && !liveWall && (
             <div className="tv-next">
               {!manualBlinds
                 ? t('tv.blindsFixed')
@@ -3081,7 +3110,16 @@ export default function TvMode({ onClose, onCount }: { onClose: () => void; onCo
               </button>
             </>
           ) : (
-            <button className="tv-txt" onClick={() => setArranging(true)}>⠿ {t('tv.arrange')}</button>
+            <>
+              {/* the same switch as over the players on the phone; a paired screen shows what the phone says */}
+              {!(isTv && paired) && chip3dSupported() && wallHolds(state.ledger.length) && (
+                <button className="tv-txt" aria-pressed={!!liveTable} onClick={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { liveTable: !liveTable } })}>
+                  ♠ {t('tv.fx.table3d')}
+                </button>
+              )}
+              {/* the 3D table finds its own place: there are no panels to move */}
+              {!liveWall && <button className="tv-txt" onClick={() => setArranging(true)}>⠿ {t('tv.arrange')}</button>}
+            </>
           )}
           {pairQr && <button className="tv-txt" onClick={() => setShowQr(true)}>📱 {t('tv.showQr')}</button>}
           {/* Spotify's song as a bubble on top: connect once on this screen */}

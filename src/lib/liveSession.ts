@@ -17,6 +17,7 @@ import { ensureAuth, resetAuth, getDb, firebaseConfigured } from './firebase';
 import type { AppState } from '../types';
 import type { ClockState } from './clockLogic';
 import { dataOf, type LiveData } from './liveData';
+import type { TableHand } from './tableHand';
 
 export type { LiveData };
 
@@ -341,6 +342,63 @@ export function subscribeVotes(code: string, onUpdate: (votes: MomentVotes) => v
   );
 }
 
+/* ------------------------------------------------------ the hand at the table -- */
+
+/** Its own document, because it is written several times a second for as long as somebody
+ *  drags chips, and the game must not have to wait for that. */
+const handRef = (code: string) => {
+  const db = getDb();
+  if (!db) throw new Error('firebase not configured');
+  return doc(db, 'sessions', `${code}-hand`);
+};
+
+/** Phone: chips are being carried across the table (lib/tableHand). A moment, not a fact:
+ *  it is never tried again. */
+export async function pushHand(code: string, hand: TableHand): Promise<void> {
+  await ensureAuth();
+  await setDoc(handRef(code), { hand, ...stamps() });
+}
+
+/** TV: watch the hand. `old`: this one lay there before anybody looked, it is long over. */
+export function subscribeHand(code: string, onHand: (hand: TableHand, old: boolean) => void): Unsubscribe {
+  let inner: Unsubscribe | null = null;
+  let stopped = false;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let tries = 0;
+  const open = async () => {
+    let first = true;
+    try {
+      await ensureAuth();
+      if (stopped) return;
+      inner = onSnapshot(
+        handRef(code),
+        (snap) => {
+          const old = first;
+          first = false;
+          tries = 0;
+          const hand = snap.exists() ? (snap.data() as { hand?: TableHand }).hand : undefined;
+          if (hand) onHand(hand, old);
+        },
+        again,
+      );
+    } catch {
+      again();
+    }
+  };
+  // the wall shows every result without it: it is worth a few tries and no complaint
+  const again = () => {
+    inner = null;
+    if (stopped || tries >= 6) return;
+    retry = setTimeout(() => void open(), RESUBSCRIBE_BACKOFF_MS[Math.min(tries++, RESUBSCRIBE_BACKOFF_MS.length - 1)]);
+  };
+  void open();
+  return () => {
+    stopped = true;
+    if (retry) clearTimeout(retry);
+    inner?.();
+  };
+}
+
 /**
  * TV: bump the heartbeat so the host phone can tell this TV is alive. Called on a
  * short interval while a device is showing the big screen. Merge write, tiny.
@@ -367,6 +425,7 @@ export async function endSession(code: string): Promise<void> {
     await deleteDoc(backgroundRef(code)).catch(() => {});
     await deleteDoc(joinsRef(code)).catch(() => {});
     await deleteDoc(votesRef(code)).catch(() => {});
+    await deleteDoc(handRef(code)).catch(() => {});
     await deleteDoc(sessionRef(code));
   } catch {
     /* offline or already gone — the TTL policy cleans up either way */

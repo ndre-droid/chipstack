@@ -5,15 +5,24 @@
    this file and none that would have to be kept in step with it.
    ============================================================ */
 
-/* which view: two small buttons beside the heading */
-.pr-head { gap: var(--sp-2); }
+/* the one switch, beside the heading: the table, or everything as it was */
+.pr-3d {
+  position: relative; height: 36px; padding: 0 9px 0 13px; display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-raised); color: var(--color-text);
+  font: 700 var(--text-label)/1 var(--font-body); letter-spacing: 0.02em; cursor: pointer;
+  transition: border-color var(--motion-base);
+}
+.pr-3d::after { content: ''; position: absolute; inset: -5px -4px; }
+/* stands on the line the way the camera button does, which begins with a picture this high */
+.pr-3d::before { content: ''; height: 18px; margin-right: -8px; }
+.pr-3d i { position: relative; width: 32px; height: 20px; border-radius: 999px; background: var(--color-border); transition: background var(--motion-base) var(--motion-ease); }
+.pr-3d i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--color-text); transition: transform var(--motion-base) var(--motion-ease), background var(--motion-base); }
+.pr-3d[aria-checked='true'] { border-color: var(--color-accent); }
+.pr-3d[aria-checked='true'] i { background: var(--color-accent); }
+.pr-3d[aria-checked='true'] i::after { transform: translateX(12px); background: var(--color-on-accent); }
+@media (prefers-reduced-motion: reduce) { .pr-3d i, .pr-3d i::after { transition: none; } }
 .table-screen > .section-label.pr-head:first-child { margin-top: 0; }
 .table-screen > .support-inline:empty + .section-label.pr-head { margin-top: 0; }
-.pr-view { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-pill); background: var(--color-surface-raised); border: 1px solid var(--color-border); }
-.pr-view button { position: relative; width: 40px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--color-text-muted); transition: color var(--motion-fast), background var(--motion-base) var(--motion-ease); }
-.pr-view button::after { content: ''; position: absolute; inset: -6px -1px; }
-.pr-view button svg { color: inherit; }
-.pr-view button.on { color: var(--color-on-accent); background: var(--color-accent); }
 
 /* the table goes from edge to edge: the page's padding is given back */
 .lt-wrap { margin-inline: calc(var(--space-screen) * -1); }
@@ -26,6 +35,10 @@
   user-select: none;
 }
 .has-clockbar .lt { height: clamp(410px, calc(var(--vvh, 100dvh) - var(--header-height) - var(--safe-top) - var(--nav-clearance) - 150px), 640px); }
+/* The line about the connected television stands above it: without this the case, and with it
+   every buy-in, lay under the navigation on exactly the evenings a television is connected. */
+.table-screen[data-hosting] .lt { height: clamp(410px, calc(var(--vvh, 100dvh) - var(--header-height) - var(--safe-top) - var(--nav-clearance) - 164px), 680px); }
+.table-screen[data-hosting].has-clockbar .lt { height: clamp(400px, calc(var(--vvh, 100dvh) - var(--header-height) - var(--safe-top) - var(--nav-clearance) - 222px), 640px); }
 .lt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 420ms var(--motion-ease); }
 .lt[data-ready] .lt-gl { opacity: 1; }
 .lt-under { padding: 0 var(--space-screen); }
@@ -185,8 +198,13 @@
 .lt-dock { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; }
 .lt-dock .pr-row { padding: 0; border: 0; }
 .lt-dock .pr-row.is-out { opacity: 1; }
-.lt-dock .pr-menu .btn { flex: 1 0 auto; }
+.lt-dock .pr-menu .btn { flex: 1 0 auto; min-height: 44px; padding-inline: 10px; }
 .lt-dock .pr-menu .spacer { display: none; }
+.lt-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.lt-acts .btn { flex: 1 1 0; min-width: max-content; min-height: 48px; padding-inline: 8px; font-size: var(--text-label); white-space: nowrap; }
+.lt-acts .lt-photo { flex: 1 0 100%; min-height: 54px; gap: 10px; font-size: var(--text-body); font-weight: 700; }
+.lt-acts .lt-more { flex: 0 0 48px; min-width: 0; padding: 0; }
+.lt-acts .lt-more.is-on { background: var(--color-surface-raised); color: var(--color-text); }
 .lt-handout-chips { display: flex; flex-wrap: wrap; gap: 2px 11px; margin-top: 3px; font-family: var(--font-numeric); font-size: 17px; font-weight: 700; }
 .lt-handout-chips i { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
 .lt-handout-chips .cr-swatch { width: 15px; height: 15px; border-width: 2px; }

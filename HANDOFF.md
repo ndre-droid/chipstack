@@ -17,30 +17,44 @@ tournament. German/English. Installable PWA plus a sideloaded Android APK (Galax
 | APK | release tag `android-latest`, workflow "Build Android APK", **manual only** |
 | Live sync | Firebase project `chipstack-live`, one Firestore document per 4-digit code |
 
-## State (2026-12-30)
+## State (2026-12-31)
 - `main` is live on Pages and in the APK `android-latest`: the phone counts stacks by itself, live,
   inside the app (25.12.), and reads mixed stacks chip by chip in any light (28.12.).
 - He tried the version of 25.12. on the Fold with his own chips on 28.12. and sent three pictures.
   The number of chips was right in all seven stacks, the colours were not. The new version reads all
   69 chips in these pictures right; **it has not been over a real table yet**.
-- **`feature/live-table` (30.12.) is NOT merged and waits for his yes**: the table one can touch, on
-  the phone and on the TV, the evening in fast forward, and a few repairs (below). Tested in a
-  browser that draws in software; nobody has had it on the Fold, the LG or the Xbox.
+- **`feature/live-table` (31.12.) is NOT merged and waits for his yes.** The table one can touch, on
+  the phone and on the TV, behind **one switch that is off** until he turns it on; the evening in fast
+  forward; a few repairs that hold for both. Tested in a browser that draws in software, phone and TV
+  together over a stand-in for the cloud. Nobody has had it on the Fold, the LG or the Xbox.
 
 ## The table one can touch (`feature/live-table`)
-He asked to have the whole app looked at again and made fun to use. What was wrong was not the
-looks: the thing that happens most at the table took the most taps. On the folded phone a rebuy
+He asked to have the whole app looked at again and made fun to use (30.12.). What was wrong was not
+the looks: the thing that happens most at the table took the most taps. On the folded phone a rebuy
 was ⋯ → Rebuy → OK, a pot between two players was two stacks typed by hand.
 
 **One gesture for everything: chips are pushed to where they go.** Case → player is a buy-in,
 player → player a pot, player → case a cash-out, resting on a face and pulling changes seats, a tap
-opens what the list has always had. The list is one tap away (`Settings.rosterView`, per device)
-and takes over by itself with more than ten players or without WebGL.
+opens what the list has always had, with "Take a photo of the stacks" first.
+
+What he said about it (30.12.): he likes it, **and wants to be able to switch it on and off with one
+press, so that he can try it first. The whole old interface stays.** What the TV shows has to be what
+the phone shows, also while money is being moved. And from a person at the table one has to get to a
+photo of their stacks with the camera that is there already. So:
+
+- **The switch** is `Settings.liveTable`: the pill "3D" beside "Players", the same thing under
+  Settings and in the TV view. Per phone, never part of a preset, and it goes to the TV with the rest
+  of `LiveData`. **Off, the phone and the wall are the ones on `main`, dot for dot** (compared picture by
+  picture), apart from the repairs. Keep it that way: whatever is new asks for the switch first.
+- With more than ten players, or where nothing can draw it, the old interface takes over by itself.
 
 | What | Where |
 |---|---|
 | The table on the phone: fingers, plates, questions | `components/LiveTable.tsx`, `design/live-table.css` |
-| The same on the TV (cash game without a clock) | `components/TvTableLive.tsx`; switch "3D table" under TV → Effects |
+| The same table on the wall, cash and tournament, with and without a clock | `components/TvTableLive.tsx`, `lib/tableWall.ts` (pure, tested), `design/tv-table.css` |
+| Who sits where with which chips: **one answer for both screens** | `table3d/useRound.ts`, `components/PlateText.tsx`, `lib/tablePrint.ts`, `lib/carryText.ts` |
+| The chips that are still in the hand, for the wall (pure, tested) | `lib/tableHand.ts`, `lib/useHand.ts`, `pushHand` in `lib/liveSession.ts` |
+| Tapped, photographed, entered | `PlayerRoster` (`photoOfOne`) → `CountRound only` → `PhotoRound only` → `LiveView alone` |
 | The evening in fast forward (Cash tab) | `components/NightFilm.tsx`, `lib/nightFilm.ts` (pure, tested) |
 | The picture: three.js, chips, felt, light | `table3d/scene.ts`, `parts.ts`, `textures.ts`, `looks.ts`; opened by `useTableScene.ts` |
 | Where everything is, in table units and in pixels (pure, tested) | `lib/tableFit.ts` |
@@ -52,20 +66,30 @@ Good to know:
 - Nothing decides about money in there: every gesture ends in the handlers of `PlayerRoster`, a pot
   in `LEDGER_POT`. A pot is not a count, so `countedAt` stays. Somebody who has lost everything holds
   **0, which is not the same as `undefined`** (not counted).
-- Nothing new is sent to the TV: it works out from the ledger before and after what has travelled.
-- It draws only while something moves. The phone follows the hand for nine seconds after a touch and
-  then sleeps; a TV browser (`lite`) gets one picture per change.
-- Letters and everything a finger hits are HTML, placed by the same numbers as the picture. Only the
-  blinds are printed on the cloth.
+- The wall has no layout of its own. `layWall` lays the table for a phone `k` times smaller and
+  enlarges it, so whoever looks up finds everybody in the same direction.
+- What has happened comes from the ledger. **What is still in the hand** is a document of its own,
+  `sessions/NNNN-hand`: about six messages a second while a finger is down, one on its way at a time,
+  never sent twice. "Where" is said in relation to the people (`toRound` / `fromRound`), because the
+  two tables have different shapes. If it does not arrive, the wall shows the result as before.
+- A photo, or a count by colour, leaves `pile` with the player: the table then shows exactly these
+  chips. What moves afterwards is put on and taken off where it is drawn (`chipsSince`).
+- It draws only while something moves, with as many dots as the device manages meanwhile
+  (`lib/tablePace.ts`, measured) and all of them once it rests. One that is too slow at any size gets
+  one picture per change. The way out for a television that stutters: TV → Effects → "3D table".
+- Letters and everything a finger hits are HTML, placed by the same numbers as the picture. On the
+  phone only the blinds are printed on the cloth.
 - **The LG draws it too** (webOS 22 = Chromium 87, webOS 24 = 108; both checked with the real browser
   of that age, in software). Until now it could not: `static {}` in three.js stopped it, so every chip
   there was a flat drawing, and the app's emoji font (COLRv1, Chromium 98+) left most avatars
   **blank**. Hence `TV_TARGET` / `CSS_TARGET` in `vite.config.ts` and `tech()` on the font.
-- Whoever cannot draw it gets the list, or the drawn table (`TvTable`) on the TV. `lib/drawGuard.ts`:
-  a browser that has died twice while drawing is not asked again that night.
+- `lib/drawGuard.ts`: a browser that has died twice while drawing is not asked again that night.
 - An old Chromium to test the TV with comes out of an npm package: `chrome-aws-lambda@5.4.0` (87),
   `@sparticuz/chromium@108.0.3`; unpack `bin/*.br`, drive it with `puppeteer-core@5.4.1`, WebGL with
   `--use-gl=swiftshader` and the two `.so` files in a folder `swiftshader/` beside it.
+- Phone and TV together without the cloud: replace `lib/liveSession` by something that talks to a
+  small local server (a vite plugin with `resolveId`). A production build, not the dev server: there
+  React opens the camera twice and it fails.
 - Has left the table = `hasLeft` (`lib/left.ts`), nothing else. Money taken off used to count as
   leaving, so whoever cashed out and bought back in could not be counted and was "out" on the TV.
 
@@ -204,7 +228,7 @@ npm run test:e2e       # Playwright, needs a browser
 
 ## Open
 0. `feature/live-table`: his yes, then the Fold (does it run smoothly, does the case get in the way of
-   scrolling?), the LG and the Xbox.
+   scrolling?), the LG and the Xbox, and how far behind the wall is with a real connection.
 1. Look at `main` on the LG and on the Fold.
 2. Live count: his next evening with the mixed stacks. The line under the list says how many of the
    proved stacks the phone had right with HIS chips. "Share this picture" in a player's stacks

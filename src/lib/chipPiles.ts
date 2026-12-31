@@ -18,6 +18,8 @@ export interface ChipCount {
 export const MAX_DRAWN = 34;
 /** A pile taller than this hides the player behind it. */
 export const MAX_PILE = 12;
+/** ...unless the chips have been counted: then it is what lies there, as far as there is room. */
+export const MAX_SEEN_PILE = 15;
 
 /**
  * `units` as chips. `base` is the starting stack (the mix everybody was dealt), `values`
@@ -48,6 +50,43 @@ export function chipsFor(units: number, base: ChipCount[], values: number[], max
      smallest first, but never the last few of them. */
   const total = () => [...count.values()].reduce((s, n) => s + n, 0);
   for (let guard = 0; total() > max && guard < 400; guard++) {
+    if (!tradeUp(have, count, 3) && !tradeUp(have, count, 0)) break;
+  }
+  return have.filter((v) => (count.get(v) ?? 0) > 0).map((v) => ({ value: v, n: count.get(v)! }));
+}
+
+/**
+ * Somebody's chips have been counted one by one (a photo, or colour by colour): then it is
+ * known what lies there, and that is what is drawn. What has come and gone since is put on it
+ * and taken off it the way it goes at a table: paid in the biggest chips that fit, and change
+ * is given where there is none. More than `piles` full piles is traded up, as above. Null where
+ * this set cannot do that; then it is a guess again.
+ */
+export function chipsSince(seen: ChipCount[], units: number, base: ChipCount[], values: number[], piles = 6): ChipCount[] | null {
+  const have = [...new Set(values)].filter((v) => v > 0).sort((a, b) => a - b);
+  const count = new Map<number, number>();
+  const put = (chips: ChipCount[]) => chips.forEach((c) => count.set(c.value, (count.get(c.value) ?? 0) + c.n));
+  const worth = () => [...count].reduce((s, [v, n]) => s + v * n, 0);
+  const goal = Math.round(units);
+  put(seen.filter((c) => c.n > 0));
+  if (!(goal > 0) || !count.size || [...count.keys()].some((v) => !have.includes(v))) return null;
+
+  if (worth() < goal) put(chipsFor(goal - worth(), base, have));
+  let owed = worth() - goal;
+  for (const v of [...have].reverse()) {
+    const n = Math.min(count.get(v) ?? 0, Math.floor(owed / v));
+    if (n > 0) put([{ value: v, n: -n }]);
+    owed -= Math.max(0, n) * v;
+  }
+  if (owed > 0) {
+    const big = have.find((v) => v > owed && (count.get(v) ?? 0) > 0);
+    if (!big) return null;
+    put([{ value: big, n: -1 }, ...chipsFor(big - owed, [], have)]);
+  }
+  if (worth() !== goal) return null;
+  const room = Math.max(piles, [...count.values()].filter((n) => n > 0).length);
+  const need = () => [...count.values()].reduce((s, n) => s + Math.ceil(n / MAX_SEEN_PILE), 0);
+  for (let guard = 0; need() > room && guard < 900; guard++) {
     if (!tradeUp(have, count, 3) && !tradeUp(have, count, 0)) break;
   }
   return have.filter((v) => (count.get(v) ?? 0) > 0).map((v) => ({ value: v, n: count.get(v)! }));
@@ -123,10 +162,8 @@ export function pilesOf(chips: ChipCount[], maxPile = MAX_PILE, maxPiles = 6): C
   while (piles.length > maxPiles) {
     // more piles than there is room for: the smallest one goes on top of its own kind
     const i = piles.findIndex((p, k) => k > 0 && piles[k - 1].value === p.value);
-    if (i < 0) {
-      piles.pop();
-      continue;
-    }
+    // one of every kind has to stay, or it would not be the amount any more
+    if (i < 0) break;
     piles[i - 1] = { value: piles[i].value, n: piles[i - 1].n + piles[i].n };
     piles.splice(i, 1);
   }

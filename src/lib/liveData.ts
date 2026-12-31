@@ -32,6 +32,8 @@ export interface LiveData {
   tvHands?: 'off' | 'on' | 'cycle' | 'both';
   /** cash without a clock: players round a table, or the list */
   tvSeats?: 'table' | 'list';
+  /** the phone shows the table one can touch: so does the wall */
+  liveTable?: boolean;
   tvShowBustOrder: boolean;
   tvShowNames?: boolean;
   tvShowStats?: boolean;
@@ -97,6 +99,7 @@ export function dataOf(state: AppState): LiveData {
     tvShowPayouts: state.settings.tvShowPayouts ?? false,
     tvHands: state.settings.tvHands ?? 'off',
     tvSeats: state.settings.tvSeats ?? 'table',
+    liveTable: state.settings.liveTable ?? false,
     tvShowBustOrder: state.settings.tvShowBustOrder ?? false,
     tvShowNames: state.settings.tvShowNames ?? true,
     tvShowStats: state.settings.tvShowStats ?? true,

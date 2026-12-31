@@ -1,12 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as soon, test, type Page } from '@playwright/test';
 
 /**
- * The table one can touch (components/LiveTable, table3d/scene.ts).
+ * The table one can touch (components/LiveTable, table3d/scene.ts) and the same table on the
+ * wall (components/TvTableLive). Both are one switch, and off until somebody turns it on.
  *
  * What is tested is what a finger does and what it does to the money: the picture itself
- * cannot be asserted, and the maths behind it has its own tests (lib/tableFit, chipFlows,
- * chipMotion, chipPiles).
+ * cannot be asserted, and the maths behind it has its own tests (lib/tableFit, tableWall,
+ * tableHand, chipFlows, chipMotion, chipPiles). What the wall hears of a hand that is still
+ * carrying chips needs the cloud, which there is none of here.
  */
+const ON = { liveTable: true };
+// without a graphics chip every picture of a chip in the air takes as long as ten on a phone
+const expect = soon.configure({ timeout: 20_000 });
 const NIGHT = [
   { id: 'a', name: 'Ann', emoji: '🦊', buyIn: 10, cashOut: 0, chips: 1500, stakeChips: 1000 },
   { id: 'b', name: 'Ben', emoji: '🐻', buyIn: 10, cashOut: 0, chips: 700, stakeChips: 1000 },
@@ -14,7 +19,7 @@ const NIGHT = [
 ];
 type Row = { id: string; buyIn: number; cashOut: number; chips?: number; out?: boolean };
 
-async function sit(page: Page, ledger: object[] = NIGHT, settings: object = {}, more: { timeline?: object[]; view?: string } = {}) {
+async function sit(page: Page, ledger: object[] = NIGHT, settings: object = ON, more: { timeline?: object[]; view?: string } = {}) {
   await page.addInitScript(({ people, extra, timeline, view }) => {
     if (localStorage.getItem('chipstack.state.v1')) return;
     localStorage.setItem('chipstack.state.v1', JSON.stringify({
@@ -53,6 +58,60 @@ async function pull(page: Page, from: string, to: string) {
   await page.mouse.move(b.x, b.y + 24, { steps: 6 });
   await page.mouse.up();
 }
+
+const canDraw = (page: Page) => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+const list = (page: Page) => page.locator('main.is-active').getByRole('button', { name: 'Edit name' });
+/** the big screen, in a window of its own: it goes full screen and cannot be a phone again */
+async function onTheWall(page: Page, look: (wall: Page) => Promise<void>) {
+  const wall = await page.context().newPage();
+  await wall.setViewportSize({ width: 1280, height: 720 });
+  await wall.goto('/?screen=tv');
+  await look(wall);
+  await wall.close();
+}
+
+test('one switch: off it is the app as it was, on it is the table, on the phone and on the wall', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 412, height: 915 });
+  await sit(page, NIGHT, {});
+  test.skip(!(await canDraw(page)), 'no WebGL here');
+  await expect(list(page)).toHaveCount(3);
+  await expect(page.locator('.lt')).toHaveCount(0);
+
+  await page.getByRole('switch', { name: /3D table/ }).click();
+  await table(page);
+  await expect(list(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('chipstack.state.v1')!).settings.liveTable)).toBe(true);
+  await onTheWall(page, async (wall) => {
+    await expect(wall.locator('.tvl[data-ready]')).toBeVisible({ timeout: 25_000 });
+    await expect(wall.locator('.tvl-plate')).toHaveText([/Ann€15\+€5/, /Ben€7−€3/, /Cem€8−€2/]);
+  });
+
+  // back again: nothing has changed about the money, and both screens are what they were
+  await page.getByRole('switch', { name: /3D table/ }).click();
+  await expect(list(page)).toHaveCount(3);
+  await expect(page.locator('.lt')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('chipstack.state.v1')!).settings.liveTable)).toBe(false);
+  expect((await saved(page)).map((p) => p.chips)).toEqual([1500, 700, 800]);
+  await onTheWall(page, async (wall) => {
+    await expect(wall.locator('.tvt-seat')).toHaveCount(3, { timeout: 25_000 });
+    await expect(wall.locator('.tvl')).toHaveCount(0);
+  });
+});
+
+test('a tournament is played at the same table: the time stands on the cloth, whoever is out has left it', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await sit(page, [...NIGHT.slice(0, 2), { ...NIGHT[2], chips: undefined, out: true, outAt: 1 }], { ...ON, gameMode: 'tournament' });
+  test.skip(!(await canDraw(page)), 'no WebGL here');
+  await page.goto('/?screen=tv');
+  const wall = page.locator('.tvl[data-ready]');
+  await expect(wall).toBeVisible({ timeout: 25_000 });
+  await expect(wall.locator('.tvl-time')).toHaveText(/^\d+:\d\d$/);
+  await expect(wall.locator('.tvl-aside')).toContainText('2/3');
+  await expect(wall.locator('.tvl-plate.is-out')).toHaveText(/Cem/);
+  await expect(page.locator('.tv-dial')).toHaveCount(0);
+});
 
 test('chips out of the case are a buy-in, and one tap takes it back', async ({ page }) => {
   test.slow();
@@ -118,8 +177,15 @@ test('letting go over nothing changes nothing, and a tap opens what the list has
   const after = await saved(page);
   expect(after.map((p) => [p.id, p.chips, p.buyIn])).toEqual(before.map((p) => [p.id, p.chips, p.buyIn]));
 
+  // on the chips it is as good as on the name
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(page.locator('.lt-dock .pr-row[data-pid="a"]')).toBeVisible();
   await page.locator('.lt-plate', { hasText: 'Ben' }).click();
-  await expect(page.locator('.lt-dock .pr-row[data-pid="b"]')).toBeVisible();
+  const ben = page.locator('.lt-dock .pr-row[data-pid="b"]');
+  await expect(ben).toBeVisible();
+  await expect(ben.getByRole('button', { name: 'Take a photo of the stacks' })).toBeVisible();
+  await ben.getByRole('button', { name: 'More' }).click();
+  await expect(ben.getByRole('button', { name: 'Remove player' })).toBeVisible();
 });
 
 test('the evening can be watched again, and it ends with what everybody has made of it', async ({ page }) => {
@@ -130,7 +196,7 @@ test('the evening can be watched again, and it ends with what everybody has made
     { ...NIGHT[0], chipHistory: trail(1300, 900, 1200, 1500) },
     { ...NIGHT[1], chipHistory: trail(900, 1300, 1000, 700) },
     { ...NIGHT[2], chipHistory: trail(800, 800, 800, 800) },
-  ], {}, { view: 'cash' });
+  ], ON, { view: 'cash' });
   await page.getByRole('button', { name: /fast forward/ }).click();
   const film = page.getByRole('dialog', { name: /fast forward/ });
   test.skip(!(await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
@@ -144,7 +210,7 @@ test('the evening can be watched again, and it ends with what everybody has made
 test('whoever cashed out and bought back in is playing again, here and on the wall', async ({ page }) => {
   // their stack could not be typed, and the television went on saying that they had left
   const back = { id: 'd', name: 'Dana', emoji: '🐸', buyIn: 20, cashOut: 3.75, out: false, chips: 1000, stakeChips: 1000 };
-  await sit(page, [...NIGHT, back], { rosterView: 'list' });
+  await sit(page, [...NIGHT, back], {});
   const dana = page.locator('.pr-row[data-pid="d"]');
   await dana.locator('.pr-stack').click();
   await dana.locator('input').last().fill('7');
@@ -186,6 +252,6 @@ test.describe('a television that chokes on it', () => {
     await sit(page);
     await page.goto('/?screen=tv');
     await expect(page.locator('.tvt-seat')).toHaveCount(3, { timeout: 25_000 });
-    await expect(page.locator('.tvt-live')).toHaveCount(0);
+    await expect(page.locator('.tvl')).toHaveCount(0);
   });
 });

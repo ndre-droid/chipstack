@@ -1380,9 +1380,6 @@ const dict: Record<Lang, Record<string, string>> = {
     'people.buyInEach': 'Buy-in each',
 
 
-    'table3d.view': 'Show the players',
-    'table3d.asTable': 'Round the table',
-    'table3d.asList': 'As a list',
     'table3d.hint': 'Just drag the chips',
     'table3d.raise': 'Raise blinds',
     'table3d.bank': 'One buy-in out of the case',
@@ -1408,7 +1405,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'table3d.joins': 'Who joins, with {amount}?',
 
     'tv.fx.table3d': '3D table',
-    'tv.fx.table3dDesc': 'Cash game without a clock: rebuys and pots cross the table',
+    'tv.fx.table3dDesc': 'Off if this TV stutters with it: it then shows the usual view',
 
     'plan.laterNote': 'Rebuys at higher blinds use fewer little chips and more high-value chips.',
     'plan.cuReach': 'blinds reach {blinds}',
@@ -1433,6 +1430,13 @@ const dict: Record<Lang, Record<string, string>> = {
     'film.pause': 'Pause',
 
     'film.joins': '{names} sit down',
+
+    'table3d.switch': '3D table, on this phone and on the TV',
+    'settings.liveTable': '3D table (new)',
+    'settings.liveTableOn': 'Players round the table',
+    'settings.liveTableNote': 'On this phone and on the connected TV: drag chips, tap a person, take a photo of their stacks. Off: everything as you know it.',
+    'table3d.photo': 'Take a photo of the stacks',
+    'live.single': 'Just these stacks',
 
   },
   de: {
@@ -2805,9 +2809,6 @@ const dict: Record<Lang, Record<string, string>> = {
     'people.buyInEach': 'Buy-in pro Person',
 
 
-    'table3d.view': 'Spieler zeigen',
-    'table3d.asTable': 'Am Tisch',
-    'table3d.asList': 'Als Liste',
     'table3d.hint': 'Einfach Chips ziehen',
     'table3d.raise': 'Blinds hoch',
     'table3d.bank': 'Ein Buy-in aus dem Koffer',
@@ -2833,7 +2834,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'table3d.joins': 'Wer kommt dazu, mit {amount}?',
 
     'tv.fx.table3d': '3D-Tisch',
-    'tv.fx.table3dDesc': 'Cash Game ohne Uhr: Rebuys und Pötte wandern über den Tisch',
+    'tv.fx.table3dDesc': 'Aus, falls dieser Fernseher damit ruckelt: Er zeigt dann die bisherige Ansicht',
 
     'plan.laterNote': 'Bei höheren Blinds besteht ein Rebuy aus weniger kleinen und mehr großen Chips.',
     'plan.cuReach': 'wenn die Blinds bei {blinds} sind',
@@ -2858,6 +2859,13 @@ const dict: Record<Lang, Record<string, string>> = {
     'film.pause': 'Pause',
 
     'film.joins': '{names} setzen sich',
+
+    'table3d.switch': '3D-Tisch, auf dem Handy und auf dem Fernseher',
+    'settings.liveTable': '3D-Tisch (neu)',
+    'settings.liveTableOn': 'Spieler rund um den Tisch',
+    'settings.liveTableNote': 'Auf dem Handy und auf dem verbundenen Fernseher: Chips ziehen, Person antippen, Stapel fotografieren. Aus: alles wie gewohnt.',
+    'table3d.photo': 'Stapel fotografieren',
+    'live.single': 'Nur diese Stapel',
 
   },
 };

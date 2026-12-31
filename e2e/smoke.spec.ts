@@ -18,12 +18,9 @@ async function goToTab(page: Page, name: 'Plan' | 'Chips' | 'Table' | 'Cash') {
   await page.locator('nav.bottom-nav button', { hasText: name }).click();
 }
 
-/** Seat four players — the shortcut the list offers an empty table. The Table tab opens on the
- *  drawn table (see live-table.spec.ts) wherever there is something to draw it with. */
+/** Seat four players — the shortcut the Table tab offers an empty table. */
 async function seatFour(page: Page) {
   await goToTab(page, 'Table');
-  const list = page.getByRole('button', { name: 'As a list' });
-  if (await list.isVisible()) await list.click();
   await page.getByRole('button', { name: 'Start with 4 players' }).click();
   await expect(page.getByRole('button', { name: 'Add player' })).toBeVisible();
 }

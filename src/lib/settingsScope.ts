@@ -36,8 +36,9 @@ export const DEVICE_LOCAL_SETTINGS = [
   // whether the roster in this store was mirrored from a host phone (see lib/tvRole)
   'tableFromMirror',
   'rosterSort',
-  // the players round the table, or as a list: what this screen can draw, and taste
-  'rosterView',
+  // the table one can touch, or the interface as it was: switched on and off by whoever holds
+  // this phone, not by loading a setup (its own TV hears of it in LiveData)
+  'liveTable',
   'countMode',
   // whether the phone goes round the table, and whether that flow has been seen once
   'countStyle',

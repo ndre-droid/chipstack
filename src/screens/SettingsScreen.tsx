@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Explain from '../components/Explain';
 import { createPortal } from 'react-dom';
 import Support from '../components/Support';
+import { Toggle } from '../components/Toggle';
 import SettingsIndex from '../components/SettingsIndex';
 import { useStore } from '../store';
 import Chip from '../components/Chip';
@@ -112,6 +113,25 @@ export default function SettingsScreen() {
                           {t(a.name)}
                         </button>
                       ))}
+                    </div>
+                  </div>
+                  </>)}
+
+                  {/* The same switch as beside "Players" on the Table tab, with a word about it. */}
+                  {webgl && (<>
+                  <div className="section-label">{t('settings.liveTable')}</div>
+                  <div className="card">
+                    <div className="row" style={{ gap: 14 }}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 'var(--text-label)' }}>{t('settings.liveTableOn')}</div>
+                        <div className="faint" style={{ fontSize: 'var(--text-caption)' }}>{t('settings.liveTableNote')}</div>
+                      </div>
+                      <div className="spacer" />
+                      <Toggle
+                        on={!!settings.liveTable}
+                        label={t('table3d.switch')}
+                        onChange={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { liveTable: !settings.liveTable } })}
+                      />
                     </div>
                   </div>
                   </>)}

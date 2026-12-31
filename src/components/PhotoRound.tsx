@@ -4,7 +4,7 @@ import PhotoCount, { type PhotoFinish } from './PhotoCount';
 import { useBackHandler } from '../lib/backHandler';
 import { hasCamera } from '../lib/camera';
 import { chipsTonight, onTheTable, seatedPlayers } from '../lib/chipsTonight';
-import { unitsOf } from '../lib/chipScan';
+import { unitsOf, valuesOf, type Part } from '../lib/chipScan';
 import { canLook, eyeStats, look } from '../lib/eye';
 import { useT } from '../lib/i18n';
 import { shareImage } from '../lib/outside';
@@ -26,11 +26,14 @@ import type { LedgerSnapshot } from '../types';
  * this one now (28.12.2026).
  */
 export default function PhotoRound({
+  only,
   levelIdx,
   onClose,
   onUndoable,
   onSwitchStyle,
 }: {
+  /** just this player's stacks: they were tapped at the table (components/LiveTable) */
+  only?: string;
   /** the blinds being played, in a tournament: rebuys are paid out in other chips later on */
   levelIdx?: number | null;
   onClose: () => void;
@@ -48,11 +51,12 @@ export default function PhotoRound({
   /** what everybody had when this round began: the table is being written to as it goes on */
   const [start] = useState(() => new Map(ledger.map((p) => [p.id, p.chips || 0])));
   const players = useMemo(
-    () => seatedPlayers(state).map((p) => ({ id: p.id, name: p.name || 'Player', emoji: p.emoji, before: start.get(p.id) ?? 0 })),
+    () => seatedPlayers(state).filter((p) => !only || p.id === only).map((p) => ({ id: p.id, name: p.name || 'Player', emoji: p.emoji, before: start.get(p.id) ?? 0 })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ledger],
   );
-  const total = onTheTable(state);
+  // one stack alone cannot be held against the money of the whole table
+  const total = only ? 0 : onTheTable(state);
   // what was handed out does not change while it is being counted
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const chips = useMemo(() => chipsTonight(state, levelIdx), [denominations, levelIdx]);
@@ -61,14 +65,14 @@ export default function PhotoRound({
   const live = eye && hasCamera();
   /** what this round has written into the table, and what the table was before it */
   const book = useRef<{ before: LedgerSnapshot; at: number; units: Map<string, number>; exact: boolean } | null>(null);
-  const write = (entries: { id: string; units: number }[]) => {
+  const write = (entries: { id: string; units: number; rows: Part[] }[]) => {
     const fresh = entries.filter((e) => book.current?.units.get(e.id) !== e.units);
     if (!fresh.length) return;
     book.current ??= { before: ledger, at: Date.now(), units: new Map(), exact: false };
     for (const e of fresh) book.current.units.set(e.id, e.units);
     dispatch({
       type: 'LEDGER_SET_CHIPS_MANY',
-      entries: fresh.map((e) => ({ id: e.id, chips: e.units > 0 ? e.units : undefined })),
+      entries: fresh.map((e) => ({ id: e.id, chips: e.units > 0 ? e.units : undefined, pile: valuesOf(e.rows, chips) })),
       since: book.current.at,
     });
   };
@@ -76,7 +80,7 @@ export default function PhotoRound({
   useEffect(() => {
     write(players
       .filter(({ id }) => hasNumbers(shots[id]) && (shots[id].seen || shots[id].rest) && !openStacks(shots[id]))
-      .map(({ id }) => ({ id, units: unitsOf(shots[id].rows, chips) })));
+      .map(({ id }) => ({ id, units: unitsOf(shots[id].rows, chips), rows: shots[id].rows })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shots, chips]);
 
@@ -97,7 +101,7 @@ export default function PhotoRound({
 
   /** That was it: what is still open is taken as it stands, because somebody has said so. */
   const finish = ({ results, exact }: PhotoFinish) => {
-    write(results.map((r) => ({ id: r.id, units: r.units })));
+    write(results);
     if (book.current) book.current.exact = exact;
     // keep score only of what was proved — see lib/scanSession
     for (const { id } of results) if ((exact || shots[id]?.checked) && !shots[id]?.rest) keepScore(id, shots[id]);
@@ -129,10 +133,11 @@ export default function PhotoRound({
       unit={unitValue}
       currency={currency}
       total={total > 0 ? total : null}
+      alone={!!only}
       eye={eye ? look : null}
       live={live ? (to) => <LiveView {...to} t={t} lang={lang} chips={chips} unit={unitValue} currency={currency} /> : undefined}
       onClose={onClose}
-      onShot={(n, p, units) => {
+      onShot={only ? undefined : (n, p, units) => {
         // the big screen follows the walk round the table
         dispatch({ type: 'COUNTING_SET', progress: { index: n, total: players.length, name: p.name, emoji: p.emoji, at: Date.now(), ...(units === undefined ? {} : { amount: units * unitValue }) } });
       }}

@@ -170,7 +170,8 @@ export default function CashScreen() {
             </div>
           </Support>
 
-          <NightFilmButton />
+          {/* belongs to the table one can touch (Settings.liveTable) */}
+          {state.settings.liveTable && <NightFilmButton />}
 
           <div className="section-label">
             {t('cash.perPlayer')}

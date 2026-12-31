@@ -105,38 +105,106 @@
 .tv-grid[data-table] .tv-cell-clock { overflow: visible; }
 .tv-grid[data-table] .tv-cell-clock::before { display: none; }
 
-/* ---- the table as the thing itself (components/TvTableLive) ---- */
-.tvt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms ease-out; }
-.tvt-live[data-ready] .tvt-gl { opacity: 1; }
-.tvt-live .tvt-print { z-index: 1; width: 40%; flex-flow: row wrap; justify-content: center; align-items: center; }
-.tvt-live .tvt-print .tv-level, .tvt-live .tvt-print .tv-blinds, .tvt-live .tvt-print .tv-next { flex: 0 0 100%; }
-.tvt-live .tvt-print .tv-level { font-size: calc(2.2 * var(--tv-vmin) * var(--tv-fs-level, 1)); }
-/* The blinds as big as the cloth between the chips allows: `--tvt-room` is measured
-   (TvTableLive), the other lines take about 16 vmin of it. The money and the time share one
-   of them where they fit. */
-.tvt-live .tvt-print { --tvt-big: calc(var(--tvt-room, 40vh) - 16.5 * var(--tv-vmin)); }
-.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(14 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); margin: 0; }
-.tv .tv-clock-static .tvt-live .tvt-print .tv-blinds[data-long] { font-size: calc(min(10.6 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
-.tv .tv-clock-static .tvt-live[data-ends] .tvt-print .tv-blinds { font-size: calc(min(10 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
-.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-live .tvt-print .tv-blinds { font-size: calc(min(9.4 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
-.tv[data-tv-skin='scifi'] .tv-clock-static .tvt-live[data-ends] .tvt-print .tv-blinds { font-size: calc(min(7.2 * var(--tv-vmin), var(--tvt-big)) * var(--tv-fs-blinds, 1)); }
-.tvt-live .tvt-pot { margin: calc(0.7 * var(--tv-vmin)) calc(1.1 * var(--tv-vmin)) 0; font-size: calc(2.9 * var(--tv-vmin)); }
-.tvt-live .tvt-print .tv-timeline { margin: calc(0.7 * var(--tv-vmin)) calc(1.1 * var(--tv-vmin)) 0; }
-/* a phone held sideways: only what the round needs */
-.tvt-live .tvt-print[data-tight] .tv-level, .tvt-live .tvt-print[data-tight] .tv-timeline { display: none; }
-.tvt-live .tvt-print .tv-next, .tvt-live .tvt-print .tv-timeline { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
-.tvt-pop {
-  position: absolute; right: 0.9em; bottom: -1.15em; z-index: 3; padding: 0.02em 0.6em 0.08em; border-radius: 999px;
-  font-family: var(--tv-num); font-weight: 700; font-size: 1.35em; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
+/* ---- the phone's table on the wall (components/TvTableLive) ----
+   The same picture, so the same few pieces: plates beside the tokens, what is printed on the
+   cloth, the case with something beside it. Everything is placed and sized by the numbers the
+   picture is drawn with; here is only how it looks. */
+.tvl { position: relative; flex: 1 1 auto; align-self: stretch; width: 100%; min-height: 0; }
+.tvl-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 600ms ease-out; }
+.tvl[data-ready] .tvl-gl { opacity: 1; }
+
+.tvl-plate {
+  position: absolute; z-index: 2; box-sizing: border-box;
+  display: grid; justify-items: center; align-content: center;
+  padding: 0 0.3em 0.05em; border-radius: 0.76em;
+  font-size: calc(17px * var(--tvl-s, 1)); line-height: 1.1; text-align: center;
+  color: var(--tvt-ink); background: var(--tvt-plate); border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.35);
+  transition: background 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+}
+.tvl-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--tv-body); font-weight: 600; font-size: 0.86em; }
+.tvl-amt { font-family: var(--tv-num); font-size: 1.24em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tvl-amt b { font-weight: 700; }
+.tvl-amt.is-gone { font-family: var(--tv-body); font-size: 0.8em; font-weight: 600; opacity: 0.8; line-height: 1.7; }
+.tvl-net { font-family: var(--tv-num); font-weight: 600; font-size: 0.84em; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.95; }
+.tvl-net.pos { color: #7fe0a8; }
+.tvl-net.neg { color: #ff9d8e; }
+.tvl-plate.is-leader { border-color: var(--tvt-rim); }
+.tvl-plate.is-leader .tvl-name { color: var(--tvt-rim); }
+.tvl-plate.is-out { opacity: 0.62; }
+.tvl-plate.is-over { background: var(--tvt-rim); border-color: var(--tvt-rim); color: #17120a; }
+.tvl-plate.is-over .tvl-net { color: inherit; }
+/* a light plate, and colours that can be read on it */
+.tv[data-tv-skin='playful'] .tvl-plate { border-color: rgba(32, 26, 18, 0.2); }
+.tv[data-tv-skin='playful'] .tvl-plate.is-leader { border-color: var(--acc); }
+.tv[data-tv-skin='playful'] .tvl-net.pos { color: #14724a; }
+.tv[data-tv-skin='playful'] .tvl-net.neg { color: #b3301c; }
+.tv[data-tv-skin='playful'] .tvl-plate.is-leader .tvl-name { color: var(--acc); }
+/* Orbitron is half as wide again */
+.tv[data-tv-skin='scifi'] .tvl-amt:not(.is-gone) { font-size: 0.88em; line-height: 1.5; }
+.tv[data-tv-skin='scifi'] .tvl-net { font-size: 0.62em; line-height: 1.5; }
+
+.tvl-pop {
+  position: absolute; left: 50%; bottom: -0.62em; z-index: 3; padding: 0.02em 0.55em 0.08em; border-radius: 999px;
+  font-family: var(--tv-num); font-weight: 700; font-size: 1.14em; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums;
   background: #1f8a55; color: #fff; box-shadow: 0 0.25em 0.7em rgba(0, 0, 0, 0.45);
-  animation: tvt-pop 2600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: tvl-pop 2600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.tvt-pop[data-low] { bottom: auto; top: -1.15em; }
-.tvt-pop.neg { background: #b23a2a; }
-@keyframes tvt-pop {
-  0% { opacity: 0; transform: scale(0.7); }
-  9% { opacity: 1; transform: scale(1.08); }
-  15% { transform: scale(1); }
-  84% { opacity: 1; }
-  100% { opacity: 0; transform: scale(0.96); }
+.tvl-pop.neg { background: #b23a2a; }
+.tv[data-tv-skin='scifi'] .tvl-pop { font-size: 0.86em; }
+@keyframes tvl-pop {
+  0% { opacity: 0; transform: translate(-50%, 0.4em) scale(0.7); }
+  9% { opacity: 1; transform: translate(-50%, 0) scale(1.08); }
+  15% { transform: translate(-50%, 0) scale(1); }
+  84% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, 0) scale(0.96); }
 }
+
+/* what is printed on the cloth: one `em` is one share of the free middle */
+.tvl-print {
+  position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #f4eee0; text-align: center; white-space: nowrap; transition: opacity 160ms ease-out;
+}
+.tvl-top { font-family: var(--tv-body); font-weight: 600; font-size: calc(0.92em * var(--lead, 1)); line-height: 1.3; letter-spacing: 0.06em; opacity: 0.8; }
+.tvl-blinds { font-family: var(--tv-num); font-weight: 700; font-size: calc(3.5em * var(--big, 1)); line-height: 0.94; font-variant-numeric: tabular-nums; color: var(--tvt-rim); text-shadow: 0 0.02em 0 rgba(0, 0, 0, 0.28); }
+.tvl-next { font-family: var(--tv-body); font-weight: 500; font-size: 1em; line-height: 1.4; opacity: 0.92; }
+.tvl-foot { font-family: var(--tv-num); font-weight: 600; font-size: 1.12em; line-height: 1.35; }
+.tvl-time { font-family: var(--tv-num); font-weight: 700; font-size: 4.3em; line-height: 0.94; font-variant-numeric: tabular-nums; }
+.tvl-print[data-clock] .tvl-blinds { font-size: calc(2.1em * var(--big, 1)); line-height: 1.02; }
+.tvl-print[data-clock='warn'] .tvl-time { color: #ffb667; }
+.tvl-print[data-clock='urgent'] .tvl-time { color: #ff8069; }
+.tv[data-tv-skin='scifi'] .tvl-blinds { font-size: calc(2.5em * var(--big, 1)); line-height: 1.3; }
+.tv[data-tv-skin='scifi'] .tvl-time { font-size: 3em; line-height: 1.35; }
+.tv[data-tv-skin='scifi'] .tvl-print[data-clock] .tvl-blinds { font-size: calc(1.5em * var(--big, 1)); line-height: 1.4; }
+.tv[data-tv-skin='scifi'] .tvl-foot { font-size: 0.8em; line-height: 1.8; }
+.tvl[data-hand] .tvl-print { opacity: 0.22; }
+
+/* chips in the hand on the phone: whose, how much, to whom */
+.tvl-carry {
+  position: absolute; left: 50%; z-index: 4; transform: translate(-50%, -50%); max-width: 80%;
+  display: flex; align-items: baseline; gap: 0.6em; padding: 0.24em 0.9em 0.3em; border-radius: 999px;
+  font-family: var(--tv-body); font-weight: 700; line-height: 1.25; white-space: nowrap;
+  color: #f6f1e3; background: rgba(9, 17, 14, 0.86); border: 2px solid rgba(255, 255, 255, 0.16);
+}
+.tvl-carry b { font-family: var(--tv-num); font-weight: 700; font-size: 1.12em; font-variant-numeric: tabular-nums; }
+.tvl-carry small { font-size: 0.62em; font-weight: 500; opacity: 0.8; }
+.tvl-carry.is-over { color: #17120a; background: var(--tvt-rim); border-color: var(--tvt-rim); }
+
+.tvl-aside { position: absolute; right: 0; z-index: 1; transform: translateY(-50%); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.2em 1.1em; font-family: var(--tv-body); font-weight: 500; line-height: 1.3; color: var(--tv-fg); opacity: 0.86; }
+
+/* The table takes the list's column as well: the names are at the table now. With nothing on
+   the right it takes that, too. And it is as high as there is room, also in front of a photo. */
+.tv .tv-grid[data-live] .tv-clock { align-self: stretch; width: 100%; }
+/* Upright (this view on a phone) everything stands one below the other and is as high as what
+   is in it, which a picture is not: the table is as high there as it is over the players. */
+.tv[data-tv-shape='tall'] .tv-grid[data-mode='auto'][data-live] > .tv-cell-clock { height: min(calc(138 * var(--tv-vmin)), calc(74 * var(--tv-vh))); }
+.tv[data-tv-shape='tall'] .tv-grid[data-live] .tv-clock { height: 100%; }
+/* Ten hands with their names need more than chips do; and there the width says how big a
+   card can be, or the names would be cut off. The rows keep the whole height. */
+.tv-grid[data-live][data-hands] { grid-template-columns: minmax(0, 2.75fr) minmax(0, 1fr) !important; }
+.tv .tv-grid[data-live] .tv-hands { --row: min(calc(clamp(34px, calc(7.2 * var(--tv-vmin)), 120px) * var(--tv-fs-legend, 1)), var(--row-fit, 9999px), calc(var(--row-wide, 9999px) / 7.3)); }
+.tv-grid[data-live] .tvh-row { height: min(var(--row-fit, 9999px), calc(var(--row) * 1.5)); }
+.tv-grid[data-live] .tvh-name { -webkit-line-clamp: 2; }
+.tv-grid[data-live] .tvh-rule { display: none; }
+.tv-grid[data-live][data-right-empty] { grid-template-columns: minmax(0, 1fr) !important; }
+.tv-grid[data-live][data-right-empty] > .tv-side { display: none; }

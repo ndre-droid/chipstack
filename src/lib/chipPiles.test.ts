@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chipsFor, MAX_DRAWN, pileSpots, pilesOf, type ChipCount } from './chipPiles.ts';
+import { chipsFor, chipsSince, MAX_DRAWN, MAX_SEEN_PILE, pileSpots, pilesOf, type ChipCount } from './chipPiles.ts';
 
 const NASH = [1, 5, 10, 25, 50, 100, 500, 1000, 5000];
 const START: ChipCount[] = [
@@ -45,6 +45,35 @@ for (let u = 10; u <= 9000; u += 70) {
   assert.ok(p.length <= 6, `${u}: ${p.length} piles`);
   assert.equal(pileSpots(p.length).length, p.length);
 }
+/* What has been counted is what lies there: a photo of 12 tens, 10 twenty-fives, 5 fifties
+   and 5 five-hundreds is drawn as exactly that, in the same four stacks. */
+const SEEN: ChipCount[] = [{ value: 10, n: 12 }, { value: 25, n: 10 }, { value: 50, n: 5 }, { value: 500, n: 5 }];
+const TEN = NASH.filter((v) => v >= 10);
+assert.deepEqual(chipsSince(SEEN, 3120, START, TEN), SEEN);
+assert.deepEqual(pilesOf(chipsSince(SEEN, 3120, START, TEN)!), SEEN);
+// a buy-in on top: the chips that are handed out for it
+assert.deepEqual(chipsSince(SEEN, 4120, START, TEN, 9), [{ value: 10, n: 22 }, { value: 25, n: 20 }, { value: 50, n: 10 }, { value: 100, n: 4 }, { value: 500, n: 5 }]);
+// ...and where that is more than there is room for, a few small ones are traded up, no more
+assert.deepEqual(chipsSince(SEEN, 4120, START, TEN), [{ value: 10, n: 12 }, { value: 25, n: 20 }, { value: 50, n: 12 }, { value: 100, n: 4 }, { value: 500, n: 5 }]);
+// a pot lost: paid in big chips, the small ones stay where they are
+assert.deepEqual(chipsSince(SEEN, 3120 - 1050, START, TEN), [{ value: 10, n: 12 }, { value: 25, n: 10 }, { value: 50, n: 4 }, { value: 500, n: 3 }]);
+// no small ones to pay with: a 500 is changed
+assert.deepEqual(chipsSince([{ value: 500, n: 3 }], 1430, START, TEN), [{ value: 10, n: 3 }, { value: 100, n: 4 }, { value: 500, n: 2 }]);
+// it always comes to the amount, and never to more chips than there is room for
+for (let u = 10; u <= 20_000; u += 10) {
+  const c = chipsSince(SEEN, u, START, TEN);
+  if (!c) continue;
+  assert.equal(sum(c), u, `${u} since the photo, drawn as ${sum(c)}`);
+  const p = pilesOf(c, MAX_SEEN_PILE);
+  assert.ok(p.length <= Math.max(6, c.length) && p.every((x) => x.n > 0 && x.n <= MAX_SEEN_PILE), `${u}: ${p.map((x) => x.n)}`);
+  assert.equal(sum(p), u);
+}
+assert.ok(chipsSince(SEEN, 20, START, TEN), 'almost nothing left of it');
+// a chip that is not in play here any more, or nothing to go by: then it is a guess again
+assert.equal(chipsSince([{ value: 5, n: 4 }], 20, START, TEN), null);
+assert.equal(chipsSince([], 500, START, TEN), null);
+assert.equal(chipsSince(SEEN, 0, START, TEN), null);
+
 // two piles never stand in one another
 for (let k = 2; k <= 6; k++) {
   const s = pileSpots(k);

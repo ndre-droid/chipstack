@@ -210,6 +210,7 @@ type Action =
       tvShowPayouts?: boolean;
       tvHands?: 'off' | 'on' | 'cycle' | 'both';
       tvSeats?: 'table' | 'list';
+      liveTable?: boolean;
       tvShowBustOrder?: boolean;
       tvShowNames?: boolean;
       tvShowStats?: boolean;
@@ -258,7 +259,8 @@ type Action =
   /** `since`: when the counting round began that this belongs to. A round that is written
       down stack by stack (components/PhotoRound) is still one point in every trail and one
       line in the story. */
-  | { type: 'LEDGER_SET_CHIPS_MANY'; entries: { id: string; chips?: number }[]; since?: number }
+  /** `pile`: which chips they were, if that was looked at too */
+  | { type: 'LEDGER_SET_CHIPS_MANY'; entries: { id: string; chips?: number; pile?: LedgerPlayer['pile'] }[]; since?: number }
   /** chips pushed from one player to another (dragged on the table view): both stacks
       move by the same amount, so the table stays right without anybody counting */
   | { type: 'LEDGER_POT'; from: string; to: string; units: number }
@@ -304,6 +306,11 @@ function reducer(state: AppState, action: Action): AppState {
   }
 
   next = withTimeline(state, next, action);
+
+  // nothing lies there any more, so nobody knows either what will lie there next
+  if (next.ledger.some((p) => p.pile && !((p.chips || 0) > 0))) {
+    next = { ...next, ledger: next.ledger.map((p) => (p.pile && !((p.chips || 0) > 0) ? { ...p, pile: undefined } : p)) };
+  }
 
   const n = Math.min(30, next.ledger.length);
   if (n === 0 || n === next.session.playerCount) return next;
@@ -528,6 +535,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           ...(action.tvShowPayouts !== undefined && takeArr ? { tvShowPayouts: action.tvShowPayouts } : {}),
           ...(action.tvHands !== undefined ? { tvHands: action.tvHands } : {}),
           ...(action.tvSeats !== undefined ? { tvSeats: action.tvSeats } : {}),
+          ...(action.liveTable !== undefined ? { liveTable: action.liveTable } : {}),
           ...(action.tvShowBustOrder !== undefined && takeArr ? { tvShowBustOrder: action.tvShowBustOrder } : {}),
           ...(action.tvShowNames !== undefined ? { tvShowNames: action.tvShowNames } : {}),
           ...(action.tvShowStats !== undefined && takeArr ? { tvShowStats: action.tvShowStats } : {}),
@@ -782,11 +790,11 @@ function baseReducer(state: AppState, action: Action): AppState {
     case 'LEDGER_SET_ALL_CHIPS': {
       // one-tap "everyone starts with X" — fill every player's live stack at once
       const now = Date.now();
-      return { ...state, ledger: state.ledger.map((p) => ({ ...p, chips: action.chips, countedAt: now })) };
+      return { ...state, ledger: state.ledger.map((p) => ({ ...p, chips: action.chips, countedAt: now, pile: undefined })) };
     }
     case 'LEDGER_SET_CHIPS_MANY': {
       // a whole counting round commits in ONE dispatch → one render, one TV push
-      const byId = new Map(action.entries.map((e) => [e.id, e.chips]));
+      const byId = new Map(action.entries.map((e) => [e.id, e]));
       const at = Date.now();
       const since = action.since ?? Infinity;
       /* Every still-playing player gets a point, not only the ones in `entries` —
@@ -803,11 +811,12 @@ function baseReducer(state: AppState, action: Action): AppState {
         ...state,
         ledger: state.ledger.map((p) => {
           if (hasLeft(p)) return p;
-          const counted = byId.has(p.id);
-          const chips = counted ? byId.get(p.id) : p.chips;
+          const counted = byId.get(p.id);
+          const chips = counted ? counted.chips : p.chips;
           return {
             ...p,
             chips,
+            pile: counted ? counted.pile : p.pile,
             // the point this same round has already left is moved, not followed by another one
             chipHistory: pushTrail(p.chipHistory?.filter((c) => c.at < since), { at, chips: chips ?? 0, base: breakEven(p, state.settings.unitValue || 0.01) }),
             countedAt: counted ? at : p.countedAt,
@@ -871,6 +880,7 @@ function baseReducer(state: AppState, action: Action): AppState {
                 chips: freshChips(state),
                 stakeChips: freshChips(state),
                 chipHistory: undefined,
+                pile: undefined,
                 countedAt: Date.now(),
                 knockouts: 0,
               }
@@ -892,6 +902,7 @@ function baseReducer(state: AppState, action: Action): AppState {
           chips: freshChips(state),
           stakeChips: freshChips(state),
           chipHistory: undefined,
+          pile: undefined,
           countedAt: now,
           knockouts: 0,
         })),
@@ -1094,7 +1105,7 @@ function migrate(raw: string | null): AppState {
   if (typeof settings.tvShowPlayers !== 'boolean') settings.tvShowPlayers = true;
   if (!['seat', 'chips', 'profit'].includes(settings.tvRosterSort)) settings.tvRosterSort = 'seat';
   if (!['seat', 'chips', 'profit'].includes(settings.rosterSort)) settings.rosterSort = 'seat';
-  if (settings.rosterView !== 'list' && settings.rosterView !== 'table') delete settings.rosterView;
+  if (typeof settings.liveTable !== 'boolean') delete settings.liveTable;
   /* When the setup wizard was last completed, or null for never. It used to be a
      gate — a null meant "show the wizard" — so anything unrecognised was coerced
      to 0 to keep an existing install from being greeted by it. The wizard is a

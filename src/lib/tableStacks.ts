@@ -1,6 +1,6 @@
 import type { Denomination, SessionConfig } from '../types';
 import { startingStackOf } from './startingStack';
-import { chipsFor, pilesOf, pileSpots, type ChipCount } from './chipPiles';
+import { chipsFor, chipsSince, MAX_SEEN_PILE, pilesOf, pileSpots, type ChipCount } from './chipPiles';
 import { chipsRound, type Seat, type TableFit } from './tableFit';
 
 /** What everybody was dealt, as chips; nothing where the set cannot make the buy-in. */
@@ -30,10 +30,16 @@ export function kindsOnTable(denominations: Denomination[], base: ChipCount[]) {
     .map((d) => ({ value: d.value, color: d.color, accent: d.accent }));
 }
 
-/** What lies in front of everybody, and where. `units` null: nothing, and no place kept. */
-export function stacksRound(units: (number | null)[], base: ChipCount[], values: number[], fit: TableFit | null, seats: (Seat | undefined)[]) {
+/** What lies in front of everybody, and where. `units` null: nothing, and no place kept.
+ *  `seen`: what was counted there chip by chip, if it was. */
+export function stacksRound(units: (number | null)[], base: ChipCount[], values: number[], fit: TableFit | null, seats: (Seat | undefined)[], seen: (ChipCount[] | undefined)[] = []) {
   const n = units.length;
-  const piles = units.map((u) => (u === null ? [] : pilesOf(chipsFor(u, base, values, n > 8 ? 24 : undefined), undefined, n <= 6 ? 6 : 4)));
+  const room = n <= 6 ? 6 : 4;
+  const piles = units.map((u, i) => {
+    if (u === null) return [];
+    const known = seen[i] && chipsSince(seen[i], u, base, values, room);
+    return known ? pilesOf(known, MAX_SEEN_PILE, room) : pilesOf(chipsFor(u, base, values, n > 8 ? 24 : undefined), undefined, room);
+  });
   const round = seats.filter((s): s is Seat => !!s);
   // somebody with nothing left still has a place where chips would go
   const at = fit && round.length === n ? chipsRound(fit, round, piles.map((x) => pileSpots(Math.max(1, x.length)))) : [];

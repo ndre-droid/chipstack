@@ -52,8 +52,10 @@ export interface LiveCamera {
   players: PhotoPlayer[];
   /** whose stacks come first */
   first: string;
-  /** just this one, again */
+  /** just this one, and then the camera closes */
   only: boolean;
+  /** ...because their stacks were tapped at the table, not because it is done again */
+  alone: boolean;
   /** one player is left and everybody else is beyond doubt: this is what must be theirs */
   rest: { id: string; units: number; parts: Part[] } | null;
   /** a player has been counted: how many so far, who, and how much it is */
@@ -74,7 +76,7 @@ export interface LiveCamera {
  * gallery work as well; the same eye looks at them (`eye`).
  */
 export default function PhotoCount({
-  t, lang, players, chips, unit, currency, total, eye, live, foot, finish, onClose, onShot, onShare, onWalked,
+  t, lang, players, chips, unit, currency, total, alone = false, eye, live, foot, finish, onClose, onShot, onShare, onWalked,
 }: {
   t: (key: string, vars?: Record<string, string | number>) => string;
   lang: Lang;
@@ -85,6 +87,8 @@ export default function PhotoCount({
   currency: string;
   /** chip points on the table, if known: the check-sum */
   total: number | null;
+  /** somebody has been tapped at the table: it is about their stacks and nobody else's */
+  alone?: boolean;
   /** null: this device cannot count, there are only results to look at */
   eye: Eye | null;
   live?: (to: LiveCamera) => ReactNode;
@@ -300,13 +304,14 @@ export default function PhotoCount({
       {aim && live && live({
         players,
         first: aim[0].id,
-        only: again,
+        only: again || alone,
+        alone: alone && !again,
         rest: restIs && { id: open[0].id, units: left, parts: restIs },
         onShot,
         onList: (broken) => { setNoCamera(!!broken); lower(); },
-        onDone: () => { lower(true); setWalked(!again); },
+        onDone: () => { lower(true); setWalked(!again || alone); },
         // nothing has been counted: this was a tap on the wrong button
-        onClose: () => { if (again || players.some((p) => shots[p.id])) { lower(true); setWalked(!again); } else onClose(); },
+        onClose: () => { if ((again && !alone) || players.some((p) => shots[p.id])) { lower(true); setWalked(!again || alone); } else onClose(); },
       })}
 
       {opened && hasNumbers(shots[opened.id]) && (

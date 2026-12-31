@@ -16,7 +16,8 @@ import type { ChipCount } from '../lib/chipPiles';
 import { pileSpots } from '../lib/chipPiles';
 import { BANK, type Flow } from '../lib/chipFlows';
 import { follow, landsAfter, pose, slidePose, throwPose, throwTo, type Pose, type Throw } from '../lib/chipMotion';
-import { CASE_D, CASE_GAP, CASE_Y, printZ, project, railPath, RAIL_H, RAIL_W, TOKEN_R, unproject, type Seat, type TableFit } from '../lib/tableFit';
+import { CASE_D, CASE_GAP, CASE_Y, HAND_Y, printZ, project, railPath, RAIL_H, RAIL_W, TOKEN_R, unproject, type Seat, type TableFit } from '../lib/tableFit';
+import { TablePace } from '../lib/tablePace';
 import type { Look } from './looks';
 import { CHIP_H, chipBody, pipeProfile, plate, railProfile, skirtProfile, sweep, tokenBody, tokenRing } from './parts';
 import { makeSurfaces, type Surfaces } from './textures';
@@ -52,6 +53,8 @@ export interface CaseSpot {
 }
 
 const MAX_CHIPS = 520;
+/** ...and as many in the case */
+const IN_CASE = 210;
 /** at most this many travel at once: more is a cloud, not a gesture */
 const MAX_FLYING = 12;
 const GAP_S = 0.052;
@@ -99,8 +102,15 @@ interface Token {
 }
 
 export interface SceneOptions extends SceneEvents {
-  /** the big screen has plates with faces on them instead (components/TvTableLive) */
-  tokens?: boolean;
+  /** the big screen, where the picture ends nearly where the table does (components/TvTableLive) */
+  wall?: boolean;
+}
+
+/** What is left of the level: the light along the edge of the cloth. */
+export interface TimeLeft {
+  /** 1 = all of it, 0 = over */
+  share: number;
+  tone: 'run' | 'warn' | 'urgent' | 'break';
 }
 
 export interface SceneEvents {
@@ -115,6 +125,10 @@ export interface SceneEvents {
 const UP = new THREE.Vector3(0, 1, 0);
 /** picked up means nearer to the eye: what a finger holds is this much bigger */
 const IN_HAND = 1.32;
+/** the picture is made sharp again this long after the last movement, not in every pause of one */
+const REST_MS = 220;
+/** the light along the edge, in so many steps */
+const TIME_STEPS = 400;
 
 export class TableScene {
   private renderer: THREE.WebGLRenderer;
@@ -151,16 +165,33 @@ export class TableScene {
   private tokens = new Map<string, Token>();
   private tokenGeo!: { body: THREE.BufferGeometry; ring: THREE.BufferGeometry; face: THREE.BufferGeometry };
 
-  private held: { from: string; chips: Chip[]; vel: { x: number; y: number; z: number }[]; goal: { x: number; y: number; z: number } } | null = null;
-  private calm = false;
+  private held: {
+    from: string;
+    chips: Chip[];
+    vel: { x: number; y: number; z: number }[];
+    goal: { x: number; y: number; z: number };
+    /** a hand somewhere else: where it is comes in steps, and is walked in between */
+    glide: { t0: number; dur: number; from: { x: number; z: number }; to: { x: number; z: number } } | null;
+  } | null = null;
+  private quietly = false;
   private raf = 0;
   private last = 0;
   private dead = false;
   private tilt = { x: 0, y: 0, gx: 0, gy: 0, vx: 0, vy: 0 };
-  private slow = 0;
+  private time: TimeLeft | null = null;
+  private timeLine: THREE.Mesh | null = null;
+  private trim: THREE.MeshStandardMaterial | null = null;
   /** what is moving now is the table being laid, not something somebody did */
   private quiet = true;
-  private ratio = 1;
+  /** dots per CSS pixel right now, and what this device can do (lib/tablePace) */
+  private ratio = 0;
+  private pace = new TablePace(1, 1, false);
+  private rest: ReturnType<typeof setTimeout> | null = null;
+
+  /** one picture per change, nothing in between: asked for, or all this device can do */
+  private get calm() {
+    return this.quietly || this.pace.stills;
+  }
 
   /** Everything that takes time (the model, the surfaces) happens here, before the first
    *  picture: the table appears finished, not in pieces. */
@@ -254,7 +285,7 @@ export class TableScene {
     this.bodies = inst(body, clay, MAX_CHIPS);
     this.bodies.castShadow = true;
     this.bodies.receiveShadow = true;
-    this.caseChips = inst(body, clay, 140);
+    this.caseChips = inst(body, clay, IN_CASE);
     this.caseChips.castShadow = true;
     this.caseChips.receiveShadow = true;
 
@@ -342,16 +373,24 @@ export class TableScene {
 
   /* ---------------- the table ---------------- */
 
-  /** The window has another shape, or somebody has come or gone: table, eye and places. */
-  setFit(fit: TableFit, seats: Map<string, Seat>, caseAt: CaseSpot, dpr: number) {
+  /** The window has another shape, or somebody has come or gone: table, eye and places.
+   *  `least`: as coarse as a moving picture may get; `mayStop`: rather none than a stuttering one. */
+  setFit(fit: TableFit, seats: Map<string, Seat>, caseAt: CaseSpot, dpr: number, { least = 1.25, mayStop = false } = {}) {
+    const old = this.fit;
+    const full = Math.min(dpr, 2.5);
+    if (this.pace.full !== full || !old || old.w !== fit.w || old.h !== fit.h) {
+      const known = this.pace;
+      this.pace = new TablePace(full, least, mayStop);
+      // what this device can do has been measured, and it is still the same device
+      if (old && known.ratio < known.full) this.pace.ratio = Math.max(this.pace.least, Math.min(full, known.ratio * Math.sqrt((old.w * old.h) / (fit.w * fit.h))));
+      this.pace.stills = known.stills && mayStop;
+      this.ratio = 0;
+    }
     const same = this.fit && this.fit.a === fit.a && this.fit.b === fit.b && this.fit.w === fit.w && this.fit.h === fit.h && this.caseAt.x === caseAt.x && this.caseAt.half === caseAt.half;
     this.fit = fit;
     this.seats = seats;
     this.caseAt = caseAt;
     if (!same) {
-      this.ratio = Math.min(dpr, 2.5);
-      this.renderer.setPixelRatio(this.ratio);
-      this.renderer.setSize(fit.w, fit.h, false);
       this.camera.fov = fit.fov;
       this.camera.aspect = fit.w / fit.h;
       this.camera.near = fit.dist * 0.4;
@@ -413,7 +452,7 @@ export class TableScene {
 
     // on the floor: a pool of light under the table, or its shadow
     // (on the big screen the picture ends where the table does, and so must this)
-    const big = this.events.tokens === false;
+    const big = !!this.events.wall;
     const floor = add(
       new THREE.PlaneGeometry((f.a + RAIL_W) * (big ? 2.12 : 2.5), (f.b + RAIL_W) * (big ? 2.16 : 2.34)).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: this.surf.blob, color: L.floor, transparent: true, opacity: L.floorAlpha, depthWrite: false, toneMapped: false }),
@@ -438,7 +477,13 @@ export class TableScene {
     add(sweep(path, skirtProfile(RAIL_W), 0.05), wood);
 
     const metal = new THREE.MeshStandardMaterial({ color: L.trim, metalness: 0.95, roughness: 0.24, envMapIntensity: 1.7, emissive: L.trim, emissiveIntensity: L.trimGlow });
-    add(sweep(path, pipeProfile(-0.05, 0.02, 0.13)), metal);
+    this.trim = metal.clone();
+    add(sweep(path, pipeProfile(-0.05, 0.02, 0.13)), this.trim);
+    // what is left of the level: from the far end clockwise, like the ring of the usual view
+    const round = railPath(f.a, f.b, f.r, 0, TIME_STEPS);
+    const glow = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0, envMapIntensity: 0.2 });
+    this.timeLine = add(sweep([...round.slice(TIME_STEPS / 2), ...round.slice(0, TIME_STEPS / 2)], pipeProfile(-0.14, 0.05, 0.2)), glow, false, false);
+    this.paintTime();
 
     // the betting line, printed
     const ink = new THREE.MeshStandardMaterial({ color: L.print, roughness: 0.9, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, emissive: L.print, emissiveIntensity: L.trimGlow * 0.4 });
@@ -520,14 +565,14 @@ export class TableScene {
       const room = half * 2 - 0.9;
       const gap = 0.34;
       const show = kinds.slice(0, 6);
-      const each = Math.max(3, Math.floor((room - gap * (show.length - 1)) / show.length / THICK));
+      const each = Math.max(3, Math.min(Math.floor(IN_CASE / show.length), Math.floor((room - gap * (show.length - 1)) / show.length / THICK)));
       const used = show.length * each * THICK + gap * (show.length - 1);
       const m = new THREE.Matrix4();
       const q = new THREE.Quaternion();
       let at = x - used / 2;
       const lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
       for (const [, k] of show) {
-        for (let j = 0; j < each && i < 140; j++) {
+        for (let j = 0; j < each; j++) {
           q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), (i * 2.399) % 6.283).multiply(lie);
           m.compose(new THREE.Vector3(at + j * THICK, CASE_Y + 0.5, this.caseZ()), q, new THREE.Vector3(1, 1, 1));
           this.caseChips.setMatrixAt(i, m);
@@ -607,13 +652,42 @@ export class TableScene {
     this.wake();
   }
 
+  /** How much of the level is left; null: nobody plays by a clock. */
+  setTime(time: TimeLeft | null) {
+    const step = (t: TimeLeft | null) => (t ? `${Math.round(t.share * TIME_STEPS)}${t.tone}` : '');
+    if (step(time) === step(this.time)) return;
+    this.time = time;
+    this.paintTime();
+    this.wake();
+  }
+
+  private paintTime() {
+    const line = this.timeLine;
+    if (!line || !this.trim) return;
+    const t = this.time;
+    // the light has gone out where the time has: what is left of the trim there is dark metal
+    this.trim.color.set(this.look.trim).multiplyScalar(t ? 0.3 : 1);
+    this.trim.emissiveIntensity = t ? 0 : this.look.trimGlow;
+    line.visible = !!t && t.share > 0;
+    if (!t) return;
+    const each = (line.geometry.index?.count ?? 0) / TIME_STEPS;
+    const left = Math.round(Math.max(0, Math.min(1, t.share)) * TIME_STEPS);
+    line.geometry.setDrawRange(0, left * each);
+    const m = line.material as THREE.MeshStandardMaterial;
+    const color = t.tone === 'urgent' ? '#ff4a36' : t.tone === 'warn' ? '#ff9a3c' : t.tone === 'break' ? '#8fd6ff' : this.look.trimGlow > 0 ? this.look.trim : '#ffcf6b';
+    m.color.set(color);
+    m.emissive.set(color);
+    m.emissiveIntensity = 0.85;
+  }
+
   /* ---------------- who sits there, with what ---------------- */
 
   /**
    * The table as it is now. `flows`: what has travelled since the last time; everything
-   * else that is different just is so.
+   * else that is different just is so. `hold`: somebody is still carrying chips, and this has
+   * nothing to do with them.
    */
-  setTable(players: TablePlayer[], flows: Flow[], opts: { still?: boolean; intro?: boolean } = {}) {
+  setTable(players: TablePlayer[], flows: Flow[], opts: { still?: boolean; intro?: boolean; hold?: boolean } = {}) {
     const now = performance.now() / 1000;
     const still = opts.still || this.calm;
     this.quiet = !!opts.intro;
@@ -621,8 +695,8 @@ export class TableScene {
     this.spots = new Map(players.map((p) => [p.id, p.at]));
 
     /* The chips a finger has put down belong to what happens next. */
-    const hand = this.held?.chips ?? [];
-    this.held = null;
+    const hand = opts.hold ? [] : (this.held?.chips ?? []);
+    if (!opts.hold) this.held = null;
 
     // 1. everybody who gives: the chips that go are taken off their piles
     const want = new Map(players.map((p) => [p.id, p.out ? [] : p.piles]));
@@ -732,7 +806,9 @@ export class TableScene {
     piles.forEach((p, i) => {
       for (let l = 0; l < p.n; l++) slots.push({ value: p.value, pile: i, level: l });
     });
-    const mine = this.chips.filter((c) => c.owner === id && !c.sink);
+    // what somebody is carrying off their pile right now still has its place on it
+    const carried = this.held?.from === id && id !== BANK ? this.held : null;
+    const mine = this.chips.filter((c) => (c.owner === id || (carried && c.owner === 'hand')) && !c.sink);
     const byValue = new Map<number, Chip[]>();
     for (const c of mine) byValue.set(c.value, [...(byValue.get(c.value) ?? []), c]);
     const open: typeof slots = [];
@@ -763,8 +839,14 @@ export class TableScene {
     }
     const gone = [...byValue.values()].flat().sort((a, b) => b.level - a.level);
     const leaving = new Set(gone);
+    if (carried) {
+      const kept = carried.chips.filter((c) => !leaving.has(c));
+      carried.vel = carried.vel.slice(0, kept.length);
+      carried.chips = kept;
+      kept.forEach((c, i) => c.move?.kind === 'held' && (c.move.order = i));
+    }
     for (const c of mine) {
-      if (leaving.has(c)) continue;
+      if (leaving.has(c) || c.owner === 'hand') continue;
       const to = this.slotPose(id, c.pile, c.level, piles.length);
       if (!to) continue;
       if (c.move?.kind === 'throw') {
@@ -844,7 +926,6 @@ export class TableScene {
   /* ---------------- the players' tokens ---------------- */
 
   private setTokens(players: TablePlayer[], still: boolean, now: number) {
-    if (this.events.tokens === false) return;
     const seen = new Set<string>();
     for (const p of players) {
       const seat = this.seats.get(p.id);
@@ -945,8 +1026,8 @@ export class TableScene {
 
   /* ---------------- a finger takes chips ---------------- */
 
-  /** Take a handful off somebody's piles, or out of the case. */
-  grab(from: string, values: number[], px: number, py: number) {
+  /** Take a handful off somebody's piles, or out of the case. It hangs right above them. */
+  grab(from: string, values: number[]) {
     this.drop(null);
     const own = this.chips.filter((c) => c.owner === from && !c.sink && c.pile >= 0);
     const taken: Chip[] = [];
@@ -959,15 +1040,24 @@ export class TableScene {
       c.owner = 'hand';
       c.move = { kind: 'held', order: i };
     });
-    this.held = { from, chips: taken, vel: taken.map(() => ({ x: 0, y: 0, z: 0 })), goal: { x: 0, y: 0, z: 0 } };
-    this.drag(px, py);
+    const at = from === BANK ? { x: this.caseAt.x, z: this.caseZ() } : (this.spots.get(from) ?? { x: 0, z: 0 });
+    this.held = { from, chips: taken, vel: taken.map(() => ({ x: 0, y: 0, z: 0 })), goal: { x: 0, y: 0, z: 0 }, glide: null };
+    this.carry(at);
     this.markOpen();
   }
 
+  /** The finger is at this pixel. */
   drag(px: number, py: number) {
-    if (!this.held || !this.fit) return;
-    const p = unproject(this.fit, px, py, 2.6);
-    this.held.goal = { x: p.x, y: 2.6, z: p.z };
+    if (this.fit) this.carry(unproject(this.fit, px, py, HAND_Y));
+  }
+
+  /** The hand is over this point of the table; `ms`: it takes that long to get there, because
+   *  it is somebody else's hand and is only heard of now and then. */
+  carry(to: { x: number; z: number }, ms = 0) {
+    const h = this.held;
+    if (!h) return;
+    h.glide = ms > 0 ? { t0: performance.now() / 1000, dur: ms / 1000, from: { x: h.goal.x, z: h.goal.z }, to } : null;
+    h.goal = ms > 0 ? { ...h.goal, y: HAND_Y } : { x: to.x, y: HAND_Y, z: to.z };
     this.wake();
   }
 
@@ -975,7 +1065,14 @@ export class TableScene {
   drop(over: string | null) {
     const h = this.held;
     if (!h) return;
-    if (over && over !== BANK) {
+    h.glide = null;
+    if (over === BANK) {
+      // over the open case, until somebody says that this is what they want
+      h.goal = { x: this.caseAt.x, y: CASE_Y + 3, z: this.caseZ() - 0.3 };
+      this.wake();
+      return;
+    }
+    if (over) {
       const s = this.spots.get(over);
       if (s) {
         const top = this.chips.filter((c) => c.owner === over && !c.sink).reduce((m, c) => Math.max(m, c.level + 1), 0) * THICK;
@@ -984,7 +1081,6 @@ export class TableScene {
       }
       return;
     }
-    if (over === BANK) return;
     const now = performance.now() / 1000;
     this.held = null;
     h.chips.forEach((c, i) => {
@@ -1019,14 +1115,43 @@ export class TableScene {
   }
 
   setCalm(calm: boolean) {
-    this.calm = calm;
+    this.quietly = calm;
+  }
+
+  /** Too slow for this device: whatever is on its way is there now. */
+  private finish() {
+    for (const c of this.chips) {
+      const m = c.move;
+      if (m?.kind === 'throw') Object.assign(c.at, m.way.to);
+      else if (m?.kind === 'slide') Object.assign(c.at, m.to);
+      if (m?.kind !== 'held') c.move = null;
+    }
+    this.chips = this.chips.filter((c) => !c.sink || c.move);
+    for (const t of this.tokens.values()) {
+      if (t.move) t.at = { ...t.move.to };
+      t.move = null;
+      t.lift = t.liftTo;
+    }
+    this.drop(null);
+    this.markOpen();
+  }
+
+  /** So many dots per CSS pixel from now on. */
+  private sharpness(ratio: number) {
+    if (Math.abs(this.ratio - ratio) < 0.01) return;
+    this.ratio = ratio;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.fit!.w, this.fit!.h, false);
   }
 
   /* ---------------- drawing ---------------- */
 
   private wake() {
     if (this.raf || this.dead || !this.fit) return;
+    if (this.rest) clearTimeout(this.rest);
+    this.rest = null;
     this.last = 0;
+    this.pace.start();
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -1035,20 +1160,15 @@ export class TableScene {
     if (this.dead || !this.fit) return;
     const now = performance.now() / 1000;
     const dt = this.last ? Math.min(0.05, (ms - this.last) / 1000) : 1 / 60;
-    // a phone that cannot keep up gets fewer pixels, not fewer chips
-    if (this.last) {
-      this.slow = ms - this.last > 30 ? this.slow + 1 : Math.max(0, this.slow - 1);
-      if (this.slow > 14 && this.ratio > 1.25) {
-        this.ratio = Math.max(1.25, this.ratio * 0.75);
-        this.renderer.setPixelRatio(this.ratio);
-        this.renderer.setSize(this.fit.w, this.fit.h, false);
-        this.slow = 0;
-      }
-    }
+    // whoever cannot keep up gets fewer dots while it moves, not fewer chips
+    if (this.last) this.pace.tick(ms - this.last);
     this.last = ms;
     let busy = false;
     try {
+      if (this.pace.stills && !this.quietly) this.finish();
       busy = this.step(now, dt);
+      // the first picture of all is a sharp one, and so is every single one
+      this.sharpness(busy && this.ratio ? this.pace.ratio : this.ratio && this.ratio < this.pace.full && !this.calm ? this.ratio : this.pace.full);
       this.write();
       this.renderer.shadowMap.needsUpdate = true;
       this.renderer.render(this.scene, this.camera);
@@ -1058,14 +1178,32 @@ export class TableScene {
       this.events.onError?.(e);
       return;
     }
-    if (busy) this.raf = requestAnimationFrame(this.frame);
-    else this.events.onRest?.();
+    if (busy) {
+      this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
+    this.events.onRest?.();
+    if (this.ratio >= this.pace.full - 0.01) return;
+    this.rest = setTimeout(() => {
+      this.rest = null;
+      if (this.dead || this.raf || !this.fit) return;
+      this.ratio = 0;
+      this.wake();
+    }, REST_MS);
   };
 
   /** Move everything on by one frame. True while something is still on its way. */
   private step(now: number, dt: number): boolean {
     let busy = false;
     let reopen = false;
+    const glide = this.held?.glide;
+    if (glide) {
+      const k = Math.min(1, (now - glide.t0) / glide.dur);
+      this.held!.goal.x = glide.from.x + (glide.to.x - glide.from.x) * k;
+      this.held!.goal.z = glide.from.z + (glide.to.z - glide.from.z) * k;
+      if (k >= 1) this.held!.glide = null;
+      else busy = true;
+    }
     for (const c of this.chips) {
       const m = c.move;
       if (!m) continue;
@@ -1110,7 +1248,7 @@ export class TableScene {
         } else busy = true;
       }
       const l = t.lift + (t.liftTo - t.lift) * (1 - Math.exp(-dt * 18));
-      t.lift = Math.abs(l - t.liftTo) < 0.004 ? t.liftTo : l;
+      t.lift = this.calm || Math.abs(l - t.liftTo) < 0.004 ? t.liftTo : l;
       if (t.lift !== t.liftTo) busy = true;
     }
     const g = this.tilt;
@@ -1227,6 +1365,7 @@ export class TableScene {
 
   dispose() {
     this.dead = true;
+    if (this.rest) clearTimeout(this.rest);
     cancelAnimationFrame(this.raf);
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;

@@ -3,7 +3,7 @@ import { morph, morphBack } from '../lib/morph';
 import { hasLeft } from '../lib/left';
 import { useStore } from '../store';
 import { useT, useFmt } from '../lib/i18n';
-import { IconCamera, IconCheck, IconClose, IconList, IconMore, IconPlus, IconReset, IconSeats, IconSort, IconTrash } from './Icons';
+import { IconCamera, IconCheck, IconClose, IconMore, IconPlus, IconReset, IconSort, IconTrash } from './Icons';
 import { EmojiPicker } from './EmojiPicker';
 import CountStack from './CountStack';
 import CountRound from './CountRound';
@@ -20,7 +20,8 @@ import { useBackHandler } from '../lib/backHandler';
 import { resetLocalClock } from '../lib/localClock';
 import { haptic } from '../lib/platform';
 import PeoplePicker from './PeoplePicker';
-import { dropOldShots, isBusy, useShots } from '../lib/scanSession';
+import { dropOldShots, dropShots, isBusy, useShots } from '../lib/scanSession';
+import { canLook } from '../lib/eye';
 import { ageLabel, oldestCountedAt, rowAgeOf, STALE_MS } from '../lib/countAge';
 import type { LedgerSnapshot } from '../types';
 import LiveTable from './LiveTable';
@@ -89,6 +90,9 @@ function PlayerRoster({
   const [round, setRound] = useState(false);
   /** …opened by its camera button, which has already answered how to count */
   const [byPhoto, setByPhoto] = useState(false);
+  /** …or the camera is on for one person, who has been tapped at the 3D table */
+  const [snap, setSnap] = useState<string | null>(null);
+  const [eye] = useState(canLook);
   /* A photo out of the gallery takes a moment, and the sheet may be closed meanwhile (see
      lib/scanSession): the list says how far it has got. */
   const shots = useShots();
@@ -114,20 +118,20 @@ function PlayerRoster({
   const [nameId, setNameId] = useState<string | null>(null);
   const [handout, setHandout] = useState<Handout | null>(null);
   // a stack typed for a player who held nothing: buy-in, or only a correction?
-  useEffect(() => {
-    if (!handout || settings.rosterView === 'list') return;
-    const h = window.setTimeout(() => setHandout(null), 14_000);
-    return () => window.clearTimeout(h);
-  }, [handout, settings.rosterView]);
   const [restake, setRestake] = useState<{ id: string; amount: number } | null>(null);
   const [tableMenu, setTableMenu] = useState(false);
   const [pickPeople, setPickPeople] = useState(false);
   const confirm = useConfirm();
-  /* Round the table, or as a list. The table needs a graphics chip, and room: with more
-     people than fit round it the list takes over by itself. */
+  /* The table one can touch, or the list there has always been: one switch, for this phone and
+     for the TV it is connected to. The table needs a graphics chip, and room: with more people
+     than fit round it the list takes over by itself. */
   const canTable = !noTable && chip3dSupported() && ledger.length <= TABLE_MAX;
-  const asTable = canTable && settings.rosterView !== 'list';
-  const setView = (v: 'table' | 'list') => dispatch({ type: 'UPDATE_SETTINGS', patch: { rosterView: v } });
+  const asTable = canTable && !!settings.liveTable;
+  useEffect(() => {
+    if (!handout || !asTable) return;
+    const h = window.setTimeout(() => setHandout(null), 14_000);
+    return () => window.clearTimeout(h);
+  }, [handout, asTable]);
   /** whoever has been tapped at the table: their row opens underneath */
   const [chosen, setChosen] = useState<string | null>(null);
   const choose = useCallback((id: string | null) => {
@@ -242,6 +246,14 @@ function PlayerRoster({
     if (!beingCounted) dropOldShots(3 * 60_000);
     setByPhoto(true);
     setRound(true);
+  };
+  /** the camera for just these stacks */
+  const photoOfOne = (id: string) => {
+    if (!beingCounted) dropOldShots(3 * 60_000);
+    // "photograph the stacks" means now, not what was counted a while ago
+    if (!isBusy(shots[id])) dropShots([id]);
+    choose(null);
+    setSnap(id);
   };
 
   /* Android back closes whatever the row has open, innermost first, before it gets
@@ -364,6 +376,15 @@ function PlayerRoster({
     offerUndo(before, t('roster.undoBust', { name: p?.name || '' }));
   };
 
+  /** out of a tournament; with bounties the next question is who did it */
+  const markOut = (p: (typeof ledger)[number]) => {
+    dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { out: true, outAt: Date.now(), chips: undefined } });
+    offerUndo(ledger, t('roster.undoBust', { name: p.name || '' }));
+    haptic([14, 60, 14]);
+    setKoPickId(bountyMode ? p.id : null);
+    setMenuId(null);
+  };
+
   /** One player: what is said about them and what can be done with them. A row of the list,
    *  and the card that opens under the table for whoever has been tapped there. */
   const row = (p: (typeof ledger)[number], dock = false) => {
@@ -382,6 +403,8 @@ function PlayerRoster({
       return t(a.unit === 'h' ? 'roster.rowAgeH' : 'roster.rowAgeMin', { n: a.n });
     })();
     const net = (p.cashOut || 0) - (p.buyIn || 0);
+    /** nothing is being asked about them right now: under the table there is room for one thing */
+    const idle = stackId !== p.id && !prompt && restake?.id !== p.id;
     return (
       <div className={`pr-row ${gone ? 'is-out' : ''}`} key={p.id} data-pid={p.id}>
         <div className="pr-top">
@@ -499,7 +522,25 @@ function PlayerRoster({
 
         {rowAgeText && <div className="pr-row-age">{rowAgeText}</div>}
 
-        {(dock ? stackId !== p.id && !prompt && restake?.id !== p.id : menuId === p.id) && (
+        {idle && dock && (
+          <div className="lt-acts">
+            {!gone && eye && (
+              <button className="btn btn-primary lt-photo" onClick={() => photoOfOne(p.id)}>
+                <IconCamera size={21} /> {t('table3d.photo')}
+              </button>
+            )}
+            <button className={`btn ${gone ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPrompt({ id: p.id, kind: 'rebuy' })}>
+              {gone ? t('roster.buyBackIn') : t('roster.addBuyIn')}
+            </button>
+            {!gone && <button className="btn btn-ghost" onClick={() => setPrompt({ id: p.id, kind: 'cashout' })}>{t('roster.cashOut')}</button>}
+            {!gone && !isCash && <button className="btn btn-ghost" onClick={() => markOut(p)}>{t('roster.markOut')}</button>}
+            <button className={`btn btn-ghost lt-more${menuId === p.id ? ' is-on' : ''}`} onClick={() => setMenuId(menuId === p.id ? null : p.id)} aria-expanded={menuId === p.id} aria-label={t('roster.more')}>
+              <IconMore size={20} />
+            </button>
+          </div>
+        )}
+
+        {menuId === p.id && (idle || !dock) && (
           <div className="pr-menu">
             <button className="btn btn-ghost btn-sm" onClick={(e) => morph(() => { setEditId(p.id); closeRow(); }, e.currentTarget.closest('.pr-row'), 'player-card')}>
               ✏️ {t('roster.edit')}
@@ -517,13 +558,13 @@ function PlayerRoster({
                 ⭐ {t('roster.saveToPeople')}
               </button>
             )}
-            <button
+            {!dock && <button
               className={`btn btn-sm ${prompt?.id === p.id && prompt.kind === 'rebuy' ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => setPrompt(prompt?.id === p.id && prompt.kind === 'rebuy' ? null : { id: p.id, kind: 'rebuy' })}
             >
               {gone ? t('roster.buyBackIn') : t('roster.addBuyIn')}
-            </button>
-            {!gone && (
+            </button>}
+            {!dock && !gone && (
               <button
                 className={`btn btn-sm ${prompt?.id === p.id && prompt.kind === 'cashout' ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={() => setPrompt(prompt?.id === p.id && prompt.kind === 'cashout' ? null : { id: p.id, kind: 'cashout' })}
@@ -531,19 +572,8 @@ function PlayerRoster({
                 {t('roster.cashOut')}
               </button>
             )}
-            {!isCash && !gone && (
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  dispatch({ type: 'LEDGER_UPDATE', id: p.id, patch: { out: true, outAt: Date.now(), chips: undefined } });
-                  offerUndo(ledger, t('roster.undoBust', { name: p.name || '' }));
-                  haptic([14, 60, 14]);
-                  setKoPickId(bountyMode ? p.id : null);
-                  setMenuId(null);
-                }}
-              >
-                {t('roster.markOut')}
-              </button>
+            {!dock && !isCash && !gone && (
+              <button className="btn btn-ghost btn-sm" onClick={() => markOut(p)}>{t('roster.markOut')}</button>
             )}
             <button
               className="btn btn-ghost btn-sm"
@@ -705,7 +735,7 @@ function PlayerRoster({
       </button>
     </>
   );
-  const photoBar = photographed.length > 0 && !round && (
+  const photoBar = photographed.length > 0 && !round && !snap && (
     <button className="ph-strip-bar" onClick={() => { setByPhoto(true); setRound(true); }}>
       {beingCounted ? <IconCamera size={20} /> : <IconCheck size={20} />}
       <span role="status">
@@ -857,7 +887,7 @@ function PlayerRoster({
               className="btn btn-ghost btn-sm"
               onClick={() => {
                 const chips = afterPot(p, move);
-                dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: p.id, chips: chips > 0 ? chips : undefined }], since: move.since });
+                dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: p.id, chips: chips > 0 ? chips : undefined, pile: p.pile }], since: move.since });
                 const [from, to] = move.units > 0 ? [p, mover] : [mover, p];
                 offerUndo(undo.ledger, t('pot.done', { amount: money(Math.abs(move.units) * unitValue, currency), from: from.name || 'Player', to: to.name || 'Player' }));
               }}
@@ -882,17 +912,23 @@ function PlayerRoster({
 
   return (
     <>
-      <div className="section-label pr-head">
+      <div className={`section-label${asTable ? ' pr-head' : ''}`}>
         {t('roster.title')}
         {canTable && (
-          <span className="pr-view" role="group" aria-label={t('table3d.view')}>
-            <button type="button" className={asTable ? 'on' : ''} aria-pressed={asTable} aria-label={t('table3d.asTable')} title={t('table3d.asTable')} onClick={() => setView('table')}>
-              <IconSeats size={20} />
-            </button>
-            <button type="button" className={asTable ? '' : 'on'} aria-pressed={!asTable} aria-label={t('table3d.asList')} title={t('table3d.asList')} onClick={() => setView('list')}>
-              <IconList size={20} />
-            </button>
-          </span>
+          <button
+            type="button"
+            role="switch"
+            className="pr-3d"
+            aria-checked={asTable}
+            aria-label={t('table3d.switch')}
+            onClick={() => {
+              choose(null);
+              haptic(10);
+              dispatch({ type: 'UPDATE_SETTINGS', patch: { liveTable: !asTable } });
+            }}
+          >
+            3D<i aria-hidden />
+          </button>
         )}
         {/* Up here and not among the buttons under the list: with five at the table those
             are off the screen, and this is the one that is wanted in the middle of a game. */}
@@ -986,6 +1022,15 @@ function PlayerRoster({
             }
           }}
           onUndoable={offerUndo}
+        />
+      )}
+      {snap && (
+        <CountRound
+          only={snap}
+          levelIdx={levelIdx}
+          onClose={() => setSnap(null)}
+          onUndoable={offerUndo}
+          onOther={() => { setSnap(null); choose(snap); setStackId(snap); }}
         />
       )}
       {count && (

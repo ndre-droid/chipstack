@@ -173,18 +173,3 @@ export const IconClose = ({ size }: IProps) => (
 );
 
 
-
-/** a table with people round it, and the same people as a list */
-export const IconSeats = ({ size }: IProps) => (
-  <svg {...s(size)} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="7" y="7.5" width="10" height="9" rx="4.5" />
-    <path d="M12 3.6v.01M12 20.4v.01M3.8 9.6v.01M3.8 14.6v.01M20.2 9.6v.01M20.2 14.6v.01" strokeWidth="3" />
-  </svg>
-);
-
-export const IconList = ({ size }: IProps) => (
-  <svg {...s(size)} stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-    <path d="M9 6h11M9 12h11M9 18h11" />
-    <path d="M4.5 6v.01M4.5 12v.01M4.5 18v.01" strokeWidth="3" />
-  </svg>
-);

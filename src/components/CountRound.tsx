@@ -32,18 +32,24 @@ export default function CountRound({
   onClose,
   onUndoable,
   start,
+  only,
+  onOther,
 }: {
   levelIdx?: number | null;
   onClose: () => void;
   onUndoable?: (previous: LedgerSnapshot, label?: string, move?: PotMove) => void;
   /** the button that was pressed already said how */
   start?: Style;
+  /** one player, tapped at the table: a photo of these stacks and of nobody else's */
+  only?: string;
+  /** ...and the way to count them by hand */
+  onOther?: () => void;
 }) {
   const { state, dispatch } = useStore();
   const t = useT();
   // photos that are counted, or still being counted, are what this was opened for
   const [style, setStyle] = useState<Style | null>(
-    () => start ?? (hasShots(state.ledger.map((p) => p.id)) ? 'photo' : (state.settings.countStyle ?? null)),
+    () => (only ? 'photo' : start) ?? (hasShots(state.ledger.map((p) => p.id)) ? 'photo' : (state.settings.countStyle ?? null)),
   );
 
   useWakeLock(true);
@@ -58,7 +64,7 @@ export default function CountRound({
 
   if (style === 'pass') return <PassAroundRound {...round} />;
   if (style === 'solo') return <StackShareRound {...round} />;
-  if (style === 'photo') return <PhotoRound levelIdx={levelIdx} onClose={onClose} onUndoable={onUndoable} onSwitchStyle={ask} />;
+  if (style === 'photo') return <PhotoRound only={only} levelIdx={levelIdx} onClose={onClose} onUndoable={onUndoable} onSwitchStyle={(only && onOther) || ask} />;
 
   return (
     <div className="cr-sheet" role="dialog" aria-modal="true">

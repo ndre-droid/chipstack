@@ -2,21 +2,26 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { useStore } from '../store';
 import { useFmt, useT } from '../lib/i18n';
 import { moneyToUnits } from '../lib/distribution';
-import { handoutStack } from '../lib/startingStack';
+import { handoutStack, liveBaseValue } from '../lib/startingStack';
 import { chipsFor, type ChipCount } from '../lib/chipPiles';
 import { BANK, flowsBetween } from '../lib/chipFlows';
-import { layTable, plateOf, project, CASE_D, CASE_GAP, CASE_Y, printZ, RAIL_H, RAIL_W, TABLE_MAX, TOKEN_R, type Seat } from '../lib/tableFit';
-import { netOf } from '../lib/settle';
+import { layTable, plateOf, project, unproject, CASE_D, CASE_GAP, CASE_Y, HAND_Y, printZ, RAIL_H, RAIL_W, TABLE_MAX, TOKEN_R } from '../lib/tableFit';
+import { toRound, type TableHand } from '../lib/tableHand';
+import { useHandPost } from '../lib/useHand';
+import { carryText } from '../lib/carryText';
+import { tablePrint } from '../lib/tablePrint';
+import { hasLeft } from '../lib/left';
 import { usePops } from '../lib/usePops';
 import { useLight } from '../lib/useLight';
-import { caseOrder, dealtStack, kindsOnTable, stacksRound } from '../lib/tableStacks';
 import { haptic } from '../lib/platform';
 import { useBackHandler } from '../lib/backHandler';
 import { lookOf } from '../table3d/looks';
+import { useRound } from '../table3d/useRound';
 import { useTableScene } from '../table3d/useTableScene';
-import type { ChipKind, TablePlayer, TableScene } from '../table3d/scene';
+import type { TableScene } from '../table3d/scene';
 import { IconChevron, IconPlus } from './Icons';
 import MoneyInput from './MoneyInput';
+import PlateText from './PlateText';
 import type { LedgerPlayer, Person } from '../types';
 
 /** a finger that has moved this far means to drag, not to tap */
@@ -52,6 +57,9 @@ interface Drag {
  * everything a finger can hit is HTML on top of it, placed by the same numbers
  * (lib/tableFit). Nothing here decides about money: every gesture ends in the handlers the
  * list uses too (PlayerRoster), so "Undo", the trail and the television are the same.
+ *
+ * A television that is connected shows the same table (components/TvTableLive), and hears of
+ * the chips already while they hang on the finger (lib/tableHand).
  */
 function LiveTable({
   selected,
@@ -124,46 +132,10 @@ function LiveTable({
 
   /* ---- who sits where ---- */
   const n = ledger.length;
-  const ids = ledger.map((p) => p.id).join('|');
   const laid = useMemo(() => (size.w ? layTable(size.w, size.h, n) : null), [size, n]);
-  const fit = laid?.fit ?? null;
   const s0 = laid?.s ?? 1;
-  const seats = useMemo(() => {
-    const m = new Map<string, Seat>();
-    laid?.seats.forEach((s, i) => ledger[i] && m.set(ledger[i].id, s));
-    return m;
-  }, [laid, ids]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** the case stands bottom left, from this pixel to that one */
-  const caseAt = useMemo(() => {
-    if (!fit) return { x: 0, half: 0 };
-    const z = fit.b + RAIL_W + CASE_GAP + CASE_D / 2;
-    const { depth } = project(fit, { x: 0, y: CASE_Y, z });
-    const scale = (fit.px * fit.dist) / depth;
-    const from = 14;
-    const to = Math.min(fit.w - 178, 330);
-    return { x: ((from + to) / 2 - fit.w / 2) / scale, half: (to - from) / 2 / scale };
-  }, [fit]);
-
-  /* ---- what lies in front of them ---- */
-  const base = useMemo(() => dealtStack(denominations, session, unit), [denominations, session, unit]);
-  const kinds = useMemo<ChipKind[]>(() => kindsOnTable(denominations, base), [denominations, base]);
-  const caseKinds = useMemo(() => caseOrder(kinds, base), [kinds, base]);
-
-  const top = ledger.reduce((m, p) => (p.out ? m : Math.max(m, p.chips || 0)), 0);
-  const alone = ledger.filter((p) => !p.out && (p.chips || 0) === top).length === 1 && ledger.length > 1 && top > 0;
-  const players = useMemo<TablePlayer[]>(
-    () => {
-      const stacks = stacksRound(ledger.map((p) => (p.out ? null : p.chips || 0)), base, kinds.map((k) => k.value), fit, ledger.map((p) => seats.get(p.id)));
-      return ledger.map((p, i) => ({
-        id: p.id,
-        emoji: p.emoji || '🙂',
-        out: !!p.out,
-        leader: alone && !p.out && (p.chips || 0) === top,
-        ...stacks[i],
-      }));
-    },
-    [ledger, base, kinds, alone, top, fit, seats],
-  );
+  const least = isCash ? 0 : liveBaseValue(denominations, session, levelIdx);
+  const { fit, seats, caseAt, base, kinds, caseKinds, leader, players } = useRound(ledger, denominations, session, unit, laid, { least });
   /** ...and that place in the window */
   const chipPx = useMemo(() => new Map(players.map((p) => [p.id, fit ? project(fit, { ...p.at, y: 0.6 }) : { x: 0, y: 0 }])), [players, fit]);
 
@@ -183,18 +155,14 @@ function LiveTable({
     shown.current = s;
   }, [ready, fit, seats, caseAt, players, caseKinds, ledger, unit, calm, scene]);
 
-  const level = session.blindLevels[Math.min(levelIdx, session.blindLevels.length - 1)];
   const next = session.blindLevels[levelIdx + 1];
   const pool = ledger.reduce((s, p) => s + (p.buyIn || 0) - (isCash ? p.cashOut || 0 : 0), 0);
-  const print = useMemo(
-    () => ({
-      top: t('tv.level', { n: levelIdx + 1 }),
-      main: level ? `${level.smallBlind} / ${level.bigBlind}` : '',
-      sub: next ? t('tv.next', { blinds: `${next.smallBlind} / ${next.bigBlind}` }) : t('tv.topLevel'),
-      foot: n && pool > 0 ? t('table3d.pool', { amount: money(Math.max(0, pool), currency) }) : '',
-    }),
-    [t, level, next, levelIdx, n, pool, currency, money],
-  );
+  const timed = !onLevel;
+  const print = useMemo(() => {
+    const p = tablePrint(t, session.blindLevels, levelIdx, timed);
+    const foot = isCash ? t('table3d.pool', { amount: money(pool, currency) }) : `${money(pool, currency)} ${t('tv.prizePool')}`;
+    return { top: p.top, main: p.blinds, sub: p.next, foot: pool > 0 ? foot : '' };
+  }, [t, session.blindLevels, levelIdx, timed, pool, currency, money, isCash]);
   useEffect(() => {
     if (ready && fit) scene.current?.setPrint(n ? print : { top: '', main: '', sub: '', foot: '' });
   }, [ready, fit, print, n, scene]);
@@ -263,7 +231,7 @@ function LiveTable({
     for (const [id, s] of seats) {
       if (id === from) continue;
       const p = byId(id);
-      if (!p || (p.out && from !== BANK && !seat)) continue;
+      if (!p || (hasLeft(p) && from !== BANK && !seat)) continue;
       const c = chipPx.get(id) ?? { x: s.sx, y: s.sy };
       const d = Math.min(Math.hypot(x - s.sx, y - s.sy), Math.hypot(x - c.x, y - c.y));
       if (d < near) {
@@ -275,10 +243,28 @@ function LiveTable({
     return best;
   };
 
+  /* ---- and the television is told, while the chips are still in the air ---- */
+  const post = useHandPost();
+  const hand = useRef<TableHand | null>(null);
+  const places = useMemo(() => new Map(players.map((p) => [p.id, p.at])), [players]);
+  const tell = useCallback((news: Partial<TableHand>) => {
+    if (!hand.current) return;
+    hand.current = { ...hand.current, ...news };
+    post.current?.put(hand.current);
+    if (hand.current.is === 'done' || hand.current.is === 'back') hand.current = null;
+  }, [post]);
+  /** the finger's pixel, as a place among the players */
+  const among = (x: number, y: number) => {
+    if (!fit) return { x: 0, y: 0 };
+    const p = unproject(fit, x, y - LIFT_PX, HAND_Y);
+    return toRound(fit, places, caseAt, p);
+  };
+
   const cancelAsk = useCallback(() => {
     setAsk(null);
     scene.current?.drop(null);
-  }, [scene]);
+    tell({ is: 'back', over: null });
+  }, [scene, tell]);
   useBackHandler(!!ask || pick || bench, () => {
     if (ask) cancelAsk();
     else if (pick) setPick(false);
@@ -317,9 +303,11 @@ function LiveTable({
       if (Math.hypot(x - d.x, y - d.y) < DRAG_PX) return;
       if (d.hold) window.clearTimeout(d.hold);
       const p = byId(d.from);
-      if (d.from !== BANK && (!p || p.out || !(p.chips || 0))) return;
+      if (d.from !== BANK && (!p || hasLeft(p) || !(p.chips || 0))) return;
       d.live = true;
-      scene.current?.grab(d.from, d.from === BANK ? handful(dealt()) : handful(chipsFor(p!.chips || 0, base, kinds.map((k) => k.value))), x, y - LIFT_PX);
+      const chips = handful(d.from === BANK ? dealt() : players.find((x) => x.id === d.from)?.piles ?? []);
+      scene.current?.grab(d.from, chips);
+      hand.current = { g: Date.now(), is: 'up', from: d.from, over: null, chips, x: 0, y: 0, amount: d.from === BANK ? buyIn : null };
       onSelect(null);
       setPick(false);
       setBench(false);
@@ -332,6 +320,7 @@ function LiveTable({
       setOver(o);
       if (o) haptic(6);
     }
+    if (!d.seat) tell({ ...among(x, y), over: o });
     setCarry((c) => (c && c.from === d.from && c.seat === d.seat ? c : { from: d.from, seat: d.seat }));
   };
   const end = (e: ReactPointerEvent<HTMLElement>, cancelled: boolean) => {
@@ -354,14 +343,17 @@ function LiveTable({
     const to = cancelled ? null : d.over;
     if (!to) {
       scene.current?.drop(null);
+      tell({ is: 'back', over: null });
       return;
     }
     learned();
     if (d.from === BANK) {
+      tell({ is: 'done', over: to });
       onBuyIn(to, buyIn);
       return;
     }
     scene.current?.drop(to);
+    tell({ is: 'ask', over: to, amount: to === BANK ? Math.round((byId(d.from)?.chips || 0) * unit * 100) / 100 : null });
     setAsk(to === BANK ? { kind: 'leave', from: d.from } : { kind: 'pot', from: d.from, to });
   };
   const grip = (from: string) => ({
@@ -415,9 +407,7 @@ function LiveTable({
           if (!s) return null;
           const r = TOKEN_R * fit.px;
           const at = plateOf(fit, s, s0);
-          const net = netOf(p, unit);
-          const holds = money((p.chips || 0) * unit, currency);
-          const gone = !!p.out;
+          const gone = hasLeft(p);
           const c = chipPx.get(p.id) ?? { x: s.sx, y: s.sy };
           const wide = 38 * s0;
           const g =
@@ -425,7 +415,7 @@ function LiveTable({
               ? { left: Math.min(s.sx - r, c.x - wide), top: s.sy - r, width: Math.max(s.sx + r, c.x + wide) - Math.min(s.sx - r, c.x - wide), height: c.y - s.sy + r + 24 * s0 }
               : { left: Math.min(s.sx - r, c.x - wide), top: s.sy - r - 16, width: Math.max(s.sx + r, c.x + wide) - Math.min(s.sx - r, c.x - wide), height: 2 * r + 18 };
           return (
-            <div key={p.id} className={`lt-seat${gone ? ' is-out' : ''}${selected === p.id ? ' is-on' : ''}${over === p.id ? ' is-over' : ''}${alone && !gone && (p.chips || 0) === top ? ' is-leader' : ''}`}>
+            <div key={p.id} className={`lt-seat${gone ? ' is-out' : ''}${selected === p.id ? ' is-on' : ''}${over === p.id ? ' is-over' : ''}${leader === p.id ? ' is-leader' : ''}`}>
               <div className="lt-grip" data-grip={p.id} style={g} {...grip(p.id)} aria-hidden />
               <button
                 type="button"
@@ -435,18 +425,7 @@ function LiveTable({
                 onClick={() => onSelect(selected === p.id ? null : p.id)}
                 aria-pressed={selected === p.id}
               >
-                <span className="lt-name">{p.name || t('roster.name')}</span>
-                {gone ? (
-                  <span className="lt-amt is-gone">{(p.cashOut || 0) > 0 ? t('roster.out') : t('roster.busted')}</span>
-                ) : (
-                  <span className="lt-amt" style={holds.length > 8 ? { fontSize: `${8 / holds.length}em` } : undefined}><b>{(p.chips || 0) > 0 || p.chips === 0 ? holds : '—'}</b></span>
-                )}
-                {pops.filter((x) => x.id === p.id).map((x) => (
-                  <span key={x.key} className={`lt-pop ${x.units > 0 ? 'pos' : 'neg'}`} aria-hidden>{x.units > 0 ? '+' : '−'}{money(Math.round(Math.abs(x.units) * unit * 100) / 100, currency)}</span>
-                ))}
-                <span className={`lt-net ${net > 0.004 ? 'pos' : net < -0.004 ? 'neg' : ''}`}>
-                  {net > 0.004 ? '+' : net < -0.004 ? '−' : '±'}{money(Math.abs(net), currency)}
-                </span>
+                <PlateText p={p} unit={unit} currency={currency} pops={pops} k="lt" />
               </button>
             </div>
           );
@@ -499,15 +478,7 @@ function LiveTable({
             ? over
               ? t('table3d.swap', { a: byId(carry.from)?.name ?? '', b: byId(over)?.name ?? '' })
               : byId(carry.from)?.name
-            : carry.from === BANK
-              ? over
-                ? t('table3d.toPlayer', { amount: money(buyIn, currency), name: byId(over)?.name ?? '' })
-                : `+${money(buyIn, currency)}`
-              : over === BANK
-                ? t('table3d.leaves', { name: byId(carry.from)?.name ?? '' })
-                : over
-                  ? `${byId(carry.from)?.name} → ${byId(over)?.name}`
-                  : byId(carry.from)?.name}
+            : carryText(t, (id) => byId(id)?.name ?? '', { from: carry.from, over, amount: money(buyIn, currency) })}
         </div>
       )}
 
@@ -556,8 +527,10 @@ function LiveTable({
           unit={unit}
           currency={currency}
           onCancel={cancelAsk}
+          onPart={(units) => tell({ amount: Math.round(units * unit * 100) / 100 })}
           onDone={(units) => {
             setAsk(null);
+            tell({ is: 'done', amount: Math.round(units * unit * 100) / 100 });
             onPot(ask.from, ask.to, units);
           }}
         />
@@ -566,7 +539,7 @@ function LiveTable({
         <div className="lt-panel" role="group">
           <div className="lt-panel-h">{t('table3d.leaveAsk', { name: asked.name || 'Player' })}</div>
           <div className="lt-pills">
-            <button type="button" className="lt-pill is-main" onClick={() => { setAsk(null); onCashOut(ask.from, Math.round((asked.chips || 0) * unit * 100) / 100); }}>
+            <button type="button" className="lt-pill is-main" onClick={() => { setAsk(null); tell({ is: 'done' }); onCashOut(ask.from, Math.round((asked.chips || 0) * unit * 100) / 100); }}>
               {t('table3d.leaveYes', { amount: money((asked.chips || 0) * unit, currency) })}
             </button>
             <button type="button" className="lt-pill" onClick={cancelAsk}>{t('common.cancel')}</button>
@@ -618,6 +591,7 @@ function PotPanel({
   step,
   unit,
   currency,
+  onPart,
   onDone,
   onCancel,
 }: {
@@ -627,6 +601,8 @@ function PotPanel({
   step: number;
   unit: number;
   currency: string;
+  /** the slider says how much, nobody has pressed yet */
+  onPart: (units: number) => void;
   onDone: (units: number) => void;
   onCancel: () => void;
 }) {
@@ -661,8 +637,10 @@ function PotPanel({
           style={{ ['--pct' as string]: `${((part ?? units / 2) / units) * 100}%` }}
           onChange={(e) => {
             const v = snap(+e.target.value);
-            if (v !== part) haptic(3);
+            if (v === part) return;
+            haptic(3);
             setPart(v);
+            onPart(v);
           }}
           aria-label={t('table3d.other')}
           aria-valuetext={say(part ?? snap(units / 2))}

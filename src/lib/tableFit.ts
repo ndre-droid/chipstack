@@ -53,6 +53,8 @@ export const TOKEN_R = 1.72;
 export const CASE_D = 2.7;
 export const CASE_GAP = 1.1;
 export const CASE_Y = -1.1;
+/** how high a hand carries chips over the cloth */
+export const HAND_Y = 2.6;
 
 const FOV = 24;
 const RAD = Math.PI / 180;
@@ -264,11 +266,12 @@ export interface Laid {
 /**
  * The table for this window and this many people: as big as it gets with nobody's name on
  * somebody else's. Eight on the short side of an open Fold need smaller chips and letters
- * than four; how much smaller is tried out, not guessed.
+ * than four; how much smaller is tried out, not guessed. `chip`: smaller chips beside letters
+ * of the same size, which leaves more cloth (the wall does that, lib/tableWall).
  */
-export function layTable(w: number, h: number, n: number): Laid {
-  const base = chipPx(w);
-  const big = Math.min(1.12, Math.max(0.9, base / 13.4));
+export function layTable(w: number, h: number, n: number, chip = 1): Laid {
+  const base = chipPx(w) * chip;
+  const big = Math.min(1.12, Math.max(0.9, chipPx(w) / 13.4));
   let last: Laid | null = null;
   for (let k = 1; k > 0.6; k -= 0.05) {
     const s = Math.max(0.8, big * (1 - (1 - k) * 0.8));

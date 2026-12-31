@@ -376,8 +376,9 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Cash without a clock has the middle of the wall to itself: the players sit
-          round a table there, or stand in the list they always had. */}
-      {settings.gameMode === 'cash' && !settings.cashUseTimer && settings.tvShowPlayers !== false && (
+          round a table there, or stand in the list they always had. With the 3D table
+          on there is nothing to choose: the wall shows that one. */}
+      {settings.gameMode === 'cash' && !settings.cashUseTimer && settings.tvShowPlayers !== false && !(settings.liveTable && !settings.tvFx?.off.includes('table3d')) && (
         <div className="card tv-side-pick">
           <div className="tv-side-pick-k">{t('tv.seats')}</div>
           <div className="segmented" role="radiogroup" aria-label={t('tv.seats')}>
@@ -471,7 +472,8 @@ function TvBroadcast({ embedded = false }: { embedded?: boolean }) {
           ['levelUp', '🎬', t('tv.fx.levelUp'), null],
           ['sweep', '🔦', t('tv.fx.sweep'), null],
           ['particles', '✨', t('tv.fx.particles'), t('tv.fx.particlesDesc')],
-          ['table3d', '♠️', t('tv.fx.table3d'), t('tv.fx.table3dDesc')],
+          // only a way out for a television that cannot keep up; the table itself is switched on at the players
+          ...(settings.liveTable ? [['table3d', '♠️', t('tv.fx.table3d'), t('tv.fx.table3dDesc')] as [TvFxId, string, string, string | null]] : []),
           ['chips', '🪙', t('tv.fx.chips'), null],
           ['panelSwap', '🔁', t('tv.fx.panelSwap'), null],
           ['leader', '👑', t('tv.fx.leader'), null],

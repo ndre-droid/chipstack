@@ -122,9 +122,10 @@ export interface Settings {
    *  sorting your own list to find somebody should not reshuffle the big screen
    *  in front of the whole table. Per-device, never synced. */
   rosterSort: 'seat' | 'chips' | 'profit';
-  /** The players on the phone: round the table, with their chips in front of them
-   *  (components/LiveTable), or as the list. Unset = the table. Per-device. */
-  rosterView?: 'table' | 'list';
+  /** The table one can touch (components/LiveTable), on this phone AND on the television it is
+   *  connected to (components/TvTableLive). Off, and that is how it starts, both show the
+   *  interface as it always was. Travels to the TV in LiveData, never in a preset. */
+  liveTable?: boolean;
   tvShowPayouts: boolean;   // show the prize-pool payout split on the TV
   /** what the TV's chip-legend panel shows: chip values, the poker hand ranking, or both in turn */
   /** right-hand panel: chips, hands in their place, alternating, or both side by side */
@@ -406,6 +407,11 @@ export interface LedgerPlayer {
    *  length and comparable, and those carried-forward points are the last belief about
    *  a stack, not a look at it. Undefined = never known. See `lib/countAge.ts`. */
   countedAt?: number;
+  /** What lay in front of them when it was last counted chip by chip: a photo, or colour by
+   *  colour. The 3D table shows these chips and not a likeness. It is not kept up while the
+   *  game goes on; whatever has moved since is put on and taken off where it is drawn
+   *  (`chipsSince` in lib/chipPiles). */
+  pile?: { value: number; n: number }[];
   /** The stack (in chip-units) they held the moment their LAST buy-in landed — the
    *  baseline for "how are they doing with the money they put in most recently".
    *  `buyIn` is cumulative, so a player who rebought after busting reads as deeply

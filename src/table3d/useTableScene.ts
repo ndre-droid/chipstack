@@ -73,7 +73,7 @@ export function useTableScene(lookId: LookId, options: Omit<SceneOptions, 'onErr
       ]);
       if (!alive) return;
       aboutToDraw();
-      made = await Scene.open(el, LOOKS[lookId], { tokens: opts.current.tokens, onLand: () => opts.current.onLand?.(), onRest: () => { stands(); opts.current.onRest?.(); }, onError: give });
+      made = await Scene.open(el, LOOKS[lookId], { wall: opts.current.wall, onLand: () => opts.current.onLand?.(), onRest: () => { stands(); opts.current.onRest?.(); }, onError: give });
       if (!alive) {
         made.dispose();
         return;

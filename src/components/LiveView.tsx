@@ -78,7 +78,7 @@ interface Still {
  * and no picture leaves it.
  */
 export default function LiveView({
-  t, lang, players, first, only, rest, chips, unit, currency, onShot, onClose, onList, onDone,
+  t, lang, players, first, only, alone, rest, chips, unit, currency, onShot, onClose, onList, onDone,
 }: LiveCamera & {
   t: (key: string, vars?: Record<string, string | number>) => string;
   lang: Lang;
@@ -227,6 +227,7 @@ export default function LiveView({
     if (!done) return;
     const then = after(done);
     if (then) setWho(then.id);
+    else if (alone) onDone(); // the number has just been read, and it is the only one
     else setOver(true);
   };
   /** Not like this: the same player once more. */
@@ -490,7 +491,7 @@ export default function LiveView({
 
       <div className="vf-top">
         <div className="vf-who" key={now.id} aria-live="polite">
-          <small>{only ? t('live.again') : t('scan.camOf', { i: at + 1, n: players.length })}</small>
+          <small>{alone ? t('live.single') : only ? t('live.again') : t('scan.camOf', { i: at + 1, n: players.length })}</small>
           <b>{now.emoji && <span className="vf-emoji">{now.emoji}</span>}{now.name}</b>
         </div>
         <div className="lv-corner">

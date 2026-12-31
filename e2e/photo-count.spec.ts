@@ -24,16 +24,16 @@ const MIXED = 3 * 100 + 9 * 50 + 3 * 25 + 7 * 5 + 4 * 50 + 2 * 100; // 1260 poin
 /** everybody starts on a stack nobody would count, so that a number that did not move shows */
 const OLD = 777;
 const player = (id: string, name: string, buyIn: number) => ({ id, name, emoji: '🦊', buyIn, cashOut: 0, chips: OLD });
-async function seat(page: Page, ledger: object[]) {
-  await page.addInitScript((people) => {
+async function seat(page: Page, ledger: object[], more: object = {}) {
+  await page.addInitScript(({ people, extra }) => {
     if (localStorage.getItem('chipstack.state.v1')) return;
     localStorage.setItem('chipstack.state.v1', JSON.stringify({
-      settings: { language: 'en', gameMode: 'cash', unitValue: 0.01, currency: '€', onboardedAt: 1, rosterView: 'list' },
+      settings: { language: 'en', gameMode: 'cash', unitValue: 0.01, currency: '€', onboardedAt: 1, ...extra },
       session: { playerCount: people.length, buyIn: 100 },
       ledger: people,
     }));
     localStorage.setItem('chipstack.view', 'table');
-  }, ledger);
+  }, { people: ledger, extra: more });
 }
 /** The stacks as they are saved — which the app does a moment after they change. */
 const expectStacks = (page: Page, want: number[]) =>
@@ -233,6 +233,33 @@ test('a big pot: count the winner, tap who it came from', async ({ page }) => {
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('chipstack.state.v1')!).ledger as { chipHistory: unknown[] }[]).map((q) => q.chipHistory.length))).toEqual([1, 1, 1]);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expectStacks(page, [4000, 2000, 900]);
+});
+
+test('tapped at the 3D table: a photo of these stacks and nobody else\'s, and these very chips lie there', async ({ page }) => {
+  test.slow();
+  await seenBefore(page);
+  await seat(page, [{ ...player('a', 'Ann', 50), chips: 5000 }, player('b', 'Ben', 40)], { liveTable: true });
+  await carryCamera(page);
+  await page.goto('/');
+  test.skip(!(await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))), 'no WebGL here');
+  await expect(page.locator('.lt[data-ready]')).toBeVisible({ timeout: 25_000 });
+  await page.locator('.lt-plate', { hasText: 'Ben' }).click();
+  await page.getByRole('button', { name: 'Take a photo of the stacks' }).click();
+  const camera = page.getByRole('dialog', { name: 'Camera for the stacks' });
+  await expect(camera).toContainText('Just these stacks');
+  await expect(camera.getByRole('button', { name: 'Ann' })).toHaveCount(0);
+  await press(page, 'Ben');
+  // counted, entered, and the camera is gone without another tap
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
+  await expectStacks(page, [5000, HELD]);
+  const pile = () => page.evaluate(() => (JSON.parse(localStorage.getItem('chipstack.state.v1')!).ledger as { pile?: object[] }[])[1].pile);
+  expect(await pile()).toEqual([{ value: 10, n: 12 }, { value: 25, n: 10 }, { value: 50, n: 5 }, { value: 500, n: 5 }]);
+  // a stack that has grown came from somebody
+  await page.locator('.lt-note').getByRole('button', { name: /Ann/ }).click();
+  await expectStacks(page, [5000 - (HELD - OLD), HELD]);
+  await page.locator('.lt-note').getByRole('button', { name: 'Undo' }).click();
+  await expectStacks(page, [5000, OLD]);
+  expect(await pile()).toBeUndefined();
 });
 
 test('the last one does not have to be counted: the rest is theirs, with one tap', async ({ page }) => {

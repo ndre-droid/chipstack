@@ -137,6 +137,8 @@ export default function CountStack({
   const colourUnits = denoms.reduce((s, d) => s + (counts[d.id] || 0) * d.value, 0) + assumed;
   const moneyUnits = moneyToUnits(Math.max(0, parseMoney(moneyText)), unitValue);
   const currentUnits = mode === 'money' ? moneyUnits : colourUnits;
+  /** ...and as chips: the 3D table shows these very ones */
+  const tally = [...new Set([...denoms, ...(bigOnly ? small.denoms : [])])].map((d) => ({ value: d.value, n: counts[d.id] || 0 })).filter((c) => c.n > 0);
 
   /** One-tap amounts, same set the roster offers. */
   const quickAmounts = [session.buyIn, 5, 10, 20, 50].filter((v, i, a) => v > 0 && a.indexOf(v) === i).slice(0, 4);
@@ -189,7 +191,7 @@ export default function CountStack({
       onResult(currentUnits);
     } else {
       onUndoable?.(ledger);
-      dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: playerId, chips: currentUnits }] });
+      dispatch({ type: 'LEDGER_SET_CHIPS_MANY', entries: [{ id: playerId, chips: currentUnits, pile: mode === 'colours' ? tally : undefined }] });
     }
     onClose();
   };

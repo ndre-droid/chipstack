@@ -11,7 +11,8 @@ import { useLayoutEffect, type RefObject } from 'react';
  * This measures the element and writes `--row-fit` (px): the height each of `count`
  * rows may take after the element's header. CSS then uses
  * `min(<designed row>, var(--row-fit))`, so the row never grows past its design and
- * never overflows. ResizeObserver rather than container query units because the TV
+ * never overflows. `--row-wide` (px) is the width a row has, for lists whose rows are too
+ * wide before they are too high. ResizeObserver rather than container query units because the TV
  * browsers we target include Chromium 87 (LG webOS 22), which has no `cqh`.
  */
 export function useFitRows(ref: RefObject<HTMLElement | null>, count: number, headSelector: string) {
@@ -28,6 +29,7 @@ export function useFitRows(ref: RefObject<HTMLElement | null>, count: number, he
       const headH = head ? head.offsetHeight + parseFloat(getComputedStyle(head).marginBottom || '0') : 0;
       const avail = el.clientHeight - pad - headH;
       if (avail > 0) el.style.setProperty('--row-fit', `${Math.floor(avail / count)}px`);
+      el.style.setProperty('--row-wide', `${Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))}px`);
     };
     measure();
     const ro = new ResizeObserver(measure);
